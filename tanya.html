@@ -14,6 +14,7 @@
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.json">
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/tanya.css">
   <link rel="stylesheet" href="/appshell.css">
   <script src="/appshell.js" data-halaman="tanya"></script>
 </head>
@@ -61,32 +62,89 @@
     </div>
   </div>
 
-  <div class="tanya-riwayat" id="tanyaRiwayat" aria-hidden="true">
+  <aside class="tanya-riwayat" id="tanyaRiwayat" aria-hidden="true">
     <button class="tanya-riwayat-backdrop" type="button" tabindex="-1" aria-label="Tutup riwayat percakapan"></button>
-    <section class="tanya-riwayat-panel" tabindex="-1" role="dialog" aria-modal="true" aria-label="Riwayat percakapan Tanya PII">
+    <section class="tanya-riwayat-panel" tabindex="-1" role="dialog" aria-modal="true" aria-label="Percakapan Tanya PII">
       <header class="tanya-riwayat-kepala">
-        <p>Riwayat percakapan</p>
+        <a class="tanya-merek" href="./">
+          <img src="/assets/logo-pii.webp" alt="" onerror="this.onerror=null;this.src='assets/logo-pii.png'">
+          <span><b>Tanya PII</b><small>Asisten Pelajar Islam Indonesia</small></span>
+        </a>
         <button type="button" id="tanyaRiwayatTutup" aria-label="Tutup riwayat">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>
         </button>
       </header>
+
       <button class="tanya-riwayat-baru" id="tanyaRiwayatBaru" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5v11M6.5 12h11"/></svg>
         <span>Percakapan baru</span>
       </button>
+
+      <label class="tanya-cari">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m15.8 15.8 4 4"/></svg>
+        <input id="tanyaCari" type="search" placeholder="Cari percakapan" autocomplete="off" aria-label="Cari percakapan">
+      </label>
+
+      <nav class="tanya-menu" aria-label="Menu Tanya PII">
+        <a href="index.html">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20H4z"/><path d="M9.5 20v-5.5h5V20"/></svg>
+          <span>Beranda</span>
+        </a>
+        <a href="acara.html">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="2.2"/><path d="M4 10h16M8.5 3.5v3.4M15.5 3.5v3.4"/></svg>
+          <span>Acara</span>
+        </a>
+        <a href="ibadah.html">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.6 4.6a7.4 7.4 0 1 0 0 14.8 6.1 6.1 0 0 1 0-14.8Z"/><path d="M18.6 8.1h.01"/></svg>
+          <span>Ruang Ibadah</span>
+        </a>
+        <a href="pustaka.html">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h5.5A2.5 2.5 0 0 1 12 8v11a2 2 0 0 0-2-2H5zM19 5.5h-5.5A2.5 2.5 0 0 0 12 8v11a2 2 0 0 1 2-2h5z"/></svg>
+          <span>Pustaka organisasi</span>
+        </a>
+        <a href="feed.html">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.6 5.5h14.8v13H4.6z"/><path d="M7.4 9h9M7.4 12.2h9M7.4 15.4h5.4"/></svg>
+          <span>Feed kader</span>
+        </a>
+        <a href="situasi.html">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s6.4-5.3 6.4-10a6.4 6.4 0 1 0-12.8 0c0 4.7 6.4 10 6.4 10z"/><circle cx="12" cy="10.3" r="2.3"/></svg>
+          <span>Ruang Situasi</span>
+        </a>
+      </nav>
+
+      <p class="tanya-riwayat-label">Percakapan</p>
       <p class="tanya-riwayat-kosong" id="tanyaRiwayatKosong">Belum ada percakapan tersimpan di perangkat ini.</p>
       <ul class="tanya-riwayat-daftar" id="tanyaRiwayatDaftar"></ul>
-      <p class="tanya-riwayat-kaki">Percakapan tersimpan di perangkat ini dan tetap ada saat halaman ditutup.</p>
+
+      <footer class="tanya-riwayat-kaki">
+        <div class="tanya-identitas">
+          <b>Tanya PII</b>
+          <span>AI buatan Badan Inovasi Digital PB PII. Jawaban dapat keliru; periksa rujukannya.</span>
+          <span class="tanya-identitas-catat" id="tanyaRiwayatCatat">Percakapan tersimpan di perangkat ini dan tetap ada saat halaman ditutup.</span>
+        </div>
+        <div class="account-slot tanya-akun" data-account aria-label="Akun kader PII"></div>
+      </footer>
     </section>
-  </div>
+  </aside>
 
   <main class="tanya-stage">
+    <div class="tanya-atas">
+      <span class="tanya-atas-nama"><i aria-hidden="true"></i>Tanya PII</span>
+      <span class="tanya-atas-ket">Berbasis berkas PII di Pustaka</span>
+    </div>
     <div class="tanya-scroll" id="tanyaScroll">
       <section class="tanya-intro" id="tanyaIntro">
         <img src="/assets/logo-pii.webp" alt="" onerror="this.onerror=null;this.src='assets/logo-pii.png'">
-        <h1>Tanya PII</h1>
-        <p class="tanya-badge"><i aria-hidden="true"></i>Model AI karya Badan Inovasi Digital PB PII</p>
-        <p>Silakan tanya apa pun. Untuk pertanyaan seputar Pelajar Islam Indonesia, jawaban dibangun dari berkas PII di Pustaka dan sumber penelusuran yang ditampilkan sebagai rujukan; bila bahannya kurang, Tanya PII akan mengatakannya. Untuk keputusan resmi, konfirmasi ke pengurus PB PII.</p>
+        <h1>Ada yang bisa saya bantu?</h1>
+        <p class="tanya-badge"><i aria-hidden="true"></i>Tanya PII · AI buatan Badan Inovasi Digital PB PII</p>
+        <p>Tanyakan apa saja. Untuk pertanyaan tentang Pelajar Islam Indonesia, jawaban disusun dari berkas PII di Pustaka dan sumber tepercaya yang ditampilkan sebagai rujukan.</p>
+        <div class="tanya-usul" role="group" aria-label="Contoh pertanyaan">
+          <button type="button" data-usul="Apa itu Pelajar Islam Indonesia?">Apa itu Pelajar Islam Indonesia?</button>
+          <button type="button" data-usul="Rangkum sejarah berdirinya PII.">Rangkum sejarah berdirinya PII</button>
+          <button type="button" data-usul="Jelaskan jenjang kader BATRA, INTRA, dan ADVAN di PII.">Jenjang kader BATRA, INTRA, ADVAN</button>
+          <button type="button" data-usul="Apa asas dan tujuan Pelajar Islam Indonesia?">Asas dan tujuan PII</button>
+        </div>
+        <p class="tanya-catat">Untuk keputusan resmi, konfirmasi ke pengurus PB PII.</p>
       </section>
       <div class="tanya-thread" id="tanyaThread" role="log" aria-live="polite" aria-label="Percakapan dengan Tanya PII"></div>
     </div>
@@ -98,19 +156,22 @@
     <form class="tanya-composer" id="tanyaComposer">
       <div class="tanya-lampiran" id="tanyaLampiran" aria-label="Lampiran pertanyaan" hidden></div>
       <div class="tanya-field">
-        <button class="tanya-lampir" id="tanyaLampir" type="button" aria-label="Lampirkan PDF" title="Lampirkan PDF">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m20.5 11.5-8.4 8.4a5.1 5.1 0 0 1-7.2-7.2l9-9a3.6 3.6 0 0 1 5.1 5.1L9.9 17.9a2.1 2.1 0 0 1-3-3l7.6-7.6"/></svg>
-        </button>
-        <input id="tanyaBerkas" type="file" accept="application/pdf" multiple hidden>
         <label class="sr-only" for="tanyaInput">Tulis pertanyaan untuk Tanya PII</label>
-        <textarea id="tanyaInput" name="q" rows="1" maxlength="900" placeholder="Tulis pertanyaan apa pun…" autocomplete="off" enterkeyhint="send"></textarea>
-        <div class="tanya-kontrol">
-          <button class="tanya-stop" id="tanyaStop" type="button" hidden>
-            <span>Hentikan</span>
+        <textarea id="tanyaInput" name="q" rows="1" maxlength="900" placeholder="Tulis pertanyaan Anda…" autocomplete="off" enterkeyhint="send"></textarea>
+        <div class="tanya-baris-alat">
+          <button class="tanya-lampir" id="tanyaLampir" type="button" aria-label="Lampirkan PDF" title="Lampirkan PDF">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m20.5 11.5-8.4 8.4a5.1 5.1 0 0 1-7.2-7.2l9-9a3.6 3.6 0 0 1 5.1 5.1L9.9 17.9a2.1 2.1 0 0 1-3-3l7.6-7.6"/></svg>
           </button>
-          <button class="tanya-submit" id="tanyaSubmit" type="submit" aria-label="Kirim pertanyaan">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
-          </button>
+          <input id="tanyaBerkas" type="file" accept="application/pdf" multiple hidden>
+          <span class="tanya-mode" aria-hidden="true"><i></i>Jawaban dapat keliru — periksa rujukan</span>
+          <div class="tanya-kontrol">
+            <button class="tanya-stop" id="tanyaStop" type="button" hidden>
+              <span>Hentikan</span>
+            </button>
+            <button class="tanya-submit" id="tanyaSubmit" type="submit" aria-label="Kirim pertanyaan">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+            </button>
+          </div>
         </div>
       </div>
       <p class="tanya-meter" id="tanyaQuota" hidden></p>

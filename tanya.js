@@ -251,7 +251,11 @@
 
   /** Isi jawaban tanpa tanda Markdown dan tanpa elemen antarmuka. */
   function teksJawaban(turn) {
-    return String(turn?.content || '').trim();
+    const isi = String(turn?.content || '').trim();
+    if (!isi) return '';
+    const polos = window.PBPIIMarkdown?.toPlainText;
+    const teks = typeof polos === 'function' ? String(polos(isi)).trim() : isi;
+    return teks || isi;
   }
 
   /** Unduhan apa pun disusun sebagai blob lalu diketuk lewat tautan sementara. */
@@ -479,6 +483,7 @@
     const lampirTombol = document.querySelector('#tanyaLampir');
     const lampirBerkas = document.querySelector('#tanyaBerkas');
     const lampirStrip = document.querySelector('#tanyaLampiran');
+    const kolomCari = document.querySelector('#tanyaCari');
     if (!scroll || !thread || !form) return;
 
     /**
@@ -1050,9 +1055,11 @@
 
     /** Catatan kecil di dasar panel: sumber riwayat berbeda untuk tamu dan akun. */
     function lukisKaki() {
-      const kaki = panel?.querySelector('.tanya-riwayat-kaki');
-      if (kaki) {
-        kaki.textContent = sinkonAwan
+      /* Hanya baris catatan yang diganti; identitas dan chip akun di kaki panel
+         harus tetap utuh supaya pengguna bisa masuk/keluar dari bilah sisi. */
+      const catat = panel?.querySelector('#tanyaRiwayatCatat');
+      if (catat) {
+        catat.textContent = sinkonAwan
           ? 'Percakapan tersimpan di akun ini dan ikut terbawa ke perangkat lain yang masuk.'
           : 'Percakapan tersimpan di perangkat ini dan tetap ada saat halaman ditutup.';
       }
@@ -1415,10 +1422,19 @@
 
       const row = pending(text);
       /* Baris "memproses" diganti balon hidup begitu potongan pertama tiba.
-         Selama mengalir teks ditulis apa adanya; markdown utuh baru dipasang
-         lewat paint() setelah jawaban selesai supaya parser tidak dijalankan
-         ulang untuk setiap potongan. */
+         Teks yang mengalir langsung dipasang lewat perender Markdown dengan
+         jeda ±70 ms, supaya tanda ** dan ## tidak pernah tampil sebagai teks
+         mentah, tanpa memanggil parser untuk setiap potongan kecil. */
       let hidup = null;
+      let teksAlir = '';
+      let lukisAlir = 0;
+      const gambarAlir = () => {
+        lukisAlir = 0;
+        const wadah = hidup?.querySelector('.tanya-alir');
+        if (!wadah) return;
+        wadah.innerHTML = richText(teksAlir);
+        stick();
+      };
       const tumbuh = (potongan) => {
         if (!potongan) return;
         if (!hidup) {
@@ -1427,11 +1443,12 @@
           hidup.className = 'tanya-row is-assistant is-mengalir';
           hidup.setAttribute('aria-live', 'polite');
           hidup.innerHTML = `<span class="tanya-avatar" aria-hidden="true"><img src="/assets/logo-pii.webp" alt="" onerror="this.onerror=null;this.src='assets/logo-pii.png'"></span>
-            <div class="tanya-body"><div class="tanya-msg"><span class="tanya-alir"></span></div></div>`;
+            <div class="tanya-body"><div class="tanya-msg"><div class="tanya-alir tanya-tulis"></div></div></div>`;
           thread.append(hidup);
           stick(true);
         }
-        hidup.querySelector('.tanya-alir').textContent += potongan;
+        teksAlir += potongan;
+        if (!lukisAlir) lukisAlir = setTimeout(gambarAlir, 70);
         stick();
       };
       stick(true);
@@ -1449,6 +1466,7 @@
           device: deviceId()
         }, pembatal?.signal, tumbuh);
         row.remove();
+        clearTimeout(lukisAlir);
         hidup?.remove();
         const reply = String(data?.reply || '').trim() || 'Layanan AI tidak menghasilkan jawaban.';
         const rujukan = (Array.isArray(data?.rujukan) ? data.rujukan : [])
@@ -1496,6 +1514,7 @@
         kosongkanLampiran();
       } catch (error) {
         row.remove();
+        clearTimeout(lukisAlir);
         hidup?.remove();
         if (error?.name === 'AbortError') {
           turns.pop();
@@ -1572,17 +1591,58 @@
 
      * Daftar percakapan yang pernah dibuka di perangkat ini. Isinya hanya judul,
      * jumlah balasan, dan kapan terakhir dipakai — cukup untuk mengenali
-     * obrolan, tanpa menyalin jawabannya ke tempat lain.
+     * obrolan, tanpa menyalin jawabannya ke tempat lain. Dikelompokkan per
+     * waktu seperti daftar obrolan aplikasi pesan, dan bisa disaring dari
+     * kolom cari tanpa memuat ulang halaman.
      */
+    let saringRiwayat = '';
+
+    function kelompokWaktu(stamp) {
+      const angka = Number(stamp) || 0;
+      if (!angka) return 'Lebih lama';
+      const hariIni = new Date();
+      hariIni.setHours(0, 0, 0, 0);
+      const hari = new Date(angka);
+      hari.setHours(0, 0, 0, 0);
+      const selisih = Math.round((hariIni - hari) / 86400000);
+      if (selisih <= 0) return 'Hari ini';
+      if (selisih === 1) return 'Kemarin';
+      if (selisih <= 7) return '7 hari terakhir';
+      if (selisih <= 30) return '30 hari terakhir';
+      return 'Lebih lama';
+    }
+
     function lukisRiwayat() {
       if (!panelDaftar) return;
-      const isi = threads.filter((item) => item.turns.length || item.jumlah);
-      if (panelKosong) panelKosong.hidden = isi.length > 0;
-      panelDaftar.innerHTML = isi.map((item) => {
+      const semua = threads.filter((item) => item.turns.length || item.jumlah);
+      const kunci = saringRiwayat.trim().toLowerCase();
+      const isi = kunci ? semua.filter((item) => {
+        if (String(item.judul || '').toLowerCase().includes(kunci)) return true;
+        return (Array.isArray(item.turns) ? item.turns : [])
+          .some((turn) => String(turn.content || '').toLowerCase().includes(kunci));
+      }) : semua;
+
+      if (panelKosong) {
+        panelKosong.hidden = isi.length > 0;
+        panelKosong.textContent = kunci
+          ? 'Tidak ada percakapan yang cocok dengan pencarian ini.'
+          : 'Belum ada percakapan tersimpan di perangkat ini.';
+      }
+
+      const potongan = [];
+      let grupTerakhir = '';
+      isi.forEach((item) => {
+        if (!kunci) {
+          const grup = kelompokWaktu(item.diubah);
+          if (grup !== grupTerakhir) {
+            grupTerakhir = grup;
+            potongan.push(`<li class="tanya-riwayat-grup" aria-hidden="true">${grup}</li>`);
+          }
+        }
         const pertanyaan = item.turns.length
           ? item.turns.filter((turn) => turn.role === 'user').length
           : Number(item.jumlah) || 0;
-        return `
+        potongan.push(`
           <li class="tanya-riwayat-item${item.id === aktifId ? ' is-aktif' : ''}" data-id="${escapeHTML(item.id)}">
             <button type="button" class="tanya-riwayat-pilih" data-pilih="${escapeHTML(item.id)}">
               <span class="tanya-riwayat-judul">${escapeHTML(item.judul || 'Percakapan Tanya PII')}</span>
@@ -1594,11 +1654,17 @@
               <button type="button" class="tanya-riwayat-act is-bahaya" data-riw="hapus" data-id="${escapeHTML(item.id)}"
                 aria-label="Hapus percakapan ini" title="Hapus">${IKON.hapus}</button>
             </div>
-          </li>`;
-      }).join('');
+          </li>`);
+      });
+      panelDaftar.innerHTML = potongan.join('');
       const terpilih = panelDaftar.querySelector('.is-aktif .tanya-riwayat-judul');
       if (terpilih) terpilih.scrollIntoView({ block: 'nearest' });
     }
+
+    kolomCari?.addEventListener('input', () => {
+      saringRiwayat = String(kolomCari.value || '');
+      lukisRiwayat();
+    });
 
     function bukaPanel() {
       if (!panel) return;
@@ -1658,6 +1724,11 @@
       kosongkanLampiran();
       paint(true);
       intro.hidden = false;
+      /* Percakapan baru tidak boleh tersembunyi oleh saringan lama. */
+      if (kolomCari?.value) {
+        kolomCari.value = '';
+        saringRiwayat = '';
+      }
       lukisRiwayat();
       loadQuota();
       input.focus();
@@ -1802,6 +1873,11 @@
       send(input.value);
     });
     reset?.addEventListener('click', buatPercakapan);
+    intro?.addEventListener('click', (event) => {
+      const usul = event.target.closest('[data-usul]');
+      if (!usul || busy) return;
+      send(usul.dataset.usul);
+    });
     pasangLampiran();
 
     document.querySelector('#tanyaStop')?.addEventListener('click', () => pembatal?.abort());
