@@ -591,13 +591,6 @@ body.tanya-page .tanya-stage {
   transform: scale(.98);
 }
 
-.tanya-intro > .tanya-catat {
-  margin: 16px auto 0;
-  color: #93a2b3;
-  font-size: .74rem;
-  line-height: 1.5;
-}
-
 /* --------------------------------------------------------------- percakapan */
 
 .tanya-thread {
