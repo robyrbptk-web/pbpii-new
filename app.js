@@ -611,6 +611,30 @@ function jalankanSaatTerlihat(el, jalankan) {
   pemantau.observe(el);
 }
 
+/**
+ * Angka strip data berjalan naik sekali saat jawabannya datang, supaya strip
+ * terasa hidup tanpa menunda pembacaan. Pembaca yang meminta gerak dikurangi
+ * langsung melihat angka finalnya.
+ */
+function animateCount(el, target) {
+  if (!el) return;
+  const final = target.toLocaleString('id-ID');
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    el.textContent = final;
+    return;
+  }
+  const duration = 1100;
+  const start = performance.now();
+  const frame = (now) => {
+    const progress = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    el.textContent = Math.round(target * eased).toLocaleString('id-ID');
+    if (progress < 1) requestAnimationFrame(frame);
+    else el.textContent = final;
+  };
+  requestAnimationFrame(frame);
+}
+
 async function loadDataStrip() {
   const note = $('#dataStripNote');  const sources = [
     ['schools', '/api/sekolah', (body) => body?.data],
@@ -633,7 +657,7 @@ async function loadDataStrip() {
       if (!response.ok || !Array.isArray(rows) || !rows.length) {
         throw new Error(body?.error || `HTTP ${response.status}`);
       }
-      cell.querySelector('strong').textContent = rows.length.toLocaleString('id-ID');
+      animateCount(cell.querySelector('strong'), rows.length);
       answered += 1;
     } catch {
       // A missing key or an offline upstream must not look like a real zero.
@@ -676,6 +700,11 @@ function renderEventTeaser(events) {
     const day = String(event.date || '').slice(8, 10);
     const month = new Date(`${String(event.date || '').slice(0, 10)}T00:00:00`)
       .toLocaleDateString('id-ID', { month: 'short' });
+    const lintang = Number(event.latitude);
+    const bujur = Number(event.longitude);
+    const peta = event.latitude !== '' && event.latitude != null && event.longitude !== '' && event.longitude != null
+      && Number.isFinite(lintang) && Number.isFinite(bujur)
+      ? `/situasi.html#kegiatan&lat=${lintang.toFixed(5)}&lon=${bujur.toFixed(5)}` : '';
 
     return `
       <article class="acara-card">
@@ -689,7 +718,7 @@ function renderEventTeaser(events) {
             <span class="acara-jenjang">${escapeHTML(event.host?.jenjangLabel || event.host?.name || 'PII')}</span>
           </div>
           <h3>${escapeHTML(event.title)}</h3>
-          ${event.location ? `<p class="acara-where">${escapeHTML(event.location)}</p>` : ''}
+          ${event.location || peta ? `<p class="acara-where">${escapeHTML(event.location || '')}${peta ? ` <a class="acara-titik" href="${peta}">Lihat di peta</a>` : ''}</p>` : ''}
           <div class="acara-actions">${cta}</div>
         </div>
       </article>`;

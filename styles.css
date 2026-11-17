@@ -342,6 +342,12 @@ nav a:hover,
   box-shadow: 0 24px 70px #061b3355;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .hero-mark img {
+    animation: logo-float 9s ease-in-out infinite;
+  }
+}
+
 .button {
   display: inline-flex;
   align-items: center;
@@ -4557,6 +4563,23 @@ nav a[aria-current='page']::after {
   content: "";
   position: absolute;
   inset: -10px -7px;
+}
+
+/* Centang biru akun resmi: pengurus PB PII dan lembaga terverifikasi. */
+.account-cek {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-left: 3px;
+  vertical-align: -1px;
+  color: #1d9bf0;
+}
+
+.account-cek svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
 }
 
 .account-signout {
@@ -11244,6 +11267,30 @@ body.feed-composing .feed-fab {
   margin-left: 0;
 }
 
+/* Centang biru akun resmi: pengurus PB PII dan lembaga terverifikasi. */
+.feed-cek {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  color: #1d9bf0;
+  vertical-align: -2px;
+}
+
+.feed-cek svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+}
+
+.feed-comment .feed-cek {
+  width: 13px;
+  height: 13px;
+  margin-left: 2px;
+  vertical-align: -2px;
+}
+
 /* Empat tab rata; saat "Mengikuti" disembunyikan untuk tamu, sisanya tetap
    membagi lebar secara merata, bukan menyisakan satu kolom kosong. */
 .feed-tabs {
@@ -11597,4 +11644,371 @@ body.feed-composing .feed-fab {
   color: #fff;
   font: 700 .78rem/1 inherit;
   transform: translateX(-50%);
+}
+
+/* ==========================================================================
+   Warna & poles PB PII
+   Aksen teal dan emas di atas dasar navy-biru; dipakai tipis agar identitas
+   PII tetap tenang, tetapi permukaan tidak lagi serba putih polos.
+   ========================================================================== */
+:root {
+  --teal: #0f8f86;
+  --teal-soft: #e2f6f2;
+  --gold: #c9a23b;
+  --gold-soft: #fbf3dc;
+  --coral: #d9724f;
+}
+
+body {
+  background:
+    radial-gradient(1100px 520px at 6% -6%, #e8f4ff 0%, transparent 60%),
+    radial-gradient(900px 480px at 100% 2%, #e8f8f3 0%, transparent 58%),
+    #fff;
+}
+
+/* Label bagian menjadi chip berwarna. */
+.section-heading .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #cfe6fb;
+  border-radius: 999px;
+  padding: 6px 12px;
+  background: linear-gradient(135deg, #f2f9ff, #fff);
+  color: #145d92;
+  font-size: .66rem;
+  letter-spacing: .17em;
+}
+
+.section-heading .eyebrow::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #2ea86a, #3fd0b0);
+  box-shadow: 0 0 0 3px #0f8f861f;
+}
+
+.section-heading h2::after {
+  content: '';
+  display: block;
+  width: 44px;
+  height: 3px;
+  margin-top: 13px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #176da8, #3fd0b0);
+}
+
+/* Sambutan Ketua Umum: cahaya teal hangat di sisi kanan. */
+.greeting-section {
+  background:
+    radial-gradient(52% 80% at 100% 0%, #d7f1ea 0%, transparent 58%),
+    radial-gradient(46% 70% at 0% 100%, #e6effb 0%, transparent 62%),
+    radial-gradient(125% 135% at 10% 0%, #f6fafd 0%, #e9f1f7 48%, #dce8f3 100%);
+  border-bottom: 1px solid #dbe8f3;
+}
+
+.greeting-photo {
+  background: linear-gradient(155deg, #1763a6, #0b2138 55%, #0e5b55);
+}
+
+/* Tiga angka di bawah hero: garis aksen berbeda warna per kolom. */
+.stats-intro {
+  background: linear-gradient(180deg, #fff, #f7fbff);
+  border-bottom: 0;
+  box-shadow: 0 24px 60px #102b490d;
+}
+
+.stats-intro > div {
+  position: relative;
+  padding-top: 4px;
+}
+
+.stats-intro > div::before {
+  content: '';
+  width: 32px;
+  height: 3px;
+  margin-bottom: 9px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #176da8, #3fd0b0);
+}
+
+.stats-intro > div:nth-child(2)::before {
+  background: linear-gradient(90deg, #c9a23b, #e0b34f);
+}
+
+.stats-intro > div:nth-child(3)::before {
+  background: linear-gradient(90deg, #0f8f86, #35b9a0);
+}
+
+.stats-intro strong {
+  font-size: 1.16rem;
+}
+
+/* Kartu pilar: pita warna di atas dan cahaya lembut di sudut. */
+.pillar-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius);
+  transition: transform var(--laju-2) var(--ease), box-shadow var(--laju-2) var(--ease), border-color var(--laju-2) var(--ease);
+}
+
+.pillar-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: linear-gradient(90deg, var(--pilar-a, #176da8), var(--pilar-b, #3fd0b0));
+}
+
+.pillar-card::after {
+  content: '';
+  position: absolute;
+  right: -46px;
+  top: -46px;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #176da818, transparent 70%);
+  pointer-events: none;
+}
+
+.pillar-card:nth-child(1) { --pilar-a: #176da8; --pilar-b: #3fd0b0; }
+.pillar-card:nth-child(2) { --pilar-a: #0f8f86; --pilar-b: #c9a23b; }
+.pillar-card:nth-child(3) { --pilar-a: #5a4a8a; --pilar-b: #176da8; }
+.pillar-card:nth-child(4) { --pilar-a: #c9a23b; --pilar-b: #d9724f; }
+
+.pillar-card:hover {
+  transform: translateY(-4px);
+  border-color: #c9dbea;
+  box-shadow: 0 18px 38px #102b4917;
+}
+
+/* Pita data terbuka: satu bidang gelap agar warna situs punya pusat. */
+#data.section {
+  position: relative;
+  max-width: none;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(640px 300px at 10% 0%, #1c4d7c 0%, transparent 62%),
+    radial-gradient(560px 280px at 92% 100%, #0e5f59 0%, transparent 60%),
+    linear-gradient(140deg, #0b2036, #0f2c4a 55%, #123e5c);
+  color: #e8f2fb;
+}
+
+#data.section::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: radial-gradient(#ffffff14 1px, transparent 1px);
+  background-size: 22px 22px;
+  opacity: .55;
+  pointer-events: none;
+}
+
+#data .section-heading h2 {
+  color: #fff;
+}
+
+#data .section-heading h2::after {
+  background: linear-gradient(90deg, #3fd0b0, #ffd98a);
+}
+
+#data .section-heading p:not(.eyebrow) {
+  color: #b6c9da;
+}
+
+#data .eyebrow {
+  border-color: #ffffff2b;
+  background: #ffffff12;
+  color: #9fe6d3;
+}
+
+#data .eyebrow::before {
+  box-shadow: 0 0 0 3px #9fe6d32e;
+}
+
+#data .text-link {
+  color: #9fe6d3;
+}
+
+#data .text-link:hover {
+  color: #ffd98a;
+}
+
+#data .data-stat {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #ffffff24;
+  background: linear-gradient(160deg, #ffffff1c, #ffffff08);
+  box-shadow: inset 0 1px 0 #ffffff26, 0 16px 32px #00000026;
+  backdrop-filter: blur(6px);
+  transition: transform var(--laju-2) var(--ease), border-color var(--laju-2) var(--ease);
+}
+
+#data .data-stat::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--stat-aksen, #3fd0b0);
+}
+
+#data .data-stat:nth-child(1) { --stat-aksen: #3fd0b0; }
+#data .data-stat:nth-child(2) { --stat-aksen: #ffd98a; }
+#data .data-stat:nth-child(3) { --stat-aksen: #7fc4f5; }
+#data .data-stat:nth-child(4) { --stat-aksen: #f0a07f; }
+
+#data .data-stat:hover {
+  transform: translateY(-3px);
+  border-color: #ffffff45;
+}
+
+#data .data-stat strong {
+  background: linear-gradient(120deg, #fff, #a8e6d0 55%, #ffd98a);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+#data .data-stat span {
+  color: #b6c9da;
+}
+
+#data .data-stat.is-muted strong {
+  background: none;
+  color: #7f95a8;
+  -webkit-text-fill-color: #7f95a8;
+}
+
+#data .data-strip-note {
+  color: #9fb4c7;
+}
+
+/* Kartu artikel dan acara: tepi dan bayangan ikut menghangat. */
+.article-card {
+  border-color: #e3ebf3;
+}
+
+.article-card:hover {
+  transform: translateY(-4px);
+  border-color: #bcd8ea;
+  box-shadow: 0 18px 42px #102b4917;
+}
+
+.acara-card {
+  position: relative;
+  overflow: hidden;
+  border-color: #e3ebf3;
+}
+
+.acara-card::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: linear-gradient(90deg, #176da8, #3fd0b0 55%, #c9a23b);
+  opacity: 0;
+  transition: opacity var(--laju-2) var(--ease);
+}
+
+.acara-card:hover::after {
+  opacity: 1;
+}
+
+.acara-date {
+  background: linear-gradient(150deg, #fff, #eef7ff);
+  box-shadow: 0 6px 16px #0b213833;
+}
+
+.acara-date small {
+  color: var(--teal);
+}
+
+.acara-jenjang {
+  border-color: #cfe6df;
+  background: var(--teal-soft);
+  color: #0c6b62;
+}
+
+.acara-titik {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--teal-soft);
+  color: #0c6b62;
+  font-size: .74rem;
+  text-decoration: none;
+}
+
+.acara-titik:hover {
+  background: #d2efe8;
+}
+
+/* Galeri: bingkai tipis dan bayangan yang lebih hidup saat disentuh. */
+.gallery-item {
+  border: 1px solid #e3ebf3;
+  box-shadow: 0 10px 26px #102b490a;
+}
+
+.gallery-item:hover {
+  box-shadow: 0 18px 40px #102b4914;
+}
+
+/* Tombol: gradasi navy ke teal untuk aksi utama. */
+.button-solid {
+  background: linear-gradient(135deg, #102b49 0%, #176da8 58%, #0f8f86 125%);
+}
+
+.button-solid:hover {
+  background: linear-gradient(135deg, #0b2340 0%, #135e92 55%, #0d7b74 125%);
+}
+
+.button-ghost {
+  border-color: #cfe3f2;
+  color: #145d92;
+}
+
+.button-ghost:hover {
+  border-color: #0f8f86;
+  background: #f0fbf8;
+  color: #0b6a62;
+}
+
+.text-link {
+  color: #0f6f9c;
+  transition: color var(--laju-1) var(--ease);
+}
+
+.text-link:hover {
+  color: var(--teal);
+}
+
+/* Footer: dua cahaya lembut di atas navy tua. */
+footer {
+  border-top: 1px solid #ffffff14;
+  background:
+    radial-gradient(620px 280px at 10% 0%, #1a4a72 0%, transparent 60%),
+    radial-gradient(520px 250px at 92% 100%, #0d5a55 0%, transparent 62%),
+    linear-gradient(135deg, #0a1d31, #0d233b 55%, #10304c);
+}
+
+footer a:hover {
+  color: #9fe6d3;
+}
+
+@media (max-width: 720px) {
+  .section-heading .eyebrow {
+    padding: 5px 10px;
+    font-size: .62rem;
+  }
+
+  #data .data-stat {
+    backdrop-filter: none;
+  }
 }

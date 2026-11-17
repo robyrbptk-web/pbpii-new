@@ -63,6 +63,15 @@
     && Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lon))
     && Math.abs(Number(item.lat)) <= 90 && Math.abs(Number(item.lon)) <= 180;
 
+  /* Tautan dari kartu acara membawa lat/lon di hash. Titik inilah yang harus
+     dibuka, bukan bingkai seluruh lapisan. */
+  function hashPoint() {
+    const params = new URLSearchParams(location.hash.slice(1));
+    if (!params.has('lat') || !params.has('lon')) return null;
+    const point = { lat: Number(params.get('lat')), lon: Number(params.get('lon')) };
+    return positioned({ lat: point.lat, lon: point.lon }) ? point : null;
+  }
+
   async function api(kind, signal) {
     const session = token();
     if (!session) throw Object.assign(new Error('Masuk untuk membuka Ruang Situasi.'), { status: 401 });
@@ -119,7 +128,7 @@
       if (version !== sessionVersion || token() !== session) return;
       authToken = session; authorized = true; $('gate').hidden = true; $('room').hidden = false; $('geobar').hidden = false;
       const requested = location.hash.slice(1).split('&')[0];
-      if (requested === 'peta') viewMode = 'map';
+      if (requested === 'peta' || hashPoint()) viewMode = 'map';
       if (!globeInited) initGlobe(); else selectView(viewMode);
       if (LAYERS[requested]) layer = requested;
       syncLayerButtons();
@@ -176,11 +185,8 @@
       icon: L.divIcon({ className: 'office-pin', html: '<span></span>', iconSize: [16, 16], iconAnchor: [8, 8] }),
       keyboard: true, title: OFFICE.name, alt: OFFICE.name,
     }).bindPopup(officePopup()).addTo(officeLayer);
-    const params = new URLSearchParams(location.hash.slice(1));
-    if (params.has('lat') && params.has('lon')) {
-      const item = { lat: params.get('lat'), lon: params.get('lon') };
-      if (positioned(item)) map.setView([Number(item.lat), Number(item.lon)], 11);
-    }
+    const requested = hashPoint();
+    if (requested) map.setView([requested.lat, requested.lon], 13);
     requestAnimationFrame(() => map?.invalidateSize());
   }
 
@@ -517,6 +523,8 @@
     $('sitCountLbl').textContent = info.short || info.label;
     if (viewMode === 'map') drawMap(items, info);
     const plotted = updateGlobe();
+    const requested = hashPoint();
+    if (requested && viewMode === 'globe') window.PIIGlobe?.focus(requested.lat, requested.lon, kind === 'kegiatan' ? 9 : 7);
     if (viewMode === 'globe') {
       $('mapLegend').textContent = plotted
         ? `Globe · ${fmtInt(plotted)} titik ${info.label}`
@@ -551,7 +559,18 @@
     $('mapLegend').textContent = count
       ? `${fmtInt(count)} titik · ${info.label}${items.length > drawn.length ? ` · ${fmtInt(items.length - drawn.length)} lainnya di daftar` : ''}`
       : layer === 'peringatan' ? 'Tidak ada area peringatan yang sedang berlaku.' : 'Tidak ada koordinat yang tersedia untuk lapisan ini.';
-    if (count && fittedLayer !== layer && bounds.isValid()) {
+    const requested = hashPoint();
+    if (requested && map) {
+      fittedLayer = layer;
+      map.setView([requested.lat, requested.lon], layer === 'kegiatan' ? 13 : 10, { animate: false });
+      L.circleMarker([requested.lat, requested.lon], {
+        radius: 14, color: '#5fd58a', weight: 2, opacity: .95, fillColor: '#5fd58a', fillOpacity: .12, interactive: false,
+      }).addTo(pointsLayer);
+      const near = drawn.find((item) => positioned(item)
+        && Math.abs(Number(item.lat) - requested.lat) <= .003
+        && Math.abs(Number(item.lon) - requested.lon) <= .003);
+      if (near) L.popup({ offset: [0, -6] }).setLatLng([Number(near.lat), Number(near.lon)]).setContent(popup(near)).openOn(map);
+    } else if (count && fittedLayer !== layer && bounds.isValid()) {
       map.fitBounds(bounds.pad(.18), { maxZoom: info.maxZoom || 6, animate: false });
       fittedLayer = layer;
     }
@@ -658,6 +677,22 @@
       }
     }
     if (innerWidth <= 980) $('sitMapWrap').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function focusHashPoint() {
+    const point = hashPoint();
+    if (!point) return;
+    if (viewMode === 'globe') {
+      window.PIIGlobe?.focus(point.lat, point.lon, layer === 'kegiatan' ? 9 : 7);
+    } else if (map) {
+      fittedLayer = layer;
+      map.setView([point.lat, point.lon], layer === 'kegiatan' ? 13 : 10);
+      const items = layerData?.result?.items || [];
+      const near = items.find((item) => positioned(item)
+        && Math.abs(Number(item.lat) - point.lat) <= .003
+        && Math.abs(Number(item.lon) - point.lon) <= .003);
+      if (near) L.popup().setLatLng([Number(near.lat), Number(near.lon)]).setContent(popup(near)).openOn(map);
+    }
   }
 
   function updateGeoStats() {
@@ -881,9 +916,11 @@
   });
   window.addEventListener('hashchange', () => {
     const kind = location.hash.slice(1).split('&')[0];
-    if (kind === 'peta') { selectView('map'); return; }
+    const point = hashPoint();
+    if (kind === 'peta') { selectView('map'); if (point) focusHashPoint(); return; }
     if (LAYERS[kind] && kind !== layer) selectLayer(kind, false);
     else if (PANES[kind]) focusPane(kind);
+    if (point) focusHashPoint();
   });
 
   const clock = () => {

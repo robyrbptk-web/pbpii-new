@@ -336,3 +336,30 @@ dialog img{width:100%;max-height:64vh;object-fit:contain;background:#000;border:
   .pane-situasi{height:min(66vh,460px)}
   .camgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* ── aksen warna per lapisan ─────────────────────────────── */
+.layerbar button{transition:color .15s ease,border-color .15s ease,background .15s ease}
+.layerbar button[data-layer="gempa"][aria-pressed="true"]{color:#ffdca8;border-color:#7a5a2c;background:#2a2013}
+.layerbar button[data-layer="peringatan"][aria-pressed="true"]{color:#ffe0a3;border-color:#7a602c;background:#2b2412}
+.layerbar button[data-layer="gunung"][aria-pressed="true"]{color:#ffc9b4;border-color:#7a4634;background:#2b1c16}
+.layerbar button[data-layer="hotspot"][aria-pressed="true"]{color:#ffc39a;border-color:#7a4c2c;background:#2b1e13}
+.layerbar button[data-layer="pesawat"][aria-pressed="true"]{color:#c9d6ff;border-color:#40558c;background:#141b2c}
+.layerbar button[data-layer="cuaca"][aria-pressed="true"]{color:#c2e4f7;border-color:#35617a;background:#12232c}
+.layerbar button[data-layer="kegiatan"][aria-pressed="true"]{color:#b9f2cf;border-color:#2c6a49;background:#0f2a1e;box-shadow:0 0 0 1px #2c6a4955,0 0 14px #5fd58a1f}
+.layerbar button[data-layer="kegiatan"]:not([aria-pressed="true"]){border-color:#1e3a2c;color:#8fb9a2}
+.layerbar button[data-layer="kegiatan"]:not([aria-pressed="true"]):hover{color:#b9f2cf;border-color:#2c6a49;background:#0d1a13}
+
+.console-top{background:linear-gradient(180deg,#0a141b,#070c10 70%,#071014)}
+#sitCount{color:#b9f2cf}
+.geobar{border-top-color:#1d3a33}
+
+@media(prefers-reduced-motion:no-preference){
+  .layerbar button[data-layer="kegiatan"][aria-pressed="true"]{animation:lapisanKegiatan 2.8s ease-in-out infinite}
+}
+@keyframes lapisanKegiatan{
+  0%,100%{box-shadow:0 0 0 1px #2c6a4955,0 0 14px #5fd58a1f}
+  50%{box-shadow:0 0 0 1px #2c6a4999,0 0 20px #5fd58a3d}
+}
+@media(prefers-reduced-motion:reduce){
+  .layerbar button[data-layer="kegiatan"][aria-pressed="true"]{animation:none}
+}

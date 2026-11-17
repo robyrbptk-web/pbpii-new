@@ -13,6 +13,7 @@
   <link rel="manifest" href="/manifest.json">
   <link rel="stylesheet" href="/captcha.css">
   <link rel="stylesheet" href="/editor.css">
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
   <style>
     :root{--navy:#102b49;--navy-deep:#0c2948;--blue:#176da8;--ink:#182638;--muted:#637184;--line:#e0e7ef;--soft:#f4f7fa;--green:#0e7a3d;--amber:#8a5a00;--red:#c52c35}
     *{box-sizing:border-box}
@@ -72,6 +73,21 @@
     .panel h2{font-size:16px;margin:0 0 4px;color:var(--navy)}
     .panel .intro{color:var(--muted);font-size:12.5px;margin:0 0 16px}
     .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+    .loc-picker{border:1px solid var(--line);border-radius:16px;background:#fff;overflow:hidden}
+    .loc-search{display:flex;flex-wrap:wrap;gap:8px;padding:10px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#f7fbff,#fff)}
+    .loc-search input{flex:1 1 220px;min-width:0;border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:#fff;color:var(--ink)}
+    .loc-search input:focus{outline:2px solid #176da833;border-color:var(--blue)}
+    .loc-search .btn{flex:none;padding:9px 14px}
+    .loc-map{height:250px;background:#0b1218}
+    .loc-map .leaflet-container{background:#0b1218;font:inherit}
+    .loc-map .leaflet-control-attribution{background:#0b1218cc;color:#8fa3b5}
+    .loc-map .leaflet-control-attribution a{color:#b9d7ef}
+    .loc-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+    .loc-status[data-tone="ok"]{color:var(--green)}
+    .loc-status[data-tone="warn"]{color:var(--amber)}
+    .loc-link{font-weight:700;color:var(--green)}
+    .loc-pin-wrap{background:none;border:0}
+    .loc-pin{display:block;width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#a9f4cb,#2ea86a 55%,#0e7a3d);border:2px solid #fff;box-shadow:0 0 0 5px #14763f33,0 6px 14px #0b121880}
     .field{min-width:0}
     .field.full{grid-column:1/-1}
     .hint{font-size:11px;color:var(--muted);margin-top:4px;line-height:1.5}
@@ -189,6 +205,7 @@
     }
     @media(max-width:620px){
       .grid2{grid-template-columns:minmax(0,1fr)}
+      .loc-map{height:220px}
       input,select,textarea{font-size:16px}
       select{max-width:100%}
       .kpi{grid-template-columns:1fr;justify-items:center;text-align:center}
@@ -365,6 +382,22 @@
       .stat,.item,.btn.primary{transition:none}
       .stat:hover,.btn.primary:hover{transform:none}
     }
+    /* Menu situs: halaman publik dibuka sebagai halaman asli, bukan bingkai di
+       dalam dasbor. Di layar lebar tautannya menjadi kelompok tersendiri di
+       samping; di ponsel semuanya dikumpulkan dalam satu lembar agar bilah
+       bawah tetap tujuh kolom seperti semula. */
+    .situs-taut{text-decoration:none}
+    .situs-label{margin-top:20px}
+    .situs-panel-judul{margin:0 2px 12px;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+    .situs-sheet{position:fixed;inset:0;z-index:70;display:flex;align-items:flex-end}
+    .situs-sheet[hidden]{display:none}
+    .situs-tirai{position:absolute;inset:0;border:0;background:rgb(9 26 45 / 42%)}
+    .situs-panel{position:relative;width:100%;padding:16px 16px calc(18px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0;background:#fff;box-shadow:0 -16px 44px #102b4926;animation:situsNaik .24s ease}
+    @keyframes situsNaik{from{transform:translateY(16px);opacity:0}}
+    .situs-panel-isi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .situs-panel-isi a{display:flex;align-items:center;min-height:46px;padding:11px 13px;border:1px solid var(--line);border-radius:11px;background:#f8fbfe;color:var(--navy);font-size:13px;font-weight:750;text-decoration:none}
+    .situs-panel-isi a:active{background:#e9f1f8}
+    @media(prefers-reduced-motion:reduce){.situs-panel{animation:none}}
   </style>
 </head>
 <body>
@@ -415,7 +448,13 @@
         <button class="tab" data-page="surat">Surat <span class="count" id="tabLetters">0</span></button>
         <button class="tab" data-page="jejaring">Jejaring <span class="count" id="tabNetwork">0</span></button>
         <button class="tab" data-page="profil">Profil lembaga</button>
-        <a class="tab" href="/pustaka">Pustaka organisasi</a>
+        <div class="side-label situs-label">SITUS PB PII</div>
+        <a class="tab situs-taut" href="/feed.html">Feed kader</a>
+        <a class="tab situs-taut" href="/acara.html">Acara</a>
+        <a class="tab situs-taut" href="/pustaka.html">Pustaka</a>
+        <a class="tab situs-taut" href="/ibadah.html">Ruang Ibadah</a>
+        <a class="tab situs-taut" href="/tanya.html">Tanya PII</a>
+        <a class="tab situs-taut" href="/situasi.html">Ruang Situasi</a>
       </aside>
 
       <main>
@@ -508,9 +547,24 @@
                 <div class="field"><label class="lbl" for="aJenjang">Jenjang kaderisasi</label><select id="aJenjang"></select>
                   <div class="hint">Pilihan mengikuti daftar jenjang dari PB PII. Kosongkan bila kegiatan tidak bertingkat.</div>
                 </div>
-                <div class="field"><label class="lbl" for="aLat">Garis lintang</label><input id="aLat" type="number" step="0.000001" min="-90" max="90" placeholder="-6.1956"></div>
-                <div class="field"><label class="lbl" for="aLon">Garis bujur</label><input id="aLon" type="number" step="0.000001" min="-180" max="180" placeholder="106.8371">
-                  <div class="hint">Titik kegiatan agar tampil di Ruang Situasi, contoh Sekretariat PB PII: -6.1956, 106.8371. Isi keduanya bersamaan.</div>
+                <div class="field full">
+                  <label class="lbl" for="aLocSearch">Titik peta kegiatan</label>
+                  <div class="loc-picker">
+                    <div class="loc-search">
+                      <input id="aLocSearch" type="search" placeholder="Cari tempat, alamat, atau kota" autocomplete="off" maxlength="160" aria-label="Cari lokasi kegiatan">
+                      <button class="btn secondary" type="button" id="aLocCari">Cari</button>
+                      <button class="btn ghost" type="button" id="aLocSaya">Lokasi saya</button>
+                      <button class="btn ghost" type="button" id="aLocHapus" hidden>Hapus titik</button>
+                    </div>
+                    <div class="loc-map" id="aLocMap" role="application" aria-label="Peta pemilih lokasi kegiatan"></div>
+                    <div class="loc-foot">
+                      <span class="loc-status" id="aLocStatus">Klik peta atau geser pin untuk menandai titik kegiatan.</span>
+                      <a class="loc-link" id="aLocPratinjau" href="/situasi.html#kegiatan" target="_blank" rel="noopener" hidden>Lihat di Ruang Situasi ↗</a>
+                    </div>
+                    <input type="hidden" id="aLat">
+                    <input type="hidden" id="aLon">
+                  </div>
+                  <div class="hint">Titik ini tampil sebagai pin pada lapisan Kegiatan PII di Ruang Situasi. Kosongkan bila kegiatan tidak berlokasi tetap.</div>
                 </div>
                 <div class="field"><label class="lbl" for="aParticipants">Realisasi jumlah peserta</label><input id="aParticipants" type="number" min="0" step="1" value="0"><div class="hint">Untuk laporan keaktifan setelah kegiatan berlangsung.</div></div>
                 <div class="field"><label class="lbl" for="aQuota">Kuota pendaftar</label><input id="aQuota" type="number" min="0" max="1000000" step="1" value="0"><div class="hint">Isi 0 bila tidak dibatasi.</div></div>
@@ -719,7 +773,7 @@
       <button data-page="formulir"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.6" y="4.2" width="14.8" height="16.8" rx="2.2"/><path d="M9.2 2.6h5.6v3.1H9.2zM9.2 10.8h6.4M9.2 14.3h6.4M9.2 17.8h3.8"/></svg><span>Form</span></button>
       <button data-page="surat"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.6" width="18" height="13.2" rx="2.2"/><path d="M3.8 7.5l8.2 5.8 8.2-5.8"/></svg><span>Surat</span></button>
       <button data-page="jejaring"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5.4" r="2.6"/><circle cx="5" cy="18.3" r="2.6"/><circle cx="19" cy="18.3" r="2.6"/><path d="M10.8 7.7L6.2 16.1M13.2 7.7l4.6 8.4M7.6 18.3h8.8"/></svg><span>Jejaring</span></button>
-      <a href="/pustaka"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.2V6a2.4 2.4 0 012.4-2.4H19.5v15.6H6.9a2.4 2.4 0 00-2.4 2.4z"/><path d="M4.5 19.2A2.4 2.4 0 006.9 21.6h12.6v-2.4"/><path d="M9.3 7.8h6M9.3 11.2h6"/></svg><span>Pustaka</span></a>
+      <button data-situs-buka type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.6 5.3 3.6 8.5s-1.2 6.1-3.6 8.5c-2.4-2.4-3.6-5.3-3.6-8.5S9.6 5.9 12 3.5Z"/></svg><span>Situs</span></button>
     </nav>
   </div>
 
@@ -728,6 +782,21 @@
       <div class="list-head"><h2 id="modalTitle">Peserta</h2><button class="btn secondary" type="button" id="modalClose">Tutup</button></div>
       <p id="modalSub"></p>
       <div class="table-wrap" id="modalBody"></div>
+    </div>
+  </div>
+
+  <div class="situs-sheet" id="situsSheet" hidden>
+    <button class="situs-tirai" type="button" aria-label="Tutup menu situs"></button>
+    <div class="situs-panel" role="dialog" aria-label="Situs PB PII">
+      <p class="situs-panel-judul">Situs PB PII</p>
+      <div class="situs-panel-isi">
+        <a href="/feed.html">Feed kader</a>
+        <a href="/acara.html">Acara</a>
+        <a href="/pustaka.html">Pustaka</a>
+        <a href="/ibadah.html">Ruang Ibadah</a>
+        <a href="/tanya.html">Tanya PII</a>
+        <a href="/situasi.html">Ruang Situasi</a>
+      </div>
     </div>
   </div>
 
@@ -824,6 +893,24 @@
     function statusBadge(status) {
       const map = { verified: 'Terverifikasi', pending: 'Menunggu', rejected: 'Ditolak' };
       return '<span class="badge ' + esc(status) + '">' + (map[status] || status || '—') + '</span>';
+    }
+
+    // Menu situs di ponsel: halaman publik dipilih dari satu lembar dan dibuka
+    // sebagai halaman asli, bukan bingkai di dalam dasbor.
+    const situsSheet = $('situsSheet');
+    function tutupSitus() {
+      if (situsSheet) situsSheet.hidden = true;
+    }
+    document.querySelectorAll('[data-situs-buka]').forEach((tombol) =>
+      tombol.addEventListener('click', () => { situsSheet.hidden = false; })
+    );
+    if (situsSheet) {
+      situsSheet.addEventListener('click', (event) => {
+        if (!event.target.closest('.situs-panel a')) tutupSitus();
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') tutupSitus();
+      });
     }
 
     function setPage(page) {
@@ -1053,9 +1140,146 @@
     });
     $('aFormTitle').addEventListener('input', () => { $('aFormTitle').dataset.touched = 'true'; });
 
+    // ── Pemilih titik peta kegiatan ────────────────────────────
+    const locPicker = { map: null, marker: null };
+    const LOC_AWAL = { lat: -6.1844917, lon: 106.8344897, zoom: 11 };
+    let leafletPromise = null;
+
+    const locIcon = () => L.divIcon({ className: 'loc-pin-wrap', html: '<span class="loc-pin"></span>', iconSize: [20, 20], iconAnchor: [10, 10] });
+
+    function locValue() {
+      const lat = Number($('aLat').value);
+      const lon = Number($('aLon').value);
+      const filled = $('aLat').value !== '' && $('aLon').value !== '';
+      return filled && Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180
+        ? { lat, lon } : null;
+    }
+
+    function locStatus(text, tone = '') {
+      const node = $('aLocStatus');
+      node.textContent = text;
+      node.dataset.tone = tone;
+    }
+
+    function pastikanLeaflet() {
+      if (window.L) return Promise.resolve(true);
+      if (!leafletPromise) {
+        leafletPromise = new Promise((resolve) => {
+          const script = document.createElement('script');
+          script.src = '/vendor/leaflet/leaflet.js';
+          script.addEventListener('load', () => resolve(Boolean(window.L)), { once: true });
+          script.addEventListener('error', () => resolve(false), { once: true });
+          document.head.append(script);
+        });
+      }
+      return leafletPromise;
+    }
+
+    function locSync(point, fly = true) {
+      const preview = $('aLocPratinjau');
+      if (point) {
+        $('aLat').value = point.lat.toFixed(6);
+        $('aLon').value = point.lon.toFixed(6);
+        preview.href = `/situasi.html#kegiatan&lat=${point.lat.toFixed(5)}&lon=${point.lon.toFixed(5)}`;
+        preview.hidden = false;
+        $('aLocHapus').hidden = false;
+        locStatus(`Titik tercatat: ${point.lat.toFixed(5)}, ${point.lon.toFixed(5)}. Geser pin bila perlu.`, 'ok');
+      } else {
+        $('aLat').value = '';
+        $('aLon').value = '';
+        preview.hidden = true;
+        $('aLocHapus').hidden = true;
+        locStatus('Klik peta atau geser pin untuk menandai titik kegiatan.');
+      }
+      if (!locPicker.map) return;
+      if (!point) {
+        if (locPicker.marker) { locPicker.map.removeLayer(locPicker.marker); locPicker.marker = null; }
+        return;
+      }
+      if (!locPicker.marker) {
+        locPicker.marker = L.marker([point.lat, point.lon], { draggable: true, icon: locIcon(), keyboard: false }).addTo(locPicker.map);
+        locPicker.marker.on('dragend', () => {
+          const pos = locPicker.marker.getLatLng();
+          locSync({ lat: pos.lat, lon: pos.lng }, false);
+        });
+      } else {
+        locPicker.marker.setLatLng([point.lat, point.lon]);
+      }
+      if (fly) locPicker.map.setView([point.lat, point.lon], Math.max(locPicker.map.getZoom(), 13));
+    }
+
+    async function initLocPicker() {
+      if (locPicker.map) { locPicker.map.invalidateSize(); return; }
+      if (!(await pastikanLeaflet())) {
+        locStatus('Peta tidak dapat dimuat. Muat ulang halaman untuk mencoba lagi.', 'warn');
+        return;
+      }
+      const holder = $('aLocMap');
+      if (!holder) return;
+      locPicker.map = L.map(holder, { scrollWheelZoom: false, minZoom: 4, maxZoom: 17 })
+        .setView([LOC_AWAL.lat, LOC_AWAL.lon], LOC_AWAL.zoom);
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 17, attribution: '&copy; Esri' }).addTo(locPicker.map);
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 17 }).addTo(locPicker.map);
+      locPicker.map.on('click', (event) => locSync({ lat: event.latlng.lat, lon: event.latlng.lng }, false));
+      locSync(locValue(), false);
+      setTimeout(() => locPicker.map && locPicker.map.invalidateSize(), 80);
+    }
+
+    async function cariLokasi() {
+      const query = $('aLocSearch').value.trim();
+      if (query.length < 3) { locStatus('Tulis minimal 3 karakter untuk mencari lokasi.', 'warn'); return; }
+      await initLocPicker();
+      const button = $('aLocCari');
+      button.disabled = true;
+      locStatus(`Mencari “${query}”…`);
+      try {
+        const response = await fetch('/api/geocode/json?address=' + encodeURIComponent(query), { headers: { Accept: 'application/json' } });
+        const data = response.ok ? await response.json().catch(() => null) : null;
+        const hit = data && data.status === 'OK' && Array.isArray(data.results) ? data.results[0] : null;
+        const spot = hit && hit.geometry && hit.geometry.location;
+        const lat = spot ? Number(spot.lat) : NaN;
+        const lon = spot ? Number(spot.lng) : NaN;
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+          locStatus('Tempat tidak ditemukan. Coba nama kota atau alamat yang lebih singkat.', 'warn');
+          return;
+        }
+        locSync({ lat, lon });
+        if (!$('aLocation').value.trim()) $('aLocation').value = hit.formatted_address || query;
+        locStatus(`Ditemukan: ${hit.formatted_address || query}.`, 'ok');
+      } catch (error) {
+        locStatus('Pencarian lokasi sedang tidak tersedia. Klik peta untuk memilih titik.', 'warn');
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function lokasiSaya() {
+      await initLocPicker();
+      if (!navigator.geolocation) {
+        locStatus('Perangkat ini tidak mendukung lokasi otomatis. Klik peta untuk memilih titik.', 'warn');
+        return;
+      }
+      locStatus('Membaca lokasi perangkat…');
+      navigator.geolocation.getCurrentPosition(
+        (position) => locSync({ lat: position.coords.latitude, lon: position.coords.longitude }),
+        () => locStatus('Lokasi perangkat tidak dapat dibaca. Klik peta atau cari nama tempat.', 'warn'),
+        { enableHighAccuracy: true, timeout: 9000, maximumAge: 60000 }
+      );
+    }
+
+    $('aLocCari').addEventListener('click', cariLokasi);
+    $('aLocSaya').addEventListener('click', lokasiSaya);
+    $('aLocHapus').addEventListener('click', () => locSync(null));
+    $('aLocSearch').addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      cariLokasi();
+    });
+
     function resetActivityForm() {
       editingActivity = null;
       $('activityForm').reset();
+      locSync(null);
       $('aId').value = '';
       $('aDate').value = new Date().toISOString().slice(0, 10);
       $('aStatus').value = 'published';
@@ -1069,6 +1293,7 @@
       $('activityFormTitle').textContent = 'Tambah kegiatan';
       refreshUploader('aCover');
       $('activityEditor').classList.remove('hidden');
+      initLocPicker();
       $('activityEditor').scrollIntoView({ behavior: 'smooth', block: 'start' });
       $('aTitle').focus();
     }
@@ -1139,6 +1364,7 @@
       $('aJenjang').value = item.jenjangKaderisasi || '';
       $('aLat').value = item.latitude === null || item.latitude === undefined ? '' : item.latitude;
       $('aLon').value = item.longitude === null || item.longitude === undefined ? '' : item.longitude;
+      locSync(locValue(), false);
       $('aStartTime').value = item.startTime || '';
       $('aEndTime').value = item.endTime || '';
       $('aRegistrationDeadline').value = item.registrationDeadline || '';
@@ -1161,6 +1387,7 @@
       $('activityFormTitle').textContent = 'Ubah kegiatan';
       refreshUploader('aCover');
       $('activityEditor').classList.remove('hidden');
+      initLocPicker();
       $('activityEditor').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
@@ -1198,7 +1425,7 @@
           '<p>' + rentangKegiatan(item) + ' · ' + esc(item.category) + ' · ' + (Number(item.participants) || 0) +
           ' peserta · ' + esc(item.location || 'Tanpa lokasi') +
           (item.jenjangKaderisasi ? ' · jenjang ' + esc(item.jenjangKaderisasi) : '') +
-          (titikKegiatan(item) ? ' · <a href="' + titikKegiatan(item) + '" target="_blank" rel="noopener">lihat di Ruang Situasi</a>' : '') +
+          (titikKegiatan(item) ? ' · <a href="' + titikKegiatan(item) + '">lihat di Ruang Situasi</a>' : '') +
           '</p>' + bind + '</div>' +
           '<div class="item-actions"><button class="btn secondary" type="button" data-edit-activity="' + esc(item.id) + '">Ubah</button>' +
           '<button class="btn danger" type="button" data-delete-activity="' + esc(item.id) + '">Hapus</button></div></div>';

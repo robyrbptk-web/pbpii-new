@@ -109,7 +109,7 @@ function toGoogleResult(place) {
 }
 
 /** Forward geocode via Open-Meteo (keyless), biased to the request bounds. */
-async function fetchForward(address, language, bounds) {
+async function fetchOpenMeteoForward(address, language, bounds) {
   const url = new URL('https://geocoding-api.open-meteo.com/v1/search');
   url.searchParams.set('name', address);
   url.searchParams.set('count', '8');
@@ -131,6 +131,56 @@ async function fetchForward(address, language, bounds) {
     results.sort((a, b) => distance(a) - distance(b));
   }
   return results.map(toGoogleResult);
+}
+
+/** Nominatim fallback in the same Google shape; Open-Meteo is unreachable from some networks. */
+function toForwardResult(hit) {
+  const lat = Number(hit?.lat);
+  const lng = Number(hit?.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  const addr = hit.address || {};
+  const component = (name, types) => (name ? { long_name: String(name), short_name: '', types } : null);
+  const locality = addr.city || addr.town || addr.village || addr.municipality || addr.suburb || addr.neighbourhood;
+  const components = [
+    component(addr.road, ['route']),
+    component(locality, ['locality', 'political']),
+    component(addr.county, ['administrative_area_level_2', 'political']),
+    component(addr.state, ['administrative_area_level_1', 'political']),
+    component(addr.country, ['country', 'political']),
+  ].filter(Boolean);
+  return {
+    address_components: components,
+    formatted_address: hit.display_name || [locality, addr.state, addr.country].filter(Boolean).join(', '),
+    geometry: { location: { lat, lng }, location_type: 'APPROXIMATE' },
+    place_id: `osm:${hit.osm_type || 'N'}${hit.osm_id || ''}`,
+    types: hit.class === 'boundary' || hit.type === 'administrative' ? ['locality', 'political'] : ['place'],
+  };
+}
+
+async function fetchNominatimForward(address, language) {
+  const url = new URL('https://nominatim.openstreetmap.org/search');
+  url.searchParams.set('format', 'jsonv2');
+  url.searchParams.set('q', address);
+  url.searchParams.set('limit', '5');
+  url.searchParams.set('addressdetails', '1');
+  url.searchParams.set('accept-language', language);
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(10000),
+    headers: { 'User-Agent': NOMINATIM_UA },
+  });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const body = await response.json().catch(() => null);
+  return (Array.isArray(body) ? body : []).map(toForwardResult).filter(Boolean);
+}
+
+async function fetchForward(address, language, bounds) {
+  try {
+    const results = await fetchOpenMeteoForward(address, language, bounds);
+    if (results.length) return results;
+  } catch {
+    // Fall through to Nominatim below.
+  }
+  return fetchNominatimForward(address, language);
 }
 
 /** Nominatim's reverse address -> the address_components the HUD/CCTV readers use. */
