@@ -465,7 +465,10 @@
   }
 
   function sajikan() {
-    if (terbuka && panelTampilan) segarkanTampilan(panelTampilan);
+    if (terbuka && panelTampilan) {
+      segarkanTampilan(panelTampilan);
+      posisiKotak();
+    }
     tampilanHalaman = tampilanHalaman.filter((tampilan) => tampilan.node.isConnected);
     tampilanHalaman.forEach(segarkanTampilan);
   }
@@ -543,12 +546,42 @@
       'border:1px solid #dbe5ef;border-radius:9px;background:#f5f8fb;color:#1d6fa8;',
       'font-size:12px;font-weight:750;cursor:pointer}',
       '.pbpii-notif-muat:hover{background:#eaf2f8}',
-      '@media (max-width:640px){.pbpii-kotak{position:fixed;left:10px;right:10px;top:auto;',
-      'bottom:calc(12px + env(safe-area-inset-bottom));width:auto;max-height:min(74vh,620px);border-radius:18px}',
-      'body.aplikasi .pbpii-kotak{bottom:calc(var(--app-bar,64px) + 14px + env(safe-area-inset-bottom))}}',
+      /* Kotak tetap mengikuti lonceng. Posisi fixed dan perhitungan tepatnya
+         dilakukan posisiKotak() supaya tidak jatuh ke bawah pada ponsel. */
+      '@media (max-width:640px){.pbpii-kotak{width:min(384px,calc(100vw - 20px));',
+      'max-height:min(70vh,620px);border-radius:18px}}',
       '@media (prefers-reduced-motion:reduce){.pbpii-kotak{animation:none}}'
     ].join('');
     document.head.appendChild(css);
+  }
+
+  /**
+   * Di ponsel kotak tidak boleh berubah menjadi sheet bawah. Ia dipatok fixed
+   * tepat di bawah lonceng, lalu dikurung agar tidak keluar layar. Di desktop
+   * semua properti inline dibersihkan supaya aturan absolute di gaya() dipakai.
+   */
+  function posisiKotak() {
+    if (!panel || panel.hidden || !tombol) return;
+    const gayaKotak = panel.style;
+    if (!window.matchMedia || !window.matchMedia('(max-width: 640px)').matches) {
+      ['position', 'left', 'top', 'right', 'bottom', 'width', 'maxHeight'].forEach((nama) => gayaKotak.removeProperty(nama));
+      return;
+    }
+    const batas = 10;
+    const patok = tombol.getBoundingClientRect();
+    /* Lebar diikuti sisi kanan lonceng: kotak benar-benar tergantung di bawah
+       tombol, bukan sheet selebar layar yang cuma kebetulan di bagian atas. */
+    const lebar = Math.max(240, Math.min(384, patok.right - batas, window.innerWidth - batas * 2));
+    const kiri = Math.min(Math.max(batas, patok.right - lebar), Math.max(batas, window.innerWidth - lebar - batas));
+    const atas = Math.min(Math.max(batas, patok.bottom + 8), Math.max(batas, window.innerHeight - 120));
+    const ruang = Math.max(180, window.innerHeight - atas - batas);
+    gayaKotak.position = 'fixed';
+    gayaKotak.left = Math.round(kiri) + 'px';
+    gayaKotak.top = Math.round(atas) + 'px';
+    gayaKotak.right = 'auto';
+    gayaKotak.bottom = 'auto';
+    gayaKotak.width = Math.round(lebar) + 'px';
+    gayaKotak.maxHeight = Math.round(Math.min(ruang, 620)) + 'px';
   }
 
   /**
@@ -635,6 +668,7 @@
       panel.hidden = false;
       tombol.setAttribute('aria-expanded', 'true');
       segarkanTampilan(panelTampilan);
+      posisiKotak();
       // Kotak yang hanya disegarkan tiap lima menit akan menampilkan kabar basi
       // tepat setelah pemicunya berjalan, jadi tarik ulang bila datanya tua.
       if (Date.now() - terakhirTarik > 20000) void muat();
@@ -645,6 +679,8 @@
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') tutup();
     });
+    window.addEventListener('resize', () => { if (terbuka) posisiKotak(); }, { passive: true });
+    window.addEventListener('scroll', () => { if (terbuka) posisiKotak(); }, { passive: true });
   }
 
   /* ------------------------------------------------------------ permintaan */
