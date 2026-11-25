@@ -124,7 +124,8 @@
     balas: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5a2.5 2.5 0 0 1-2.5 2.5H9l-4 3.2V17a2.5 2.5 0 0 1-1-2V7.5A2.5 2.5 0 0 1 6.5 5h11A2.5 2.5 0 0 1 20 7.5Z"/></svg>',
     sebar: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.8 8.6h9.9l-2.6-2.8M19.2 15.4H9.3l2.6 2.8"/></svg>',
     kirim: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="12" r="2.6"/><circle cx="17.4" cy="6.6" r="2.6"/><circle cx="17.4" cy="17.4" r="2.6"/><path d="m9.4 10.8 5.8-3M9.4 13.2l5.8 3"/></svg>',
-    simpan: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 4.8h9.2v14.4l-4.6-3.4-4.6 3.4z"/></svg>'
+    simpan: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 4.8h9.2v14.4l-4.6-3.4-4.6 3.4z"/></svg>',
+    terverifikasi: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.9l2.3 1.8 3-.2.8 2.9 2.5 1.6-.9 2.9.9 2.9-2.5 1.6-.8 2.9-3-.2-2.3 1.8-2.3-1.8-3 .2-.8-2.9-2.5-1.6.9-2.9-.9-2.9 2.5-1.6.8-2.9 3 .2Z"/><path d="M8.7 12l2.2 2.2 4.5-4.7"/></svg>'
   };
 
   const repostsOn = (card) => (Number(card.reposts) || 0) > 0;
@@ -438,6 +439,14 @@
     return `<span class="feed-ava${kelas}" aria-hidden="true">${initial}${foto}</span>`;
   }
 
+  /* Penulis yang bukan kader berasal dari akun lembaga/pengurus, jadi memakai
+     lencana terverifikasi. Tidak ada kolom `verified` baru: penentunya sudah
+     ada di `author.kind` yang dikirim backend. */
+  function verifiedHtml(author) {
+    if (!author || !author.kind || author.kind === 'kader') return '';
+    return `<span class="feed-verified" role="img" aria-label="Akun lembaga atau pengurus terverifikasi" title="Lembaga atau pengurus terverifikasi">${IKON.terverifikasi}</span>`;
+  }
+
   function railHtml(card) {
     const author = card.author || {};
     const ava = avatarHtml(author);
@@ -485,6 +494,7 @@
       ? `<em class="feed-jenis">${escapeHTML(JENIS_LABEL[card.jenis] || 'Kabar')}</em>`
       : '';
     const nama = escapeHTML(author.name || 'Kader PII');
+    const terverifikasi = verifiedHtml(author);
     const bawah = [escapeHTML(timeAgo(card.createdAt)), author.username ? '@' + escapeHTML(author.username) : '', ubah ? 'diubah' : '']
       .filter(Boolean).join(' · ');
     return `<div class="feed-author">
@@ -492,7 +502,7 @@
         <span class="feed-author-line">
           ${author.username
             ? `<a class="feed-author-taut" href="/profil.html?u=${escapeHTML(author.username)}"><b>${nama}</b></a>`
-            : `<b>${nama}</b>`}${jenis}
+            : `<b>${nama}</b>`}${terverifikasi}${jenis}
         </span>
         <small>${bawah}</small>
       </span>
@@ -759,7 +769,7 @@
         ${card ? `<div class="feed-thread-asal">
           ${avatarHtml(card.author || {}, ' is-small')}
           <div class="feed-thread-asal-copy">
-            <b>${escapeHTML(card.author?.name || 'Kader PII')}</b>
+            <span class="feed-author-line"><b>${escapeHTML(card.author?.name || 'Kader PII')}</b>${verifiedHtml(card.author)}</span>
             <small>${escapeHTML(timeAgo(card.createdAt))}${card.author?.username ? ' · @' + escapeHTML(card.author.username) : ''}</small>
             ${card.isi ? `<p>${escapeHTML(card.isi)}</p>` : ''}
             ${card.acara ? `<span class="feed-thread-acara">${escapeHTML(card.acara.title || 'Kegiatan PII')}</span>` : ''}
