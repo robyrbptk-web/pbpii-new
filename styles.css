@@ -2422,8 +2422,9 @@ footer {
     backdrop-filter: blur(18px);
   }
 
-  /* Sembunyikan bar bawah publik saat aplikasi aktif (pakai app-bar sendiri). */
-  body.aplikasi nav:not(.footer-auth) {
+  /* Sembunyikan bar bawah publik saat aplikasi aktif, tetapi biarkan
+     bar bawah aplikasi (app-bar) tetap tampil di ponsel. */
+  body.aplikasi nav:not(.footer-auth):not(.app-bar) {
     display: none !important;
   }
 
