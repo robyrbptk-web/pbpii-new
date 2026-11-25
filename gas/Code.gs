@@ -7820,9 +7820,11 @@ function mediaGanti_(lama, masukan, label) {
  * gambarnya tetap bisa dibuka siapa pun selama filenya masih ada.
  */
 function ceritaHidup_(row, sekarang) {
+  // Cerita teks tidak punya berkas; masih tetap tunduk pada batas 24 jam.
+  const teks = String(row.mime || '') === 'text/plain';
   return timeOf_(row.kedaluarsa) > sekarang
     && String(row.status || 'published') !== 'taken-down'
-    && Boolean(feedTautanMedia_(row.url));
+    && (teks || Boolean(feedTautanMedia_(row.url)));
 }
 
 /**
@@ -7892,7 +7894,9 @@ function ceritaKelompok_(actorKey, sekarang) {
       gambar: feedTautanMedia_(row.url),
       mime: mime,
       video: mime.indexOf('video/') === 0,
-      keterangan: cleanText_(row.caption).slice(0, APP.CERITA_CAPTION_MAX),
+      teks: mime === 'text/plain' ? cleanText_(row.caption).slice(0, APP.CERITA_TEKS_MAX) : '',
+      warna: /^#[0-9a-f]{6}$/i.test(String(row.url || '')) ? String(row.url) : '#6d5dfc',
+      keterangan: mime === 'text/plain' ? '' : cleanText_(row.caption).slice(0, APP.CERITA_CAPTION_MAX),
       createdAt: String(row.createdAt || ''),
       kedaluarsa: timeOf_(row.kedaluarsa)
     });

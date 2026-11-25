@@ -58,17 +58,21 @@
   </div>
 
   <main>
-    <section id="sambutan" class="greeting-section">
-      <div class="greeting-photo" id="chairPhotoWrap">
-        <span class="greeting-ring" aria-hidden="true"></span>
-        <img id="chairPhoto" alt="Ketua Umum PB PII" decoding="async" hidden>
-        <b class="greeting-monogram" id="chairMonogram" aria-hidden="true">KP</b>
-      </div>
-      <div class="greeting-copy">
-        <p class="eyebrow">SAMBUTAN KETUA UMUM PB PII</p>
-        <h2 id="chairmanName">Kevin Prayoga, S.H.</h2>
-        <p class="role" id="chairmanRole">Periode 2026 – 2028</p>
-        <div id="chairmanGreeting" class="greeting-text">Assalamu’alaikum warahmatullahi wabarakatuh. Zaman terus bergerak dan tantangan pelajar hari ini tidak lagi sama dengan satu atau dua dekade yang lalu. PII harus terus berbenah tanpa kehilangan jati dirinya — naik kelas dalam karakter, intelektualitas, dan kepemimpinan.</div>
+    <section id="sambutan" class="greeting-section greeting-animated">
+      <div class="greeting-grid">
+        <div class="greeting-photo" id="chairPhotoWrap">
+          <span class="greeting-ring" aria-hidden="true"></span>
+          <span class="greeting-frame" aria-hidden="true"></span>
+          <img id="chairPhoto" alt="Ketua Umum PB PII" decoding="async" hidden>
+          <b class="greeting-monogram" id="chairMonogram" aria-hidden="true">KP</b>
+        </div>
+        <div class="greeting-copy" id="chairCopy">
+          <p class="eyebrow">Sambutan Ketua Umum PB PII</p>
+          <h2 id="chairmanName">Kevin Prayoga, S.H.</h2>
+          <span class="chair-rule"></span>
+          <p class="role" id="chairmanRole">Periode 2026 – 2028</p>
+          <div id="chairmanGreeting" class="greeting-text">Assalamu’alaikum warahmatullahi wabarakatuh. Zaman terus bergerak dan tantangan pelajar hari ini tidak lagi sama dengan satu atau dua dekade yang lalu. PII harus terus berbenah tanpa kehilangan jati dirinya — naik kelas dalam karakter, intelektualitas, dan kepemimpinan.</div>
+        </div>
       </div>
       <script>
         /* Foto Ketua Umum tidak boleh menunggu data. Alamat foto yang dikenal
@@ -82,7 +86,11 @@
           /* Sambutan adalah bagian pertama yang harus terlihat. Jangan menunggu
              pemantau atau batas waktu: buka segera supaya foto Ketua Umum tidak
              pernah sempat tersembunyi, termasuk di layar ponsel. */
-          if (sambutan) sambutan.classList.add('is-tampil');
+          if (sambutan) {
+          sambutan.classList.add('is-tampil');
+          document.getElementById('chairPhotoWrap').classList.add('is-tampil');
+          document.getElementById('chairCopy').classList.add('is-tampil');
+        }
           try {
             var nama = localStorage.getItem('pbpii_ketum_nama') || '';
             var papan = document.getElementById('chairMonogram');

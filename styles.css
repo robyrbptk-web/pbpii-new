@@ -759,32 +759,53 @@ body.is-locked {
 }
 
 .greeting-section {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(220px, .65fr) minmax(0, 1.35fr);
+  grid-template-columns: minmax(220px, .62fr) minmax(0, 1.38fr);
   align-items: center;
-  gap: 60px;
-  padding: 76px max(10vw, 24px);
+  gap: clamp(32px, 5vw, 64px);
+  padding: clamp(56px, 7vh, 100px) max(10vw, 24px);
   background: var(--soft);
+  overflow-x: clip;
 }
 
-.greeting-copy {
-  border-left: 3px solid #d6e7f6;
-  padding-left: 28px;
+.greeting-grid {
+  display: contents;
+}
+
+.greeting-grid.is-tampil {
+  opacity: 1;
+  transition: opacity 0.4s ease;
 }
 
 .greeting-photo {
   display: grid;
-  min-height: 300px;
   place-items: center;
+  min-height: 420px;
+  position: relative;
+}
+
+.greeting-frame {
+  position: absolute;
+  inset: 0;
+  border: 1px solid #c9d8e6;
+  border-radius: 28px;
+  background: #fff;
+  box-shadow: 0 24px 70px #102b4914, 0 0 0 10px #ffffff;
+  pointer-events: none;
 }
 
 .greeting-photo img {
-  width: min(300px, 100%);
-  max-height: 360px;
-  border-radius: 20px;
+  width: min(360px, 100%);
+  max-height: 460px;
+  height: auto;
+  border-radius: 26px;
   background: #fff;
   object-fit: cover;
-  box-shadow: 0 16px 50px #102b4912;
+  object-position: center;
+  position: relative;
+  z-index: 1;
+  box-shadow: 0 20px 60px #102b4914, 0 0 0 10px #ffffff;
 }
 
 /* Foto sambutan memakai bingkai yang memotong; logo tidak boleh dipotong. */
@@ -793,23 +814,63 @@ body.is-locked {
 }
 
 .greeting-copy {
-  max-width: 800px;
+  max-width: 720px;
+  padding-left: 0;
+}
+
+.greeting-copy .eyebrow {
+  color: var(--pii-blue);
+  font-size: .82rem;
+  font-weight: 800;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  margin: 0 0 14px 0;
 }
 
 .greeting-copy h2 {
-  margin-bottom: 5px;
+  margin: 0 0 10px 0;
+  color: var(--pii-navy);
+  font-size: clamp(1.7rem, 3vw, 2.5rem);
+  font-weight: 850;
+  line-height: 1.18;
+  letter-spacing: -.02em;
+}
+
+.chair-rule {
+  width: 48px;
+  height: 3px;
+  background: var(--pii-blue);
+  border-radius: 2px;
+  margin: 0 0 16px 0;
+}
+
+.greeting-animated .greeting-grid.is-tampil {
+  opacity: 1;
+  transition: opacity 0.4s ease;
+}
+
+.greeting-animated #chairPhotoWrap.is-tampil,
+.greeting-animated #chairCopy.is-tampil {
+  opacity: 1;
+  transition: opacity 0.4s ease;
+}
+
+.greeting-animated .greeting-grid {
+  opacity: 0;
 }
 
 .role {
-  margin-bottom: 22px;
-  color: var(--muted);
-  font-size: .9rem;
+  margin: 0 0 22px 0;
+  color: var(--slate);
+  font-size: .92rem;
+  font-weight: 500;
 }
 
 .greeting-text {
-  font-size: 1rem;
-  line-height: 1.9;
+  font-size: 1.02rem;
+  line-height: 1.85;
   white-space: pre-line;
+  color: #3e4c62;
 }
 
 .about-section {
@@ -2300,10 +2361,14 @@ body.ada-sesi .nav-masuk {
 
 .greeting-section {
   background: #eef3f6;
+  grid-template-columns: minmax(180px, .55fr) minmax(0, 1.45fr);
+  gap: 28px;
+  padding: 40px max(6vw, 20px);
 }
 
 .greeting-copy {
   border-color: #b7d1e4;
+  max-width: 560px;
 }
 
 .gallery-grid {
@@ -2350,6 +2415,15 @@ footer {
   .greeting-section {
     padding-right: 7vw;
     padding-left: 7vw;
+  }
+
+  .greeting-photo {
+    min-height: 380px;
+  }
+
+  .greeting-photo img {
+    width: min(340px, 100%);
+    max-height: 420px;
   }
 }
 
@@ -2614,22 +2688,37 @@ footer {
   }
 
   .greeting-section {
-    gap: 20px;
-    padding: 42px 20px;
+    grid-template-columns: 1fr;
+    gap: 22px;
+    padding: 40px 20px;
+    align-items: start;
+  }
+
+  .greeting-photo {
+    min-height: auto;
+    grid-column: 1;
   }
 
   .greeting-photo img {
-    width: min(240px, 62vw);
+    width: min(260px, 72vw);
+    max-height: 360px;
     border: 1px solid #d8e6f2;
+    margin: 0 auto;
   }
 
   .greeting-copy {
-    border-top: 1px solid #cbdce8;
-    padding-top: 18px;
+    border-top: 0;
+    padding-top: 0;
+    text-align: left;
+    max-width: 100%;
+  }
+
+  .greeting-copy .eyebrow {
+    text-align: left;
   }
 
   .greeting-text {
-    font-size: .95rem;
+    font-size: .98rem;
     line-height: 1.75;
   }
 
