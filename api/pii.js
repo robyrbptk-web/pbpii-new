@@ -13,7 +13,7 @@ export const DEFAULT_GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfyc
 /** Reads are cheap; writes are where spam lives. `limit` requests per `windowMs`. */
 const RULES = {
   read: { limit: 240, windowMs: 60_000 },
-  captcha: { limit: 30, windowMs: 600_000 },
+  captcha: { limit: 30, windowMs: 600_000 }, // permintaan Site Key Turnstile untuk widget
   login: { limit: 10, windowMs: 600_000 },
   // Posting has no daily count cap, so this budget is sized for a whole campus
   // sharing one exit IP — a burst should slow down, never look like a quota.
@@ -24,7 +24,8 @@ const READ_ACTIONS = new Set([
   'health', 'public', 'whoami', 'eventThread', 'orgLookup', 'publicForm', 'chatStatus',
   'pustakaList', 'pustakaCari', 'pustakaBaca', 'pustakaKonteks', 'pustakaStatus', 'pustakaPdf', 'pustakaBlok',
   'pustakaAdminList',
-  'feedList', 'feedThread', 'kaderProfil', 'kaderJaringan', 'kaderCari', 'ceritaList',
+  'feedList', 'feedThread', 'kaderProfil', 'kaderJaringan', 'kaderCari', 'ceritaList', 'ceritaDetail',
+  'feedTakenDownList', 'feedModerasiLog',
   'threadList', 'threadIsi', 'notifList'
 ]);
 
@@ -32,11 +33,19 @@ const WRITE_ACTIONS = new Set([
   'login', 'orgLogin', 'orgRegister', 'publicRegister', 'kaderLogin', 'kaderEmailLogin',
   'kaderRegister', 'eventLike', 'eventComment', 'uploadImage', 'orgUploadImage', 'orgUploadLetterImage',
   'feedUpload', 'feedPost', 'feedEdit', 'feedDelete', 'feedLike', 'feedComment', 'feedRepost', 'feedBookmark', 'feedFollow',
-  'kaderProfilSimpan', 'ceritaHapus', 'threadSimpan', 'threadHapus', 'notifRead'
+  'feedTakeDown', 'feedRestore', 'feedModerateComment', 'ceritaTurunkan',
+  'kaderProfilSimpan', 'ceritaHapus', 'ceritaLihat', 'ceritaSuka', 'ceritaBalas',
+  'threadSimpan', 'threadHapus', 'notifRead'
 ]);
 
 /** Every password/OAuth entry point shares the strictest budget. */
 const LOGIN_ACTIONS = new Set(['login', 'orgLogin', 'kaderLogin', 'kaderEmailLogin', 'ssoLogin']);
+
+/** Aksi yang memakai token Turnstile; token tidak diteruskan di aksi lain. */
+const CAPTCHA_ACTIONS = new Set([
+  'login', 'orgLogin', 'orgRegister', 'publicRegister', 'kaderLogin',
+  'kaderEmailLogin', 'kaderRegister', 'ssoLogin'
+]);
 
 /** Base64 media/PDF uploads are the only payloads allowed to be large. */
 const MAX_BODY_BYTES = 220_000;
@@ -386,6 +395,109 @@ function clientIp(req) {
   return String(req.headers['x-real-ip'] || req.headers['x-vercel-forwarded-for'] || '').trim().slice(0, 64) || 'tanpa-ip';
 }
 
+/**
+ * CSRF ringan: browser selalu mengirim Origin pada POST modern. Kalau ada dan
+ * tidak cocok dengan host yang dilayani, tolak sebelum aksi apa pun dijalankan.
+ * Permintaan non-browser tanpa Origin (CLI, pengujian, panggilan internal)
+ * tetap diterima, tetapi `Sec-Fetch-Site: cross-site` tetap ditolak.
+ */
+function originDiperbolehkan(req) {
+  const fetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
+  if (fetchSite === 'cross-site') return false;
+
+  const origin = String(req.headers.origin || '').trim();
+  if (!origin) return true;
+
+  let asal;
+  try {
+    asal = new URL(origin);
+  } catch {
+    return false;
+  }
+  if (asal.protocol !== 'http:' && asal.protocol !== 'https:') return false;
+
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+    .split(',')[0].trim().toLowerCase();
+  return !!host && asal.host.toLowerCase() === host;
+}
+
+/** Konfigurasi teknis hanya boleh berasal dari environment server. */
+function serverConfig(nama) {
+  return String(process.env[nama] || '').trim();
+}
+
+/** Client ID Google bersifat publik, tetapi sumbernya hanya environment server. */
+function googleClientId() {
+  return serverConfig('GOOGLE_CLIENT_ID') || serverConfig('PUBLIC_GOOGLE_CLIENT_ID');
+}
+
+/**
+ * Buang semua konfigurasi/rahasia yang dikirim klien, lalu suntikkan nilai dari
+ * server. Token Turnstile diteruskan hanya untuk aksi yang benar-benar
+ * memverifikasinya; Secret Key tidak pernah dikirim ke browser.
+ */
+function bersihkanBody(body, action) {
+  const bersih = { ...body };
+  [
+    'turnstileSiteKey', 'turnstileSecret', 'googleClientId', 'googleClientSecret',
+    'piiServer_TURNSTILE_SITE_KEY', 'piiServer_TURNSTILE_SECRET_KEY',
+    'piiServer_GOOGLE_CLIENT_ID', 'piiServer_GOOGLE_CLIENT_SECRET'
+  ].forEach((key) => { delete bersih[key]; });
+
+  Object.keys(bersih).forEach((key) => {
+    if (/^(turnstile|googleClient|piiServer_)/i.test(key)) delete bersih[key];
+  });
+  if (!CAPTCHA_ACTIONS.has(action)) delete bersih.captchaToken;
+
+  const siteKey = serverConfig('TURNSTILE_SITE_KEY');
+  const secret = serverConfig('TURNSTILE_SECRET_KEY');
+  const clientId = googleClientId();
+  if (siteKey) bersih.piiServer_TURNSTILE_SITE_KEY = siteKey;
+  if (secret) bersih.piiServer_TURNSTILE_SECRET_KEY = secret;
+  if (clientId) bersih.piiServer_GOOGLE_CLIENT_ID = clientId;
+  if (action === 'kaderLogin' && clientId) bersih.googleClientId = clientId;
+
+  return bersih;
+}
+
+/**
+ * Pastikan balasan tidak pernah membocorkan Secret Key / Client Secret.
+ * Site Key dan Client ID memang konfigurasi publik, jadi boleh dikirim ke
+ * halaman yang memang membutuhkannya — bukan ke panel pengaturan admin.
+ */
+function rapikanRespons(payload, action) {
+  if (!payload || typeof payload !== 'object') return payload;
+  const data = payload.data && typeof payload.data === 'object' ? payload.data : null;
+  if (!data) return payload;
+
+  Object.keys(data).forEach((key) => {
+    if (/^(turnstileSecret|googleClientSecret|piiServer_)/i.test(key)) delete data[key];
+  });
+  if (data.settings && typeof data.settings === 'object') {
+    Object.keys(data.settings).forEach((key) => {
+      if (/^(turnstileSecret|googleClientSecret)/i.test(key)) delete data.settings[key];
+    });
+    if (action === 'public') {
+      const clientId = googleClientId();
+      const siteKey = serverConfig('TURNSTILE_SITE_KEY');
+      if (clientId) data.settings.googleClientId = clientId;
+      else delete data.settings.googleClientId;
+      if (siteKey) data.settings.turnstileSiteKey = siteKey;
+      else delete data.settings.turnstileSiteKey;
+    }
+  }
+  if (action === 'captcha') {
+    const siteKey = serverConfig('TURNSTILE_SITE_KEY');
+    // Environment server adalah sumber kebenaran. Backend lama masih boleh
+    // menjawab dari baris Settings saat migrasi, tetapi nilainya ditimpa di sini.
+    if (siteKey) {
+      data.kind = 'turnstile';
+      data.siteKey = siteKey;
+    }
+  }
+  return payload;
+}
+
 function ruleFor(action) {
   if (action === 'captcha') return RULES.captcha;
   if (LOGIN_ACTIONS.has(action)) return RULES.login;
@@ -423,6 +535,16 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ ok: false, error: 'Method not allowed' });
   }
+  // Jawaban autentikasi tidak boleh disimpan perantara, apa pun konfigurasi
+  // hostingnya. Header vercel.json tetap dipertahankan sebagai lapis kedua.
+  res.setHeader('Cache-Control', 'no-store');
+  if (!originDiperbolehkan(req)) {
+    return res.status(403).json({
+      ok: false,
+      code: 'origin_ditolak',
+      error: 'Permintaan tidak berasal dari situs ini. Muat ulang halaman lalu coba lagi.'
+    });
+  }
 
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const action = String(body.action || '');
@@ -457,8 +579,8 @@ export default async function handler(req, res) {
   const url = process.env.GAS_WEB_APP_URL || DEFAULT_GAS_WEB_APP_URL;
   try {
     // Apps Script never sees the visitor's IP, so the durable limiter needs it here.
-    const data = await kirimAksi({ ...body, ip }, url);
-    return res.status(200).json(rewriteDriveImages(data));
+    const data = await kirimAksi({ ...bersihkanBody(body, action), ip }, url);
+    return res.status(200).json(rapikanRespons(rewriteDriveImages(data), action));
   } catch (e) {
     return res.status(502).json({ ok: false, error: e.message || 'Gagal menghubungi Apps Script.' });
   }

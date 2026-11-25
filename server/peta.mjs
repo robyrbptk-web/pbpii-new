@@ -25,6 +25,8 @@ export const TABEL = {
   Threads: 'threads',
   Fakta: 'fakta',
   Notifikasi: 'notifikasi',
+  Moderasi: 'moderasi_log',
+  CeritaTonton: 'story_views',
 };
 
 // Kunci baris untuk menandai posisi, meniru "id" pada sheet.
@@ -77,6 +79,8 @@ export const URUT = [
   'fakta',
   'notifikasi',
   'chat_log',
+  'moderasi_log',
+  'story_views',
 ];
 
 export function keSnake(nama) {

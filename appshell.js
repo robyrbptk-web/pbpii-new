@@ -46,16 +46,11 @@
   };
 
   const MENU = [
-    { id: 'beranda', label: 'Beranda', href: '/app' },
-    { id: 'kabar', label: 'Kabar', href: '/app/feed', kader: true },
-    { id: 'acara', label: 'Acara', href: '/app/acara' },
-    { id: 'ibadah', label: 'Ibadah', href: '/app/ibadah' },
-    { id: 'tanya', label: 'Tanya PII', href: '/app/tanya' },
-    { id: 'pustaka', label: 'Pustaka', href: '/app/pustaka' },
-    { id: 'artikel', label: 'Artikel', href: '/app/artikel' },
-    { id: 'notifikasi', label: 'Notifikasi', href: '/app/notifikasi', angka: true },
+    { id: 'beranda', label: 'Beranda', barLabel: 'Beranda', href: '/app' },
+    { id: 'kabar', label: 'Feed Kader', barLabel: 'Feed', href: '/app/feed', kader: true },
+    { id: 'acara', label: 'Acara', barLabel: 'Event', href: '/app/acara' },
+    { id: 'tanya', label: 'Tanya PII', barLabel: 'Tanya AI', href: '/app/tanya' },
     { id: 'profil', label: 'Profil saya', href: '/app/profil', kader: true },
-    { id: 'situasi', label: 'PII Situation Room', href: '/situasi.html' },
     { id: 'pengurus', label: 'Dasbor Pengurus', href: '/admin.html', pengurus: true },
     { id: 'lembaga', label: 'Dasbor Lembaga', href: '/lembaga.html', lembaga: true }
   ];
@@ -66,6 +61,10 @@
 
   const naskah = document.currentScript || document.querySelector('script[data-halaman]');
   const halaman = String((naskah && naskah.getAttribute('data-halaman')) || 'beranda');
+  /* Halaman yang membawa kerangkanya sendiri tetap memakai penjaga sesi di
+     atas, tetapi tidak perlu kop, rail ikon, dan bar bawah AppLayout. Tanya PII
+     memakai sidebar percakapan selebar penuh, jadi dua sidebar tidak bertumpuk. */
+  const kerangkaSendiri = String((naskah && naskah.getAttribute('data-kerangka')) || '') === 'sendiri';
   const jalur = (String(location.pathname || '/').replace(/\/+$/, '') || '/').toLowerCase();
 
   // Beranda, Artikel, dan Notifikasi hidup di dalam index.html.
@@ -185,6 +184,29 @@
     document.querySelectorAll('[data-angka]').forEach((node) => node.append(penanda()));
   }
 
+  function siarkanBelum() {
+    // notifikasi.js mendengar ini supaya loncengnya mengikuti hitungan di sini.
+    // Hanya angka yang dikirim, bukan isi kabar.
+    window.dispatchEvent(new CustomEvent('pbpii-notif-belum', { detail: { belum } }));
+  }
+
+  window.addEventListener('pbpii-notif-belum', (event) => {
+    const angka = Number(event && event.detail && event.detail.belum);
+    if (!Number.isFinite(angka) || angka < 0) return;
+    belum = angka;
+    gambarPenanda();
+  });
+
+  /** Pakai resolver notifikasi.js bila sudah termuat; cadangan tetap aman. */
+  function tautanKabar(nilai) {
+    if (window.PBPIINotifikasi && typeof window.PBPIINotifikasi.tautan === 'function') {
+      return window.PBPIINotifikasi.tautan(nilai);
+    }
+    const teks = String(nilai || '').trim();
+    return /^\/(app(\/|$)|admin(\?|\/|$)|lembaga(\?|\/|$)|situasi\.html)/.test(teks)
+      ? teks : '/app/notifikasi';
+  }
+
   function tautSisi(item) {
     const node = elemen('a', 'app-taut');
     node.href = item.href;
@@ -201,22 +223,12 @@
   function selBar(item) {
     const node = elemen('a', 'app-sel');
     node.href = item.href;
-    node.append(ikon(item.id), elemen('span', null, item.label));
+    node.append(ikon(item.id), elemen('span', null, item.barLabel || item.label));
     if (item.angka) node.dataset.angka = 'ya';
     if (item.id === tampilan) {
       node.classList.add('is-active');
       node.setAttribute('aria-current', 'page');
     }
-    return node;
-  }
-
-  function tombolLainnya() {
-    const node = elemen('button', 'app-sel');
-    node.type = 'button';
-    node.dataset.lembar = 'ya';
-    node.setAttribute('aria-expanded', 'false');
-    node.append(ikon('lainnya'), elemen('span', null, 'Lainnya'));
-    node.addEventListener('click', () => bukaLembar(node));
     return node;
   }
 
@@ -270,8 +282,11 @@
     return (sesi && sesi.role) || 'kader';
   }
 
+  /* Empat menu bawah versi aplikasi. Ibadah, Notifikasi, dan Lainnya tidak
+     lagi di bar: notifikasi tetap lewat lonceng kop, sedangkan fitur lain
+     dibuka dari rel samping di layar lebar atau dari beranda. */
   function namaDiBar() {
-    return ['beranda', 'acara', 'ibadah', 'notifikasi'];
+    return ['beranda', 'kabar', 'acara', 'tanya'];
   }
 
   /** Navigasi sisi dan bar bawah dibangun ulang begitu peran diketahui. */
@@ -279,7 +294,7 @@
     if (!sisi || !bar) return;
     const daftar = menuBoleh(peran());
     const kelompok = [
-      { label: 'Menu utama', ids: ['beranda', 'kabar', 'acara', 'ibadah', 'tanya', 'pustaka', 'artikel', 'notifikasi'] },
+      { label: 'Menu utama', ids: ['beranda', 'kabar', 'acara', 'tanya'] },
       { label: 'Jelajah', ids: ['profil', 'situasi'] },
       { label: 'Kelola', ids: ['pengurus', 'lembaga'] }
     ];
@@ -307,7 +322,6 @@
       const item = daftar.find((menu) => menu.id === nama);
       if (item) bar.append(selBar(item));
     });
-    bar.append(tombolLainnya());
   }
 
   /** Rel samping bisa dipadatkan jadi ikon saja; pilihan diingat per perangkat. */
@@ -336,7 +350,7 @@
   /* ------------------------------------------------------------ kerangka */
 
   function pasangKerangka() {
-    if (kepala) return;
+    if (kepala || kerangkaSendiri) return;
 
     utama = document.querySelector('main');
     kepala = elemen('header', 'app-header');
@@ -527,6 +541,7 @@
     muat('notifList', { action: 'notifList' }, kabar, (isi) => {
       belum = Number(isi.belumDibaca) || 0;
       gambarPenanda();
+      siarkanBelum();
       const daftar = Array.isArray(isi.notifikasi) ? isi.notifikasi : [];
       if (!daftar.length) {
         kabar.append(elemen('p', 'app-kosong', 'Belum ada kabar untuk Anda hari ini.'));
@@ -536,7 +551,7 @@
         judul: item.judul || 'Kabar',
         keterangan: item.isi ? String(item.isi).slice(0, 150) : '',
         waktu: relatif(item.dibuat),
-        taut: item.tautan || '/app/notifikasi'
+        taut: tautanKabar(item.tautan || '/app/notifikasi')
       })));
     }, () => { delete simpanan.notifList; isiBeranda(); });
 
@@ -627,7 +642,39 @@
     }, () => { delete simpanan.public; isiArtikel(); });
   }
 
+  /**
+   * Halaman penuh memakai perender notifikasi.js (panel dan halaman berbagi
+   * keadaan, termasuk offset "Muat lebih banyak"). Berkas itu dimuat dengan
+   * `defer`, jadi bila whoami menjawab lebih dulu kita tunggu hingga DOM siap
+   * sebelum jatuh ke implementasi lama.
+   */
   function isiNotifikasi() {
+    if (!wadah) return;
+    if (window.PBPIINotifikasi && typeof window.PBPIINotifikasi.halaman === 'function') {
+      window.PBPIINotifikasi.halaman(wadah);
+      return;
+    }
+    if (document.readyState === 'complete') {
+      isiNotifikasiLama();
+      return;
+    }
+    let selesai = false;
+    const jalankan = () => {
+      if (selesai) return;
+      selesai = true;
+      if (window.PBPIINotifikasi && typeof window.PBPIINotifikasi.halaman === 'function') {
+        window.PBPIINotifikasi.halaman(wadah);
+      } else {
+        isiNotifikasiLama();
+      }
+    };
+    document.addEventListener('DOMContentLoaded', jalankan, { once: true });
+    window.addEventListener('pbpii-notif-siap', jalankan, { once: true });
+    window.setTimeout(jalankan, 150);
+  }
+
+  /** Cadangan untuk peramban yang gagal memuat notifikasi.js. */
+  function isiNotifikasiLama() {
     if (!wadah) return;
     wadah.textContent = '';
     wadah.append(elemen('h1', 'app-judul', 'Notifikasi'));
@@ -637,6 +684,7 @@
       const daftar = Array.isArray(isi.notifikasi) ? isi.notifikasi : [];
       belum = Number(isi.belumDibaca) || 0;
       gambarPenanda();
+      siarkanBelum();
 
       if (belum > 0) {
         const tombol = elemen('button', 'app-pulihkan', 'Tandai semua dibaca');
@@ -645,7 +693,7 @@
           tombol.disabled = true;
           json({ action: 'notifRead' }).then(() => {
             delete simpanan.notifList;
-            isiNotifikasi();
+            isiNotifikasiLama();
           }).catch(() => {
             tombol.disabled = false;
             host.append(elemen('p', 'app-kosong', 'Status kabar belum dapat diperbarui.'));
@@ -660,6 +708,7 @@
       }
 
       daftar.forEach((item) => {
+        const tujuan = tautanKabar(item.tautan || '/app/notifikasi');
         const node = elemen('button', 'app-baris');
         node.type = 'button';
         if (!item.dibaca) node.append(elemen('span', 'app-unread'));
@@ -667,19 +716,15 @@
         badan.append(elemen('b', null, item.judul || 'Kabar'));
         if (item.isi) badan.append(elemen('p', null, String(item.isi)));
         node.append(badan, elemen('time', null, relatif(item.dibuat)));
-        node.addEventListener('click', () => {
-          json({ action: 'notifRead', id: item.id }).catch(() => {}).then(() => {
-            if (item.tautan) {
-              location.href = item.tautan;
-              return;
-            }
-            delete simpanan.notifList;
-            isiNotifikasi();
-          });
+        node.addEventListener('click', async () => {
+          // Tunggu status baca tersimpan sebelum pindah halaman; keepalive saja
+          // tidak menjamin permintaan selesai saat navigasi.
+          try { await json({ action: 'notifRead', id: item.id }); } catch (_) { /* tetap buka */ }
+          location.href = tujuan;
         });
         host.append(node);
       });
-    }, () => { delete simpanan.notifList; isiNotifikasi(); });
+    }, () => { delete simpanan.notifList; isiNotifikasiLama(); });
   }
 
   /* ------------------------------------------------------------- pengunci */

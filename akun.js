@@ -1,5 +1,5 @@
-/**
- * Akun & hak akses — dimuat di semua halaman publik (beranda, acara, ibadah,
+﻿/**
+ * Akun & hak akses â€” dimuat di semua halaman publik (beranda, acara, ibadah,
  * tanya, situasi, formulir, daftar).
  *
  * Kader masuk lewat Google atau lewat email + kata sandi yang dibuat sendiri.
@@ -24,6 +24,12 @@
   const IKON_MENU = {
     profil: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c.7-3.6 3.2-5.6 7-5.6s6.3 2 7 5.6"/></svg>',
     atur: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3.2v2.1M12 18.7v2.1M4.6 7.8l1.8 1M17.6 15.2l1.8 1M4.6 16.2l1.8-1M17.6 8.8l1.8-1"/></svg>',
+    pustaka: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h5.5A2.5 2.5 0 0 1 12 8v11a2 2 0 0 0-2-2H5zM19 5.5h-5.5A2.5 2.5 0 0 0 12 8v11a2 2 0 0 1 2-2h5z"/></svg>',
+    ibadah: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.6 4.6a7.4 7.4 0 1 0 0 14.8 6.1 6.1 0 0 1 0-14.8Z"/><path d="M18.6 8.1h.01"/></svg>',
+    situasi: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s6.4-5.3 6.4-10a6.4 6.4 0 1 0-12.8 0c0 4.7 6.4 10 6.4 10Z"/><circle cx="12" cy="10.3" r="2.3"/></svg>',
+    artikel: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.75h14v14.5H5zM8 8h8M8 11.5h8M8 15h5"/></svg>',
+    pengurus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13.5h7V4H4zM13 4v9.5h7V4zM4 20h7v-4.5H4zM13 15.5h7V20h-7z"/></svg>',
+    lembaga: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 20h15M7 20V9.5l5-4 5 4V20"/><path d="M10.5 12.5h3M10.5 16h3"/></svg>',
     keluar: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.5H6.8A1.8 1.8 0 0 0 5 6.3v11.4a1.8 1.8 0 0 0 1.8 1.8H14"/><path d="M17 8.5 20.5 12 17 15.5M10.5 12h10"/></svg>'
   };
 
@@ -140,8 +146,7 @@
       token: data.token
     };
     emit();
-    // Jawaban verifikasi Google sudah terpakai; buang widgetnya agar sesi
-    // berikutnya tidak mengirim soal yang sudah kedaluwarsa.
+    // Jawaban Turnstile sekali pakai: jangan dipakai ulang pada login berikutnya.
     if (verifikasi.google) {
       verifikasi.google = null;
       document.querySelector('[data-captcha-slot="google"]')?.replaceChildren();
@@ -151,9 +156,11 @@
   }
 
   async function signIn(idToken) {
+    const jebak = document.querySelector('.kader-pane[data-pane="google"] [name="pii_hp"]')?.value || '';
     return applySession(await api({
       action: 'kaderLogin',
       idToken,
+      pii_hp: jebak,
       ...(verifikasi.google?.fields?.() || {})
     }));
   }
@@ -195,7 +202,9 @@
         callback: (response) => {
           signIn(response.credential).catch(async (error) => {
             setNotice(error.message);
-            if (error.code === 'captcha' || /verifikasi/i.test(String(error.message))) await ulangiVerifikasi('google');
+            if (error.code === 'captcha' || /verifikasi/i.test(String(error.message))) {
+              await ulangiVerifikasi('google');
+            }
           });
         }
       });
@@ -219,7 +228,7 @@
     box.hidden = !message;
   }
 
-  /** Berkas captcha hanya diambil saat tab daftar pertama kali dibuka. */
+  /** Berkas captcha hanya diambil saat panel akun pertama kali dibuka. */
   function loadAsset(tag, src, attributes) {
     const selector = tag === 'link' ? `link[href="${src}"]` : `script[src="${src}"]`;
     const existing = document.querySelector(selector);
@@ -250,7 +259,7 @@
     const host = document.querySelector(`[data-captcha-slot="${pane}"]`);
     if (!host || verifikasi[pane] || captchaSiap[pane]) return;
     captchaSiap[pane] = true;
-    host.innerHTML = '<p class="captcha-loading" role="status">Menyiapkan verifikasi…</p>';
+    host.innerHTML = '<p class="captcha-loading" role="status">Menyiapkan verifikasiâ€¦</p>';
     try {
       const modul = await captchaAssetsReady();
       if (!modul) throw new Error('Verifikasi formulir gagal dimuat. Muat ulang halaman lalu coba lagi.');
@@ -263,7 +272,7 @@
     }
   }
 
-  /** Token lama tidak berlaku lagi: widget diambil ulang setiap kali server menolak. */
+  /** Token lama tidak berlaku lagi: widget diambil ulang setiap kali ditolak. */
   async function ulangiVerifikasi(pane) {
     const state = verifikasi[pane];
     if (!state) return;
@@ -277,7 +286,7 @@
     dialog.className = 'kader-dialog';
     dialog.innerHTML = `
       <div class="kader-card">
-        <button class="kader-close" type="button" aria-label="Tutup">×</button>
+        <button class="kader-close" type="button" aria-label="Tutup">Ã—</button>
         <img class="kader-mark" src="/assets/logo-pii.webp" alt="" onerror="this.onerror=null;this.src='assets/logo-pii.png'">
         <h2>Masuk sebagai kader</h2>
         <p class="kader-lead">Pakai akun kader untuk menyukai dan mengomentari acara serta memperbesar jatah Tanya PII. Dasbor pengurus tetap tertutup.</p>
@@ -289,6 +298,7 @@
         <div class="kader-pane" data-pane="google">
           <div class="kader-google" data-google-slot></div>
           <div class="kader-captcha" data-captcha-slot="google"></div>
+          <input class="pii-hp" type="text" name="pii_hp" tabindex="-1" autocomplete="off" aria-hidden="true">
           <p class="kader-hint">Masuk dengan akun Google tanpa membuat kata sandi baru.</p>
         </div>
         <div class="kader-pane" data-pane="email" hidden>
@@ -303,6 +313,7 @@
               </span>
             </label>
             <div class="kader-captcha" data-captcha-slot="email"></div>
+            <input class="pii-hp" type="text" name="pii_hp" tabindex="-1" autocomplete="off" aria-hidden="true">
             <button class="kader-go" type="submit">Masuk</button>
             <p class="kader-alt">Belum punya akun? <button class="kader-link" type="button" data-tab="daftar">Daftar dulu</button></p>
           </form>
@@ -322,6 +333,7 @@
               </span>
             </label>
             <div class="kader-captcha" data-captcha-slot="daftar"></div>
+            <input class="pii-hp" type="text" name="pii_hp" tabindex="-1" autocomplete="off" aria-hidden="true">
             <label class="kader-consent">
               <input type="checkbox" name="consent" required>
               <span>Saya menyetujui <a href="/privasi.html" target="_blank" rel="noopener">Kebijakan Privasi</a> SuperApp PB PII.</span>
@@ -360,6 +372,7 @@
           action: 'kaderEmailLogin',
           email: String(data.get('email') || '').trim(),
           password: String(data.get('password') || ''),
+          pii_hp: String(data.get('pii_hp') || ''),
           ...(verifikasi.email?.fields?.() || {})
         });
       }, 'email');
@@ -376,6 +389,7 @@
       if (!data.get('consent')) { setNotice('Setujui Kebijakan Privasi sebelum membuat akun.'); return; }
       kirim(event.target, () => api({
         action: 'kaderRegister', name, email, password,
+        pii_hp: String(data.get('pii_hp') || ''),
         ...(verifikasi.daftar?.fields?.() || {})
       }), 'daftar');
     });
@@ -389,12 +403,11 @@
     const button = form.querySelector('button[type="submit"]');
     const label = button.textContent;
     button.disabled = true;
-    button.textContent = 'Mengirim…';
+    button.textContent = 'Mengirimâ€¦';
     setNotice('');
     try {
       applySession(await jalankan());
-      // Jawaban verifikasi dan kredenter tidak boleh tertinggal
-      // di perangkat, jadi formulir dibersihkan untuk pemakaian berikutnya.
+      // Kredensial dan jawaban verifikasi tidak boleh tertinggal di perangkat.
       form.reset();
       if (pane) {
         verifikasi[pane] = null;
@@ -402,7 +415,6 @@
       }
     } catch (error) {
       setNotice(error.message || 'Belum berhasil masuk. Coba lagi.');
-      // Jawaban verifikasi sekali pakai: soal baru diperlukan setiap kali ditolak.
       if (pane && (error.code === 'captcha' || /verifikasi/i.test(String(error.message)))) {
         await ulangiVerifikasi(pane);
       }
@@ -506,7 +518,7 @@
     });
   }
 
-  function paintChip() {
+function paintChip() {
     const slots = document.querySelectorAll('[data-account]');
     if (!slots.length) return;
     const isStaff = account.role === 'admin' || account.role === 'org';
@@ -529,11 +541,28 @@
           ? `<a class="account-menu-item" href="/profil.html" data-account-profile>${IKON_MENU.profil}Profil saya</a>
             <a class="account-menu-item" href="/profil.html?ubah=1" data-account-settings>${IKON_MENU.atur}Pengaturan akun</a>`
           : '';
+
+        /* Fitur tambahan di dropdown akun: Pustaka, Ibadah, Situasi, Artikel.
+           Dasbor Pengurus/Lembaga hanya untuk staf. */
+        const fiturLain = [
+          { ikon: IKON_MENU.pustaka, label: 'Pustaka', href: '/pustaka.html' },
+          { ikon: IKON_MENU.ibadah, label: 'Ibadah', href: '/ibadah.html' },
+          { ikon: IKON_MENU.situasi, label: 'Situasi', href: '/situasi.html' },
+          { ikon: IKON_MENU.artikel, label: 'Artikel', href: '/artikel.html' }
+        ].map((m) => `<a class="account-menu-item" href="${m.href}">${m.ikon}${m.label}</a>`).join('');
+
+        const stafMenu = isStaff
+          ? `<a class="account-menu-item" href="/admin.html">${IKON_MENU.pengurus}Dasbor Pengurus</a>
+            <a class="account-menu-item" href="/lembaga.html">${IKON_MENU.lembaga}Dasbor Lembaga</a>`
+          : '';
+
         slot.innerHTML = `${photo}
-          <button class="account-name" type="button" data-account-open>${escapeHTML(account.name || (isStaff ? 'Pengurus' : 'Kader'))}</button>
+          <button class="account-name" type="button" data-account-open="">${escapeHTML(account.name || (isStaff ? 'Pengurus' : 'Kader'))}</button>
           <span class="account-menu">
             ${profilSaya}
-            <button class="account-menu-item account-signout" type="button" data-account-out>${IKON_MENU.keluar}Keluar</button>
+            ${fiturLain}
+            ${stafMenu}
+            <button class="account-menu-item account-signout" type="button" data-account-out">${IKON_MENU.keluar}Keluar</button>
           </span>`;
       }
 
@@ -546,14 +575,6 @@
       slot.querySelector('[data-account-out]')?.addEventListener('click', signOut);
     });
   }
-
-  /**
-   * Pintu akses berjenjang: "kader" berarti terbuka untuk semua yang punya
-   * sesi (kader, lembaga, pengurus), "pengurus" khusus pintu dashboard
-   * pengelola. Tamu tetap melihat tautan pengurus karena halamannya memang
-   * publik; yang ditutup dari kader hanya dashboard pengelola, sesuai hak
-   * aksesnya. Tautan Pustaka diatur CSS lewat kelas `ada-sesi`.
-   */
   function applyGating() {
     const kader = account.role === 'kader';
     document.querySelectorAll('[data-requires="pengurus"]').forEach((node) => {
@@ -615,3 +636,9 @@
     init();
   }
 })();
+
+
+
+
+
+

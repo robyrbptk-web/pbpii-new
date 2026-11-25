@@ -2,7 +2,7 @@
  * "Tanya PII" — asisten AI resmi PB PII.
  *
  * Dua mode dalam satu berkas:
- *  - tanya.html  → aplikasi chat layar penuh (riwayat, saran, kuota).
+ *  - tanya.html  → aplikasi chat layar penuh (riwayat dan kuota).
  *  - halaman lain → tombol melayang yang mengarahkan ke halaman tersebut.
  *
  * Kunci AI tidak pernah sampai ke browser: pertanyaan dikirim ke /api/chat dan
@@ -22,6 +22,8 @@
   const THREADS_KEY = 'pbpii_tanya_threads';
   const AKTIF_KEY = 'pbpii_tanya_aktif';
   const DEVICE_KEY = 'pbpii_tanya_device';
+  const SIDEBAR_KEY = 'pbpii_tanya_sidebar';
+  const ENTER_KEY = 'pbpii_tanya_enter';
   const MAX_TURNS = 40;
   const MAX_THREADS = 30;
   /** Versi 4: percakapan disimpan sebagai riwayat, bukan satu thread yang ditimpa. */
@@ -251,11 +253,7 @@
 
   /** Isi jawaban tanpa tanda Markdown dan tanpa elemen antarmuka. */
   function teksJawaban(turn) {
-    const isi = String(turn?.content || '').trim();
-    if (!isi) return '';
-    const polos = window.PBPIIMarkdown?.toPlainText;
-    const teks = typeof polos === 'function' ? String(polos(isi)).trim() : isi;
-    return teks || isi;
+    return String(turn?.content || '').trim();
   }
 
   /** Unduhan apa pun disusun sebagai blob lalu diketuk lewat tautan sementara. */
@@ -470,20 +468,32 @@
     const input = document.querySelector('#tanyaInput');
     const submit = document.querySelector('#tanyaSubmit');
     const quota = document.querySelector('#tanyaQuota');
-    const reset = document.querySelector('#tanyaReset');
     const panel = document.querySelector('#tanyaRiwayat');
     const panelBuka = document.querySelector('#tanyaRiwayatBuka');
     const panelDaftar = document.querySelector('#tanyaRiwayatDaftar');
     const panelKosong = document.querySelector('#tanyaRiwayatKosong');
-    /* Di layar lebar riwayat menjadi rail permanen, bukan dialog yang dibuka-tutup.
-       Di dalam AppLayout kerangka aplikasi yang mengatur layar, jadi rail hanya
-       berlaku untuk wajah publik — harus sama persis dengan syarat CSS-nya. */
-    const mediaRail = window.matchMedia('(min-width: 1025px)');
-    const railAktif = () => mediaRail.matches && !document.body.classList.contains('aplikasi');
+    const cari = document.querySelector('#tanyaCari');
+    const sidebarToggle = document.querySelector('#tanyaSidebarToggle');
+    const pengaturanTombol = document.querySelector('#tanyaPengaturan');
+    const pengaturanPanel = document.querySelector('#tanyaPengaturanPanel');
+    const pengaturanTutup = document.querySelector('#tanyaPengaturanTutup');
+    const enterToggle = document.querySelector('#tanyaEnterKirim');
+    const hapusSemuaTombol = document.querySelector('#tanyaHapusSemua');
+    const judulAtas = document.querySelector('#tanyaJudulAtas');
+    const judulMobile = document.querySelector('#tanyaJudulMobile');
+    /* Di layar lebar riwayat menjadi sidebar permanen, bukan dialog yang
+       dibuka-tutup. Halaman ini membawa kerangkanya sendiri (lihat
+       data-kerangka di tanya.html), jadi tidak ada rail AppLayout yang ikut
+       mengatur lebar layar. Ponsel dan tablet tetap memakai drawer. */
+    const mediaRail = window.matchMedia('(min-width: 1024px)');
+    const railAktif = () => mediaRail.matches;
     const lampirTombol = document.querySelector('#tanyaLampir');
     const lampirBerkas = document.querySelector('#tanyaBerkas');
     const lampirStrip = document.querySelector('#tanyaLampiran');
-    const kolomCari = document.querySelector('#tanyaCari');
+    const mikrofon = document.querySelector('#tanyaMikrofon');
+    const suaraStatus = document.querySelector('#tanyaSuara');
+    const suaraTeks = document.querySelector('#tanyaSuaraTeks');
+    const suaraHenti = document.querySelector('#tanyaSuaraHenti');
     if (!scroll || !thread || !form) return;
 
     /**
@@ -511,6 +521,145 @@
     let busy = false;
     let retryTimer = null;
     let pembatal = null;
+    /* Input suara hanya mengisi teks; pengiriman tetap lewat send() seperti
+       sebelumnya. Transkrip akhir tidak pernah dikirim otomatis. */
+    let pengenalSuara = null;
+    let merekam = false;
+    let dasarSuara = '';
+    let transkripSuara = '';
+    let hentiDiminta = false;
+    let galatSuara = false;
+
+    const rekamAktif = () => merekam;
+
+    function aturTampilanSuara(aktif) {
+      if (mikrofon) {
+        mikrofon.classList.toggle('is-recording', aktif);
+        mikrofon.setAttribute('aria-pressed', String(aktif));
+        mikrofon.setAttribute('aria-label', aktif ? 'Hentikan perekaman suara' : 'Tanya dengan suara');
+        mikrofon.title = aktif ? 'Hentikan perekaman' : 'Tanya dengan suara';
+      }
+      if (suaraStatus) suaraStatus.hidden = !aktif;
+      if (suaraTeks && !aktif) suaraTeks.textContent = '';
+    }
+
+    function gabungTranskrip(dasar, hasil) {
+      const depan = String(dasar || '').trimEnd();
+      const belakang = String(hasil || '').trim();
+      if (!belakang) return depan;
+      if (!depan) return belakang;
+      return `${depan}${/\s$/.test(depan) ? '' : ' '}${belakang}`;
+    }
+
+    function bersihkanSuara() {
+      pengenalSuara = null;
+      merekam = false;
+      aturTampilanSuara(false);
+    }
+
+    function hentikanSuara() {
+      if (!rekamAktif()) return;
+      hentiDiminta = true;
+      try { pengenalSuara?.stop(); } catch { /* onend tetap membersihkan tampilan */ }
+      if (suaraTeks) suaraTeks.textContent = 'Menyusun hasil suara…';
+    }
+
+    function pesanGalatSuara(kode) {
+      switch (String(kode || '')) {
+        case 'not-allowed':
+        case 'service-not-allowed':
+        case 'permission-denied':
+          return 'Izin mikrofon ditolak. Aktifkan izin mikrofon di browser lalu coba lagi.';
+        case 'audio-capture':
+          return 'Mikrofon tidak ditemukan. Periksa perangkat lalu coba lagi.';
+        case 'no-speech':
+          return 'Tidak ada suara yang terdeteksi. Coba lagi dan bicaralah sedikit lebih dekat.';
+        case 'network':
+          return 'Layanan pengenalan suara tidak dapat dijangkau. Periksa koneksi lalu coba lagi.';
+        case 'aborted':
+          return '';
+        default:
+          return 'Pengenalan suara gagal. Coba lagi atau ketik pertanyaan Anda.';
+      }
+    }
+
+    function mulaiSuara() {
+      if (!mikrofon) return;
+      if (rekamAktif()) { hentikanSuara(); return; }
+      if (busy) { toast('Tunggu jawaban ini selesai sebelum memakai input suara.'); return; }
+      const Mesin = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!Mesin) {
+        toast('Browser ini belum mendukung input suara. Silakan ketik pertanyaan Anda.');
+        return;
+      }
+      try {
+        pengenalSuara = new Mesin();
+      } catch {
+        toast('Input suara tidak dapat disiapkan. Silakan ketik pertanyaan Anda.');
+        return;
+      }
+
+      pengenalSuara.lang = 'id-ID';
+      pengenalSuara.continuous = true;
+      pengenalSuara.interimResults = true;
+      pengenalSuara.maxAlternatives = 1;
+      dasarSuara = input.value;
+      transkripSuara = '';
+      hentiDiminta = false;
+      galatSuara = false;
+      merekam = true;
+      aturTampilanSuara(true);
+      if (suaraTeks) suaraTeks.textContent = 'Mendengarkan… hasilnya akan muncul di kolom pesan.';
+
+      let sementara = '';
+      pengenalSuara.onstart = () => {
+        merekam = true;
+        aturTampilanSuara(true);
+      };
+      pengenalSuara.onresult = (event) => {
+        sementara = '';
+        for (let i = event.resultIndex; i < event.results.length; i += 1) {
+          const hasil = event.results[i];
+          const bagian = String(hasil?.[0]?.transcript || '').trim();
+          if (!bagian) continue;
+          if (hasil?.isFinal) transkripSuara += `${transkripSuara ? ' ' : ''}${bagian}`;
+          else sementara += `${sementara ? ' ' : ''}${bagian}`;
+        }
+        const nilai = gabungTranskrip(dasarSuara, transkripSuara).slice(0, Number(input.maxLength) || 900);
+        if (input.value !== nilai) {
+          input.value = nilai;
+          grow();
+        }
+        if (suaraTeks) {
+          suaraTeks.textContent = sementara
+            ? `Mendengarkan… “${sementara.slice(0, 72)}”`
+            : 'Mendengarkan… hasilnya akan muncul di kolom pesan.';
+        }
+      };
+      pengenalSuara.onerror = (event) => {
+        galatSuara = true;
+        const pesan = pesanGalatSuara(event?.error);
+        if (pesan) toast(pesan);
+      };
+      pengenalSuara.onend = () => {
+        const adaHasil = Boolean(transkripSuara.trim());
+        bersihkanSuara();
+        if (adaHasil) {
+          input.focus({ noScroll: true });
+          toast('Teks hasil suara siap diedit sebelum dikirim.');
+        } else if (!hentiDiminta && !galatSuara) {
+          toast('Tidak ada suara yang berhasil dikenali. Coba lagi.');
+        }
+      };
+
+      try {
+        pengenalSuara.start();
+      } catch {
+        galatSuara = true;
+        toast('Perekaman tidak dapat dimulai. Periksa izin mikrofon lalu coba lagi.');
+        bersihkanSuara();
+      }
+    }
 
     /** Gulir hanya saat pembaca memang berada di dekat bawah; kalau sedang
         membaca pesan lama, kedatangan jawaban tidak boleh menculik layar. */
@@ -765,7 +914,11 @@
       turns.forEach((turn, urut) =>
         bubble(turn.role, turn.content, turn.rujukan, turn.status, turn.rujukanWeb, turn.fakta, urut));
       intro.hidden = turns.length > 0;
-      stick(paksa);
+      /* Layar sambutan yang tinggi tidak boleh langsung digulir ke bawah saat
+         halaman dibuka; pembaca harus melihat judulnya lebih dulu. Utas yang
+         berisi pesan tetap menempel ke jawaban terbaru. */
+      if (turns.length) stick(paksa);
+      else scroll.scrollTop = 0;
       if (typeof aturBawah === 'function') aturBawah();
     }
 
@@ -1055,16 +1208,14 @@
 
     /** Catatan kecil di dasar panel: sumber riwayat berbeda untuk tamu dan akun. */
     function lukisKaki() {
-      /* Hanya baris catatan yang diganti; identitas dan chip akun di kaki panel
-         harus tetap utuh supaya pengguna bisa masuk/keluar dari bilah sisi. */
-      const catat = panel?.querySelector('#tanyaRiwayatCatat');
-      if (catat) {
-        catat.textContent = sinkonAwan
+      const kaki = panel?.querySelector('.tanya-riwayat-kaki');
+      if (kaki) {
+        kaki.textContent = sinkonAwan
           ? 'Percakapan tersimpan di akun ini dan ikut terbawa ke perangkat lain yang masuk.'
           : 'Percakapan tersimpan di perangkat ini dan tetap ada saat halaman ditutup.';
       }
       const kosong = panel?.querySelector('.tanya-riwayat-kosong');
-      if (kosong) {
+      if (kosong && !String(cari?.value || '').trim()) {
         kosong.textContent = sinkonAwan
           ? 'Belum ada percakapan di akun ini.'
           : 'Belum ada percakapan tersimpan di perangkat ini.';
@@ -1266,6 +1417,7 @@
       submit.disabled = value;
       input.disabled = value;
       if (lampirTombol) lampirTombol.disabled = value;
+      if (mikrofon) mikrofon.disabled = value;
       form.classList.toggle('is-busy', value);
       const henti = document.querySelector('#tanyaStop');
       if (henti) henti.hidden = !value;
@@ -1402,6 +1554,7 @@
     }
 
     async function send(question) {
+      if (rekamAktif()) hentikanSuara();
       const text = String(question || '').trim()
         || (lampiran.length ? 'Tolong baca dan jelaskan lampiran ini.' : '');
       if (!text || busy) return;
@@ -1422,19 +1575,10 @@
 
       const row = pending(text);
       /* Baris "memproses" diganti balon hidup begitu potongan pertama tiba.
-         Teks yang mengalir langsung dipasang lewat perender Markdown dengan
-         jeda ±70 ms, supaya tanda ** dan ## tidak pernah tampil sebagai teks
-         mentah, tanpa memanggil parser untuk setiap potongan kecil. */
+         Selama mengalir teks ditulis apa adanya; markdown utuh baru dipasang
+         lewat paint() setelah jawaban selesai supaya parser tidak dijalankan
+         ulang untuk setiap potongan. */
       let hidup = null;
-      let teksAlir = '';
-      let lukisAlir = 0;
-      const gambarAlir = () => {
-        lukisAlir = 0;
-        const wadah = hidup?.querySelector('.tanya-alir');
-        if (!wadah) return;
-        wadah.innerHTML = richText(teksAlir);
-        stick();
-      };
       const tumbuh = (potongan) => {
         if (!potongan) return;
         if (!hidup) {
@@ -1443,12 +1587,11 @@
           hidup.className = 'tanya-row is-assistant is-mengalir';
           hidup.setAttribute('aria-live', 'polite');
           hidup.innerHTML = `<span class="tanya-avatar" aria-hidden="true"><img src="/assets/logo-pii.webp" alt="" onerror="this.onerror=null;this.src='assets/logo-pii.png'"></span>
-            <div class="tanya-body"><div class="tanya-msg"><div class="tanya-alir tanya-tulis"></div></div></div>`;
+            <div class="tanya-body"><div class="tanya-msg"><span class="tanya-alir"></span></div></div>`;
           thread.append(hidup);
           stick(true);
         }
-        teksAlir += potongan;
-        if (!lukisAlir) lukisAlir = setTimeout(gambarAlir, 70);
+        hidup.querySelector('.tanya-alir').textContent += potongan;
         stick();
       };
       stick(true);
@@ -1466,7 +1609,6 @@
           device: deviceId()
         }, pembatal?.signal, tumbuh);
         row.remove();
-        clearTimeout(lukisAlir);
         hidup?.remove();
         const reply = String(data?.reply || '').trim() || 'Layanan AI tidak menghasilkan jawaban.';
         const rujukan = (Array.isArray(data?.rujukan) ? data.rujukan : [])
@@ -1514,7 +1656,6 @@
         kosongkanLampiran();
       } catch (error) {
         row.remove();
-        clearTimeout(lukisAlir);
         hidup?.remove();
         if (error?.name === 'AbortError') {
           turns.pop();
@@ -1591,58 +1732,29 @@
 
      * Daftar percakapan yang pernah dibuka di perangkat ini. Isinya hanya judul,
      * jumlah balasan, dan kapan terakhir dipakai — cukup untuk mengenali
-     * obrolan, tanpa menyalin jawabannya ke tempat lain. Dikelompokkan per
-     * waktu seperti daftar obrolan aplikasi pesan, dan bisa disaring dari
-     * kolom cari tanpa memuat ulang halaman.
+     * obrolan, tanpa menyalin jawabannya ke tempat lain.
      */
-    let saringRiwayat = '';
-
-    function kelompokWaktu(stamp) {
-      const angka = Number(stamp) || 0;
-      if (!angka) return 'Lebih lama';
-      const hariIni = new Date();
-      hariIni.setHours(0, 0, 0, 0);
-      const hari = new Date(angka);
-      hari.setHours(0, 0, 0, 0);
-      const selisih = Math.round((hariIni - hari) / 86400000);
-      if (selisih <= 0) return 'Hari ini';
-      if (selisih === 1) return 'Kemarin';
-      if (selisih <= 7) return '7 hari terakhir';
-      if (selisih <= 30) return '30 hari terakhir';
-      return 'Lebih lama';
-    }
-
     function lukisRiwayat() {
       if (!panelDaftar) return;
+      const kata = String(cari?.value || '').trim().toLowerCase();
       const semua = threads.filter((item) => item.turns.length || item.jumlah);
-      const kunci = saringRiwayat.trim().toLowerCase();
-      const isi = kunci ? semua.filter((item) => {
-        if (String(item.judul || '').toLowerCase().includes(kunci)) return true;
-        return (Array.isArray(item.turns) ? item.turns : [])
-          .some((turn) => String(turn.content || '').toLowerCase().includes(kunci));
-      }) : semua;
-
+      const isi = kata
+        ? semua.filter((item) => String(item.judul || 'Percakapan Tanya PII').toLowerCase().includes(kata))
+        : semua;
       if (panelKosong) {
         panelKosong.hidden = isi.length > 0;
-        panelKosong.textContent = kunci
-          ? 'Tidak ada percakapan yang cocok dengan pencarian ini.'
-          : 'Belum ada percakapan tersimpan di perangkat ini.';
-      }
-
-      const potongan = [];
-      let grupTerakhir = '';
-      isi.forEach((item) => {
-        if (!kunci) {
-          const grup = kelompokWaktu(item.diubah);
-          if (grup !== grupTerakhir) {
-            grupTerakhir = grup;
-            potongan.push(`<li class="tanya-riwayat-grup" aria-hidden="true">${grup}</li>`);
-          }
+        if (!isi.length && kata) panelKosong.textContent = 'Tidak ada percakapan yang cocok.';
+        else if (!isi.length) {
+          panelKosong.textContent = sinkonAwan
+            ? 'Belum ada percakapan di akun ini.'
+            : 'Belum ada percakapan tersimpan di perangkat ini.';
         }
+      }
+      panelDaftar.innerHTML = isi.map((item) => {
         const pertanyaan = item.turns.length
           ? item.turns.filter((turn) => turn.role === 'user').length
           : Number(item.jumlah) || 0;
-        potongan.push(`
+        return `
           <li class="tanya-riwayat-item${item.id === aktifId ? ' is-aktif' : ''}" data-id="${escapeHTML(item.id)}">
             <button type="button" class="tanya-riwayat-pilih" data-pilih="${escapeHTML(item.id)}">
               <span class="tanya-riwayat-judul">${escapeHTML(item.judul || 'Percakapan Tanya PII')}</span>
@@ -1654,17 +1766,18 @@
               <button type="button" class="tanya-riwayat-act is-bahaya" data-riw="hapus" data-id="${escapeHTML(item.id)}"
                 aria-label="Hapus percakapan ini" title="Hapus">${IKON.hapus}</button>
             </div>
-          </li>`);
-      });
-      panelDaftar.innerHTML = potongan.join('');
-      const terpilih = panelDaftar.querySelector('.is-aktif .tanya-riwayat-judul');
-      if (terpilih) terpilih.scrollIntoView({ block: 'nearest' });
-    }
+          </li>`;
+      }).join('');
 
-    kolomCari?.addEventListener('input', () => {
-      saringRiwayat = String(kolomCari.value || '');
-      lukisRiwayat();
-    });
+      const judul = turns.length ? (aktif.judul || judulDari(turns.find((turn) => turn.role === 'user')?.content) || 'Tanya PII') : 'Tanya PII';
+      if (judulAtas) judulAtas.textContent = judul;
+      if (judulMobile) judulMobile.textContent = judul;
+
+      const terpilih = panelDaftar.querySelector('.is-aktif .tanya-riwayat-judul');
+      if (terpilih && !kata && (railAktif() || panel?.classList.contains('is-open'))) {
+        terpilih.scrollIntoView({ block: 'nearest' });
+      }
+    }
 
     function bukaPanel() {
       if (!panel) return;
@@ -1672,6 +1785,7 @@
       tarikRiwayat();
       if (railAktif()) return;
       panel.classList.add('is-open');
+      panel.inert = false;
       panel.setAttribute('aria-hidden', 'false');
       panelBuka?.setAttribute('aria-expanded', 'true');
       panelBuka?.classList.add('is-aktif');
@@ -1683,30 +1797,34 @@
     function tutupRiwayat() {
       if (!panel || railAktif()) return;
       panel.classList.remove('is-open');
+      panel.inert = true;
       panel.setAttribute('aria-hidden', 'true');
       panelBuka?.setAttribute('aria-expanded', 'false');
       panelBuka?.classList.remove('is-aktif');
     }
 
-    /** Rail desktop selalu tampil dan bukan dialog; ponsel memakai slide-over. */
+    /** Sidebar desktop selalu tampil dan bukan dialog; ponsel memakai drawer. */
     function sinkronRail() {
       if (!panel) return;
       const isi = panel.querySelector('.tanya-riwayat-panel');
       if (railAktif()) {
+        const dilipat = document.body.classList.contains('tanya-sidebar-tutup');
         panel.classList.add('is-open');
-        panel.setAttribute('aria-hidden', 'false');
+        panel.inert = dilipat;
+        panel.setAttribute('aria-hidden', String(dilipat));
         panelBuka?.setAttribute('aria-expanded', 'true');
         panelBuka?.classList.add('is-aktif');
         isi?.setAttribute('aria-modal', 'false');
       } else {
         const terbuka = panel.classList.contains('is-open');
+        panel.inert = !terbuka;
         if (!terbuka) panel.setAttribute('aria-hidden', 'true');
         isi?.setAttribute('aria-modal', 'true');
       }
     }
     mediaRail.addEventListener('change', sinkronRail);
-    /* Kerangka aplikasi dipasang setelah halaman ini siap, dan rail ikut lepas
-       ketika kelas `aplikasi` menempel — kelas itu satu-satunya sinyalnya. */
+    /* Sidebar bisa dilipat tanpa memuat ulang halaman; aria-hidden dan inert
+       ikut disesuaikan agar isi yang tersembunyi tidak terjangkau Tab. */
     new MutationObserver(sinkronRail).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
     /** Lembaran baru; percakapan yang sedang berjalan tidak dibuang, hanya ditinggalkan. */
@@ -1724,11 +1842,6 @@
       kosongkanLampiran();
       paint(true);
       intro.hidden = false;
-      /* Percakapan baru tidak boleh tersembunyi oleh saringan lama. */
-      if (kolomCari?.value) {
-        kolomCari.value = '';
-        saringRiwayat = '';
-      }
       lukisRiwayat();
       loadQuota();
       input.focus();
@@ -1831,6 +1944,96 @@
       kolom.addEventListener('blur', () => selesai(true));
     }
 
+    /* --------------------------------------------------------- pengaturan UI
+
+     * Pengaturan hanya menyentuh kebiasaan mengetik dan riwayat di perangkat
+     * ini. Tidak ada setelan palsu: dua tombol di bawah benar-benar bekerja,
+     * dan penghapusan riwayat ikut dikirim ke server lewat jalur sinkron yang
+     * sudah ada bila pengguna sedang masuk.
+     */
+    const enterKirim = () => {
+      try { return localStorage.getItem(ENTER_KEY) !== '0'; } catch { return true; }
+    };
+
+    function aturPanelPengaturan(buka) {
+      if (!pengaturanPanel) return;
+      pengaturanPanel.hidden = !buka;
+      pengaturanTombol?.setAttribute('aria-expanded', String(buka));
+      if (buka) {
+        hapusSemuaSiap = false;
+        if (hapusSemuaTombol) {
+          hapusSemuaTombol.textContent = 'Hapus semua riwayat';
+          hapusSemuaTombol.classList.remove('is-yakin');
+        }
+        pengaturanPanel.querySelector('#tanyaPengaturanTutup')?.focus?.();
+      } else if (pengaturanPanel.contains(document.activeElement)) {
+        pengaturanTombol?.focus();
+      }
+    }
+
+    let hapusSemuaSiap = false;
+
+    function hapusSemuaRiwayat() {
+      clearTimeout(retryTimer);
+      const dibuang = threads.filter((item) => item.turns.length || item.jumlah);
+      dibuang.forEach((item) => hapusKeAwan(item.id, item.diubah));
+      const baru = threadBaru();
+      threads = [baru];
+      aktif = baru;
+      aktifId = baru.id;
+      turns = aktif.turns;
+      try { localStorage.setItem(AKTIF_KEY, aktifId); } catch { /* penyimpanan penuh: abaikan */ }
+      simpanThreads(threads);
+      if (cari) cari.value = '';
+      paint(true);
+      intro.hidden = false;
+      lukisRiwayat();
+      aturPanelPengaturan(false);
+      toast(sinkonAwan
+        ? 'Semua percakapan dihapus dari perangkat dan akun ini.'
+        : 'Semua percakapan dihapus dari perangkat ini.');
+      input.focus({ noScroll: true });
+    }
+
+    /* Sidebar bisa dilipat di desktop; pilihannya diingat antar kunjungan.
+       Di ponsel tombol ini tidak tampil karena sidebar sudah berupa drawer. */
+    function aturSidebar(tutup) {
+      document.body.classList.toggle('tanya-sidebar-tutup', tutup);
+      sidebarToggle?.setAttribute('aria-expanded', String(!tutup));
+      sidebarToggle?.setAttribute('aria-label', tutup ? 'Buka sidebar' : 'Tutup sidebar');
+      sidebarToggle?.setAttribute('title', tutup ? 'Buka sidebar' : 'Tutup sidebar');
+      try { localStorage.setItem(SIDEBAR_KEY, tutup ? '1' : '0'); } catch { /* abaikan */ }
+    }
+
+    let sidebarTutup = false;
+    try { sidebarTutup = localStorage.getItem(SIDEBAR_KEY) === '1'; } catch { sidebarTutup = false; }
+    aturSidebar(sidebarTutup);
+
+    sidebarToggle?.addEventListener('click', () => {
+      aturSidebar(!document.body.classList.contains('tanya-sidebar-tutup'));
+    });
+
+    if (enterToggle) enterToggle.checked = enterKirim();
+    enterToggle?.addEventListener('change', () => {
+      try { localStorage.setItem(ENTER_KEY, enterToggle.checked ? '1' : '0'); } catch { /* abaikan */ }
+      toast(enterToggle.checked ? 'Enter mengirim, Shift + Enter membuat baris baru.' : 'Enter membuat baris baru.');
+    });
+
+    pengaturanTombol?.addEventListener('click', () => aturPanelPengaturan(pengaturanPanel?.hidden !== false));
+    pengaturanTutup?.addEventListener('click', () => aturPanelPengaturan(false));
+    hapusSemuaTombol?.addEventListener('click', () => {
+      if (busy) { toast('Tunggu jawaban ini selesai.'); return; }
+      if (!hapusSemuaSiap) {
+        hapusSemuaSiap = true;
+        hapusSemuaTombol.textContent = 'Tekan sekali lagi untuk menghapus semua';
+        hapusSemuaTombol.classList.add('is-yakin');
+        return;
+      }
+      hapusSemuaRiwayat();
+    });
+
+    cari?.addEventListener('input', lukisRiwayat);
+
     panelBuka?.addEventListener('click', () => (panel?.classList.contains('is-open') ? tutupRiwayat() : bukaPanel()));
     panel?.querySelector('.tanya-riwayat-backdrop')?.addEventListener('click', tutupRiwayat);
     panel?.querySelector('#tanyaRiwayatTutup')?.addEventListener('click', tutupRiwayat);
@@ -1850,35 +2053,48 @@
       if (pilih) bukaPercakapan(pilih.dataset.pilih);
     });
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') tutupRiwayat();
+      if (event.key === 'Escape') {
+        aturPanelPengaturan(false);
+        tutupRiwayat();
+      }
     });
 
     // Tinggi textarea mengikuti isi; sisanya menggulir di dalam kolom (lihat max-height CSS).
     const grow = () => {
       input.style.height = 'auto';
-      input.style.height = `${Math.min(input.scrollHeight, 110)}px`;
+      input.style.height = `${Math.min(input.scrollHeight, 160)}px`;
     };
 
     input.addEventListener('input', grow);
     input.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' && !event.shiftKey) {
-        event.preventDefault();
-        send(input.value);
-        return;
+      if (event.key === 'Enter') {
+        /* Ctrl/Cmd + Enter selalu mengirim, seperti aplikasi chat lain.
+           Tanpa modifier, perilakunya mengikuti setelan pengguna. */
+        if (event.ctrlKey || event.metaKey || (!event.shiftKey && enterKirim())) {
+          event.preventDefault();
+          send(input.value);
+          return;
+        }
       }
-      if (event.key === 'Escape') tutupRiwayat();
+      if (event.key === 'Escape') {
+        aturPanelPengaturan(false);
+        tutupRiwayat();
+      }
     });
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       send(input.value);
     });
-    reset?.addEventListener('click', buatPercakapan);
-    intro?.addEventListener('click', (event) => {
-      const usul = event.target.closest('[data-usul]');
-      if (!usul || busy) return;
-      send(usul.dataset.usul);
+    document.querySelectorAll('[data-tanya-baru]').forEach((tombol) => {
+      tombol.addEventListener('click', buatPercakapan);
     });
     pasangLampiran();
+
+    mikrofon?.addEventListener('click', mulaiSuara);
+    suaraHenti?.addEventListener('click', hentikanSuara);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && rekamAktif()) hentikanSuara();
+    });
 
     document.querySelector('#tanyaStop')?.addEventListener('click', () => pembatal?.abort());
 

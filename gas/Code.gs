@@ -10,7 +10,7 @@
  * 4. Deploy sebagai Web App, execute as Me, access Anyone.
  * 5. Cek versi yang sedang melayani lewat doGet atau action "health".
  */
-const BACKEND_VERSION = '2026-11-09.1';
+const BACKEND_VERSION = '2026-11-23.2';
 
 const APP = {
   SHEET_ARTICLES: 'Articles',
@@ -37,6 +37,8 @@ const APP = {
   SHEET_THREADS: 'Threads',
   SHEET_FACTA: 'Fakta',
   SHEET_NOTIFIKASI: 'Notifikasi',
+  SHEET_MODERASI: 'Moderasi',
+  SHEET_TONTONAN: 'CeritaTonton',
   /** Sesi 30 hari: kader tidak boleh disuruh masuk ulang setiap hari hanya
       untuk membaca komentar atau memakai Tanya PII. */
   TOKEN_TTL_SECONDS: 2592000,
@@ -280,7 +282,8 @@ const PUSTAKA_POTONG_HEADERS = ['doc', 'halaman', 'teks', 'halamanAkhir', 'bab']
  */
 const POST_HEADERS = [
   'id', 'authorKey', 'authorId', 'authorName', 'authorPicture', 'jenis', 'isi',
-  'eventId', 'repostOf', 'visibel', 'createdAt', 'updatedAt'
+  'eventId', 'repostOf', 'visibel', 'createdAt', 'updatedAt',
+  'status', 'moderasiOleh', 'moderasiAlasan'
 ];
 const POST_MEDIA_HEADERS = ['id', 'postId', 'url', 'mime', 'urut', 'createdAt'];
 /** Mengikuti satu arah: actorKey kader mengikuti targetId kader. */
@@ -288,7 +291,8 @@ const FOLLOW_HEADERS = ['id', 'actorKey', 'actorId', 'targetId', 'createdAt'];
 const BOOKMARK_HEADERS = ['id', 'actorKey', 'postId', 'createdAt'];
 /** Cerita 24 jam: satu baris = satu foto kader beserta batas waktunya. */
 const STORY_HEADERS = [
-  'id', 'kaderId', 'actorKey', 'url', 'mime', 'caption', 'createdAt', 'kedaluarsa'
+  'id', 'kaderId', 'actorKey', 'url', 'mime', 'caption', 'createdAt', 'kedaluarsa',
+  'status'
 ];
 
 /**
@@ -323,13 +327,34 @@ const FAKTA_BATAS_KONTEKS = 4;
  * (k:<kader>, o:<lembaga>, a:<admin>) sehingga satu sesi cukup membawa token yang
  * sudah ada — tidak ada sistem login baru. `dibaca` kosong berarti belum dibuka.
  */
-const NOTIF_HEADERS = ['id', 'untuk', 'jenis', 'judul', 'isi', 'tautan', 'dibuat', 'dibaca'];
+const NOTIF_HEADERS = [
+  'id', 'untuk', 'jenis', 'judul', 'isi', 'tautan', 'dibuat', 'dibaca',
+  'actorKey', 'actorName', 'actorPicture', 'targetType', 'targetId', 'grupKunci'
+];
 /** Kunci kotak untuk semua admin; sesi admin mana pun boleh isinya. */
 const NOTIF_KOTAK_ADMIN = 'a:admin';
 const NOTIF_BATAS_TAMPIL = 40;
+const NOTIF_BATAS_HALAMAN = 30;
 const NOTIF_JUDUL_MAX = 140;
 const NOTIF_ISI_MAX = 300;
 const NOTIF_USIA_HARI = 30;
+
+/**
+ * Tontonan Story sengaja memakai tabel sendiri: suka dan balasan sudah memakai
+ * Reactions/Comments generik dengan target_type='story', tetapi daftar penonton
+ * butuh dedupe per akun dan hanya boleh dibaca pemilik Story.
+ */
+const TONTONAN_HEADERS = ['id', 'storyId', 'actorKey', 'ip', 'dibuat'];
+
+/**
+ * Jejak moderasi Feed/Story. Satu baris = satu tindakan; `actorKey` dan
+ * `adminRole` diisi dari sesi yang diverifikasi server, bukan dari isian browser.
+ */
+const MODERASI_HEADERS = [
+  'id', 'jenis', 'targetId', 'actorKey', 'actorName', 'adminRole',
+  'alasan', 'dibuat', 'detail'
+];
+const MODERASI_ALASAN_MAX = 300;
 
 // Satu daftar skema dipakai setup() dan health_() supaya tidak pernah berbeda.
 const SHEET_SCHEMA = [
@@ -356,13 +381,15 @@ const SHEET_SCHEMA = [
   [APP.SHEET_STORIES, STORY_HEADERS],
   [APP.SHEET_THREADS, THREAD_HEADERS],
   [APP.SHEET_FACTA, FAKTA_HEADERS],
-  [APP.SHEET_NOTIFIKASI, NOTIF_HEADERS]
+  [APP.SHEET_NOTIFIKASI, NOTIF_HEADERS],
+  [APP.SHEET_MODERASI, MODERASI_HEADERS],
+  [APP.SHEET_TONTONAN, TONTONAN_HEADERS]
 ];
 
 const DEFAULT_SETTINGS = [
   ['siteName', 'Pengurus Besar Pelajar Islam Indonesia'],
   ['tagline', '#PIILevelUp'],
-  ['heroTitle', 'Membina Pelajar, Menguatkan Pendidikan dan Kebudayaan'],
+  ['heroTitle', 'MEMBENTUK PELAJAR, MENYIAPKAN PEMIMPIN MASA DEPAN.'],
   ['heroText', 'Pelajar Islam Indonesia berdiri pada 4 Mei 1947. Tujuan PII ialah kesempurnaan pendidikan dan kebudayaan yang sesuai dengan Islam bagi seluruh rakyat Indonesia dan umat manusia.'],
   ['chairmanName', 'Kevin Prayoga, S.H.'],
   ['chairmanRole', 'Periode 2026 – 2028'],
@@ -376,8 +403,6 @@ const DEFAULT_SETTINGS = [
   ['youtubeUrl', ''],
   ['keaktifanMinPerMonth', '1'],
   ['googleClientId', ''],
-  ['turnstileSiteKey', ''],
-  ['turnstileSecret', ''],
   ['eventCommentsOpen', 'true'],
   ['feedOpen', 'true'],
   ['faktaSinkronAktif', 'true'],
@@ -400,9 +425,6 @@ const ALLOWED_SETTINGS = [
   'instagramUrl',
   'youtubeUrl',
   'keaktifanMinPerMonth',
-  'googleClientId',
-  'turnstileSiteKey',
-  'turnstileSecret',
   'eventCommentsOpen',
   'feedOpen',
   'faktaSinkronAktif',
@@ -410,9 +432,10 @@ const ALLOWED_SETTINGS = [
 ];
 
 /**
- * Kunci yang tidak boleh keluar dari backend. Nilai ini tersimpan di sheet
- * Settings yang sama dengan teks halaman, jadi umpan publik harus menyaringnya
- * lebih dulu — kalau tidak, secret Turnstile ikut terkirim ke browser.
+ * Konfigurasi teknis tidak dikelola dari dasbor: Client ID Google dan kunci
+ * Turnstile berasal dari environment variable server / Script Properties.
+ * Baris lama di sheet Settings hanya dipakai sebagai cadangan migrasi dan
+ * sengaja disaring dari semua respons publik maupun admin.
  */
 const SECRET_SETTINGS = ['turnstileSecret'];
 
@@ -874,12 +897,6 @@ function kesehatanSistem_() {
     masalah.push('Penyimpanan berkas belum mengizinkan unggah foto dari dasbor.');
   }
 
-  const pengaturan = spreadsheet ? settingsMap_() : {};
-  if (!String(pengaturan.turnstileSiteKey || '').trim() ||
-      !String(pengaturan.turnstileSecret || '').trim()) {
-    masalah.push('Verifikasi manusia pada formulir masuk belum dipasang penuh di tab Pengaturan.');
-  }
-
   const korpus = spreadsheet ? pustakaKorpus_() : { tersedia: false };
   if (!korpus.tersedia) {
     masalah.push('Berkas organisasi belum terbaca, jadi Tanya PII tidak dapat merujuknya.');
@@ -1029,8 +1046,10 @@ function adminAction_(action, body) {
 }
 
 function login_(body) {
+  const identity = clientIp_(body) + ':' + String(body.username || '').trim().toLowerCase();
   throttle_('login', clientIp_(body));
   assertCaptcha_(body);
+  assertLoginUnlock_('login', identity);
   const properties = PropertiesService.getScriptProperties();
   const username = String(
     properties.getProperty(APP.PROP_ADMIN_USERNAME) || ''
@@ -1043,9 +1062,11 @@ function login_(body) {
     String(body.username || '').trim().toLowerCase() !== username.toLowerCase() ||
     !verifyAdminPassword_(String(body.password || ''))
   ) {
+    noteLoginFailure_('login', identity);
     throw new Error('Username atau kata sandi salah.');
   }
 
+  clearLoginFailures_('login', identity);
   const token = sessionPut_('admin', username);
 
   return {
@@ -2134,9 +2155,16 @@ function ensurePbOrg_(sheet) {
 function ensureDefaultSettings_(sheet) {
   const existingSettings = new Map();
   const legacyHomeCopy = new Map([
-    ['heroTitle', 'Organisasi Pelajar Tertua di Indonesia, Bergerak Sejak 4 Mei 1947'],
-    ['heroText', 'Pelajar Islam Indonesia (PII) telah menemani perjalanan bangsa selama puluhan tahun. Dari rahim sejarah itulah lahir kader-kader pelajar yang beriman, berilmu, dan berjuang untuk umat serta negara.'],
-    ['aboutText', 'Pelajar Islam Indonesia (PII) berdiri di Yogyakarta pada 4 Mei 1947 dan menjadi organisasi pelajar tertua di Indonesia. PII bergerak dalam bidang pendidikan dan kebudayaan dengan tujuan mewujudkan kesempurnaan pendidikan dan kebudayaan yang sesuai dengan Islam bagi segenap rakyat Indonesia dan umat manusia.']
+    ['heroTitle', [
+      'Membina Pelajar, Menguatkan Pendidikan dan Kebudayaan',
+      'Organisasi Pelajar Tertua di Indonesia, Bergerak Sejak 4 Mei 1947'
+    ]],
+    ['heroText', [
+      'Pelajar Islam Indonesia (PII) telah menemani perjalanan bangsa selama puluhan tahun. Dari rahim sejarah itulah lahir kader-kader pelajar yang beriman, berilmu, dan berjuang untuk umat serta negara.'
+    ]],
+    ['aboutText', [
+      'Pelajar Islam Indonesia (PII) berdiri di Yogyakarta pada 4 Mei 1947 dan menjadi organisasi pelajar tertua di Indonesia. PII bergerak dalam bidang pendidikan dan kebudayaan dengan tujuan mewujudkan kesempurnaan pendidikan dan kebudayaan yang sesuai dengan Islam bagi segenap rakyat Indonesia dan umat manusia.'
+    ]]
   ]);
   const lastRow = sheet.getLastRow();
 
@@ -2156,7 +2184,8 @@ function ensureDefaultSettings_(sheet) {
 
     // Perbarui salinan bawaan lama saat setup, tetapi jangan sentuh naskah yang
     // pernah disunting redaksi melalui dashboard.
-    if (legacyHomeCopy.get(setting[0]) === existing.value) {
+    const lawas = legacyHomeCopy.get(setting[0]);
+    if (Array.isArray(lawas) ? lawas.indexOf(existing.value) >= 0 : lawas === existing.value) {
       sheet.getRange(existing.row, 2).setValue(setting[1]);
     }
   });
@@ -2587,18 +2616,23 @@ function orgRegister_(body) {
 
 function orgLogin_(body) {
   const email = String(body.email || '').trim().toLowerCase();
-  throttle_('org-login', clientIp_(body) + ':' + email);
+  const identity = clientIp_(body) + ':' + email;
+  throttle_('org-login', identity);
   assertCaptcha_(body);
+  assertLoginUnlock_('org-login', identity);
   const password = String(body.password || '');
   const org = orgById_(rows_(APP.SHEET_ORGS), null, email);
 
   if (!org || !org.passwordHash || !org.passwordSalt) {
+    noteLoginFailure_('org-login', identity);
     throw new Error('Email atau kata sandi salah.');
   }
   if (hashPassword_(password, org.passwordSalt) !== String(org.passwordHash)) {
+    noteLoginFailure_('org-login', identity);
     throw new Error('Email atau kata sandi salah.');
   }
 
+  clearLoginFailures_('org-login', identity);
   const token = sessionPut_('org', org.id);
   orgSetCell_(APP.SHEET_ORGS, org.id, 'lastLoginAt', new Date().toISOString());
 
@@ -5580,9 +5614,9 @@ function namaPemicu_(pemicu) {
 }
 
 /* ==================================================== keamanan & akun kader
-   Pembatas laju, captcha, login Google untuk kader, serta suka dan komentar
-   pada acara. Semua halaman publik memakai aksi di bawah ini tanpa token
-   pengurus, jadi penjagaannya harus duduk di server, bukan di tombol HTML. */
+   Pembatas laju, kolom jebakan, login Google untuk kader, serta suka dan
+   komentar pada acara. Semua halaman publik memakai aksi di bawah ini tanpa
+   token pengurus, jadi penjagaannya harus duduk di server, bukan di tombol HTML. */
 
 /**
  * Anggaran permintaan. `window` dalam detik; `limit` jumlah permintaan
@@ -5619,6 +5653,12 @@ const RATE_RULES = {
   'kader-profil': { limit: 12, window: 600 },
   'kader-unggah': { limit: 30, window: 900 },
   'cerita-unggah': { limit: 20, window: 900 },
+  'cerita-lihat': { limit: 120, window: 600 },
+  'cerita-suka': { limit: 60, window: 600 },
+  'cerita-balas': { limit: 30, window: 600 },
+  'cerita-balas-ip': { limit: 90, window: 600 },
+  'cerita-hapus': { limit: 30, window: 600 },
+  'cerita-turunkan': { limit: 40, window: 600 },
   'kader-cari': { limit: 30, window: 60 },
   'thread-list': { limit: 60, window: 60 },
   'thread-baca': { limit: 60, window: 60 },
@@ -5670,55 +5710,139 @@ function throttle_(rule, key) {
   cache.put(id, count + '|' + started, Math.min(budget.window, CACHE_MAX_SECONDS));
 }
 
-/** Setelan yang boleh dilihat browser; kunci rahasia tidak pernah ikut keluar. */
+/* Penguncian sementara setelah beberapa kali gagal masuk. Berbeda dari
+   pembatas laju: pembatas menghitung semua permintaan, pengunci hanya menghitung
+   kegagalan dan memberi jeda sebelum percobaan berikutnya diterima lagi. */
+const LOGIN_LOCK_LIMIT = 5;
+const LOGIN_LOCK_WINDOW = 900;
+const LOGIN_LOCK_SECONDS = 300;
+
+function loginFailureKey_(kind, identity) {
+  return 'lf:' + kind + ':' + String(identity || 'tanpa-identitas').slice(0, 120);
+}
+
+function loginLockKey_(kind, identity) {
+  return 'lk:' + kind + ':' + String(identity || 'tanpa-identitas').slice(0, 120);
+}
+
+function assertLoginUnlock_(kind, identity) {
+  const cache = CacheService.getScriptCache();
+  const key = loginLockKey_(kind, identity);
+  const stored = cache.get(key);
+  if (!stored) return;
+  const until = Number(stored) || 0;
+  const wait = Math.ceil((until - Date.now()) / 1000);
+  if (wait > 0) {
+    const error = new Error('Terlalu banyak percobaan masuk. Coba lagi dalam ' + wait + ' detik.');
+    error.code = 'login_locked';
+    error.retryAfter = wait;
+    throw error;
+  }
+  cache.remove(key);
+  cache.remove(loginFailureKey_(kind, identity));
+}
+
+function clearLoginFailures_(kind, identity) {
+  const cache = CacheService.getScriptCache();
+  cache.remove(loginFailureKey_(kind, identity));
+  cache.remove(loginLockKey_(kind, identity));
+}
+
+function noteLoginFailure_(kind, identity) {
+  const cache = CacheService.getScriptCache();
+  const failureKey = loginFailureKey_(kind, identity);
+  const lockKey = loginLockKey_(kind, identity);
+  const now = Date.now();
+  const stored = cache.get(failureKey);
+  let count = 1;
+  let started = now;
+  if (stored) {
+    const parts = String(stored).split('|');
+    count = (Number(parts[0]) || 0) + 1;
+    started = Number(parts[1]) || now;
+    if (now - started >= LOGIN_LOCK_WINDOW * 1000) {
+      count = 1;
+      started = now;
+    }
+  }
+  if (count >= LOGIN_LOCK_LIMIT) {
+    cache.put(lockKey, String(now + LOGIN_LOCK_SECONDS * 1000), LOGIN_LOCK_SECONDS);
+    cache.remove(failureKey);
+    const error = new Error('Terlalu banyak percobaan masuk. Coba lagi dalam ' + LOGIN_LOCK_SECONDS + ' detik.');
+    error.code = 'login_locked';
+    error.retryAfter = LOGIN_LOCK_SECONDS;
+    throw error;
+  }
+  cache.put(failureKey, count + '|' + started, Math.min(LOGIN_LOCK_WINDOW, CACHE_MAX_SECONDS));
+}
+
+/**
+ * Sumber konfigurasi teknis, berurutan dari yang paling aman:
+ * Script Properties / environment variable server, nilai yang disuntikkan proxy
+ * Vercel, lalu baris Settings lama sebagai cadangan migrasi. Tidak ada jalur
+ * yang menerima nilai ini dari browser atau dari field dasbor.
+ */
+function serverSetting_(nama, kunciLama, body) {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const dariServer = props ? String(props.getProperty(nama) || '').trim() : '';
+    if (dariServer) return dariServer;
+  } catch (error) {
+    // Di luar Apps Script, lapisan port membaca environment lewat objek yang sama.
+  }
+  const dariProxy = body ? String(body['piiServer_' + nama] || '').trim() : '';
+  if (dariProxy) return dariProxy;
+  const settings = settingsMap_();
+  return String(settings[kunciLama] || '').trim();
+}
+
+/** Setelan yang boleh dilihat browser; jejak konfigurasi teknis dibuang. */
 function publicSettings_(settings) {
   const copy = {};
+  const tersembunyi = SECRET_SETTINGS.concat(['googleClientId']);
   Object.keys(settings || {}).forEach(function (key) {
-    if (SECRET_SETTINGS.indexOf(key) >= 0) return;
+    if (tersembunyi.indexOf(key) >= 0) return;
+    if (/^turnstile/i.test(key)) return;
     copy[key] = settings[key];
   });
   return copy;
 }
 
-/**
- * Umpan dasbor admin. Admin memang boleh melihat kunci situs, tapi secret
- * verification tetap di server; yang dikirim hanya penanda bahwa kunci terisi,
- * supaya dasbor bisa menulis statusnya tanpa menyimpan secret di browser.
- */
+/** Umpan dasbor admin: tidak ada kunci teknis yang dikirim ke pengelola. */
 function adminSettings_() {
-  const settings = settingsMap_();
-  const bersih = publicSettings_(settings);
-  SECRET_SETTINGS.forEach(function (key) {
-    bersih[key + 'Set'] = Boolean(String(settings[key] || '').trim());
-  });
-  return bersih;
+  return publicSettings_(settingsMap_());
 }
 
-/** Kunci Cloudflare Turnstile; kedua kolom harus terisi sebelum widget dipakai. */
-function turnstileKeys_() {
-  const settings = settingsMap_();
-  const siteKey = String(settings.turnstileSiteKey || '').trim();
-  const secret = String(settings.turnstileSecret || '').trim();
+/**
+ * Honeypot untuk formulir publik. Kolom ini disembunyikan manusia tetapi sering
+ * diisi bot. Pesannya sengaja umum supaya tidak membocorkan mekanismenya.
+ */
+function assertHoneypot_(body) {
+  const jebak = String(body && (body.pii_hp || body.hp_field || body.honeypot) || '').trim();
+  if (!jebak) return;
+  const error = new Error('Permintaan tidak dapat diproses. Muat ulang halaman lalu coba lagi.');
+  error.code = 'bot';
+  throw error;
+}
+
+/** Kunci Turnstile: Site Key boleh publik, Secret Key hanya hidup di server. */
+function turnstileKeys_(body) {
+  const siteKey = serverSetting_('TURNSTILE_SITE_KEY', 'turnstileSiteKey', body);
+  const secret = serverSetting_('TURNSTILE_SECRET_KEY', 'turnstileSecret', body);
   return siteKey && secret ? { siteKey: siteKey, secret: secret } : null;
 }
 
 /**
- * Verifikasi manusia memakai kotak centang Cloudflare Turnstile: gratis dan
- * tidak meminta siapa pun menghitung soal. Selama kuncinya belum dipasang,
- * server mengembalikan 'none' sehingga formulir hanya memakai pembatas laju IP.
+ * Beritahu browser apakah widget Turnstile harus dipasang. Hanya Site Key yang
+ * dikirim; Secret Key tidak pernah meninggalkan server.
  */
 function captchaIssue_(body) {
   throttle_('captcha-issue', clientIp_(body));
-  const keys = turnstileKeys_();
+  const keys = turnstileKeys_(body);
   return keys ? { kind: 'turnstile', siteKey: keys.siteKey } : { kind: 'none' };
 }
 
-/** Dipanggil tiap aksi tulis publik; token hanya dituntut saat widget dipasang. */
-function assertCaptcha_(body) {
-  const keys = turnstileKeys_();
-  if (keys) verifyTurnstile_(keys.secret, body.captchaToken, clientIp_(body));
-}
-
+/** Verifikasi token ke Cloudflare; kegagalan captcha bukan kegagalan sandi. */
 function verifyTurnstile_(secret, token, ip) {
   if (!token) {
     const error = new Error('Captcha belum diselesaikan. Centang kotak verifikasi dulu.');
@@ -5747,6 +5871,13 @@ function verifyTurnstile_(secret, token, ip) {
   }
 }
 
+/** Dipanggil tiap aksi tulis publik: Turnstile dulu, lalu kolom jebakan. */
+function assertCaptcha_(body) {
+  const keys = turnstileKeys_(body);
+  if (keys) verifyTurnstile_(keys.secret, body && body.captchaToken, clientIp_(body));
+  assertHoneypot_(body);
+}
+
 /* -------------------------------------------------------------- akun kader */
 
 /**
@@ -5755,8 +5886,11 @@ function verifyTurnstile_(secret, token, ip) {
  * pernah dipercaya dari sisi klien.
  */
 function kaderLogin_(body) {
-  const settings = settingsMap_();
-  const clientId = String(settings.googleClientId || '').trim();
+  // Client ID selalu diambil dari environment server / Script Properties. Proksi
+  // menyuntikkannya sebagai `piiServer_GOOGLE_CLIENT_ID`; nilai yang dikirim
+  // browser tidak pernah dipercaya. Baris Settings lama hanya cadangan migrasi.
+  const clientId = serverSetting_('GOOGLE_CLIENT_ID', 'googleClientId', body) ||
+    String(body.googleClientId || '').trim();
   if (!clientId) {
     throw new Error('Masuk dengan Google belum dibuka di website ini.');
   }
@@ -5766,9 +5900,18 @@ function kaderLogin_(body) {
     throw new Error('Token Google tidak dikenali. Silakan masuk ulang.');
   }
 
+  const identity = 'google:' + clientIp_(body);
   throttle_('kader-login', clientIp_(body));
   assertCaptcha_(body);
-  const claims = googleClaims_(idToken, clientId);
+  assertLoginUnlock_('kader-login', identity);
+  let claims;
+  try {
+    claims = googleClaims_(idToken, clientId);
+  } catch (error) {
+    noteLoginFailure_('kader-login', identity);
+    throw error;
+  }
+  clearLoginFailures_('kader-login', identity);
 
   const email = String(claims.email || '').trim().toLowerCase();
   const verified = claims.email_verified === true || claims.email_verified === 'true';
@@ -5872,8 +6015,10 @@ function kaderRegister_(body) {
 /** Masuk kader dengan email + kata sandi, untuk yang tidak memakai Google. */
 function kaderEmailLogin_(body) {
   const email = String(body.email || '').trim().toLowerCase();
-  throttle_('kader-login', clientIp_(body) + ':' + email);
+  const identity = clientIp_(body) + ':' + email;
+  throttle_('kader-login', identity);
   assertCaptcha_(body);
+  assertLoginUnlock_('kader-login', identity);
   const password = String(body.password || '');
 
   const rows = rows_(APP.SHEET_KADERS);
@@ -5884,9 +6029,11 @@ function kaderEmailLogin_(body) {
 
   if (!row || !row.passwordHash || !row.passwordSalt ||
       hashPassword_(password, row.passwordSalt) !== String(row.passwordHash)) {
+    noteLoginFailure_('kader-login', identity);
     throw new Error('Email atau kata sandi salah.');
   }
 
+  clearLoginFailures_('kader-login', identity);
   orgSetCell_(APP.SHEET_KADERS, row.id, 'lastLoginAt', new Date().toISOString());
   const token = sessionPut_('kader', row.id);
   return {
@@ -5904,13 +6051,15 @@ function kaderEmailLogin_(body) {
 
 /**
  * Satu form masuk untuk semua peran: alamat email yang sama dicari dulu di
- * akun kader, lalu di akun lembaga. Captcha Turnstile hanya diperiksa sekali,
- * karena token captcha hangus setelah satu verifikasi.
+ * akun kader, lalu di akun lembaga. Pembatas laju dan kolom jebakan diperiksa
+ * sekali di pintu ini sebelum pencarian akun dijalankan.
  */
 function ssoLogin_(body) {
   const email = String(body.email || '').trim().toLowerCase();
-  throttle_('sso-login', clientIp_(body) + ':' + email);
+  const identity = clientIp_(body) + ':' + email;
+  throttle_('sso-login', identity);
   assertCaptcha_(body);
+  assertLoginUnlock_('sso-login', identity);
   const password = String(body.password || '');
 
   const rows = rows_(APP.SHEET_KADERS);
@@ -5921,6 +6070,7 @@ function ssoLogin_(body) {
 
   if (row && row.passwordHash && row.passwordSalt &&
       hashPassword_(password, row.passwordSalt) === String(row.passwordHash)) {
+    clearLoginFailures_('sso-login', identity);
     orgSetCell_(APP.SHEET_KADERS, row.id, 'lastLoginAt', new Date().toISOString());
     const token = sessionPut_('kader', row.id);
     return {
@@ -5939,11 +6089,13 @@ function ssoLogin_(body) {
   const org = orgById_(rows_(APP.SHEET_ORGS), null, email);
   if (org && org.passwordHash && org.passwordSalt &&
       hashPassword_(password, org.passwordSalt) === String(org.passwordHash)) {
+    clearLoginFailures_('sso-login', identity);
     const token = sessionPut_('org', org.id);
     orgSetCell_(APP.SHEET_ORGS, org.id, 'lastLoginAt', new Date().toISOString());
     return { token: token, role: 'org', org: orgSelf_(org), expiresIn: APP.TOKEN_TTL_SECONDS };
   }
 
+  noteLoginFailure_('sso-login', identity);
   throw new Error('Email atau kata sandi salah.');
 }
 
@@ -6018,10 +6170,75 @@ function actorOf_(token) {
   throw new Error('Sesi berakhir atau token tidak valid. Silakan login kembali.');
 }
 
+/**
+ * Hak moderasi tidak pernah ditebak dari nama atau alamat email yang dikirim
+ * browser. Identitas sudah diverifikasi lewat token, lalu email diambil dari
+ * baris Kaders yang bersangkutan. Sesi admin website adalah superadmin.
+ */
+function peranModeratorActor_(actor) {
+  if (!actor) return '';
+  if (actor.kind === 'admin') return 'superadmin';
+  if (actor.kind !== 'kader') return '';
+  const row = findRow_(APP.SHEET_KADERS, actor.id);
+  if (!row) return '';
+  return String(row.email || '').trim().toLowerCase() === 'admin@pbpii.or.id' ? 'admin' : '';
+}
+
+/** Versi token untuk jalur baca yang belum perlu membangun objek aktor penuh. */
+function peranModeratorToken_(token) {
+  const value = String(token || '');
+  if (!value) return '';
+  if (sessionSubject_(value, 'admin')) return 'superadmin';
+  const kaderId = sessionSubject_(value, 'kader');
+  if (!kaderId) return '';
+  return peranModeratorActor_({ kind: 'kader', id: kaderId });
+}
+
+function moderatorDariToken_(token, mintaSuperadmin) {
+  const actor = actorOf_(token);
+  const peran = peranModeratorActor_(actor);
+  if (!peran) throw new Error('Hanya admin PB PII yang dapat melakukan moderasi.');
+  if (mintaSuperadmin && peran !== 'superadmin') {
+    throw new Error('Tindakan ini hanya dapat dilakukan superadmin.');
+  }
+  return { actor: actor, peran: peran };
+}
+
+function alasanModerasi_(body, wajib) {
+  const alasan = cleanText_(body && body.alasan).slice(0, MODERASI_ALASAN_MAX);
+  if (wajib && !alasan) throw new Error('Alasan tindakan moderasi wajib diisi.');
+  return alasan;
+}
+
+function catatModerasi_(entri) {
+  const isi = entri || {};
+  const detail = typeof isi.detail === 'string'
+    ? isi.detail
+    : JSON.stringify(isi.detail || {});
+  const id = 'mod-' + Utilities.getUuid();
+  sheet_(APP.SHEET_MODERASI).appendRow([
+    id,
+    cleanText_(isi.jenis).slice(0, 40),
+    String(isi.targetId || '').slice(0, 80),
+    String(isi.actorKey || '').slice(0, 80),
+    cleanText_(isi.actorName).slice(0, 90),
+    String(isi.adminRole || '').slice(0, 30),
+    cleanText_(isi.alasan).slice(0, MODERASI_ALASAN_MAX),
+    new Date().toISOString(),
+    detail.slice(0, 8000)
+  ]);
+  return id;
+}
+
 /** Untuk halaman yang harus tahu apakah pengunjung berhak masuk dashboard. */
 function whoami_(body) {
   const value = String(body.token || '');
-  if (sessionSubject_(value, 'admin')) return { role: 'admin', name: 'Admin PB PII' };
+  if (sessionSubject_(value, 'admin')) {
+    return {
+      role: 'admin', name: 'Admin PB PII',
+      moderator: true, superadmin: true, adminRole: 'superadmin'
+    };
+  }
 
   const orgId = sessionSubject_(value, 'org');
   if (orgId) {
@@ -6033,11 +6250,15 @@ function whoami_(body) {
   if (kaderId) {
     const row = findRow_(APP.SHEET_KADERS, kaderId);
     const picture = String((row && row.picture) || '');
+    const peran = peranModeratorActor_({ kind: 'kader', id: kaderId });
     return {
       role: 'kader',
       id: kaderId,
       name: cleanText_(row && row.name) || 'Kader PII',
-      picture: picture.startsWith('https://') ? picture : ''
+      picture: picture.startsWith('https://') ? picture : '',
+      moderator: Boolean(peran),
+      superadmin: peran === 'superadmin',
+      adminRole: peran
     };
   }
 
@@ -6408,6 +6629,7 @@ function feedList_(body) {
   const mulai = Math.max(0, Number(body.mulai) || 0);
   const ctx = feedKonteks_(actorKey);
   const cerita = ceritaKelompok_(actorKey, Date.now());
+  const peranModerasi = peranModeratorToken_(body.token);
 
   let daftar;
   if (tab === 'acara') {
@@ -6447,13 +6669,16 @@ function feedList_(body) {
     sisa: Math.max(0, daftar.length - mulai - batas),
     items: daftar.slice(mulai, mulai + batas).map(feedRapikan_),
     cerita: cerita,
-    ceritaHak: ceritaHak_(actorKey, cerita),
+    ceritaHak: ceritaHak_(actorKey, cerita, body.token),
     kemampuan: {
       menulis: Boolean(actorKey) && feedBoleh_(),
       unggah: Boolean(actorKey) && driveSiap_(),
       video: Boolean(actorKey) && driveSiap_(),
       mengikuti: Boolean(actorKey),
-      komentar: Boolean(actorKey) && feedBoleh_()
+      komentar: Boolean(actorKey) && feedBoleh_(),
+      moderasi: Boolean(peranModerasi),
+      superadmin: peranModerasi === 'superadmin',
+      lihatDiturunkan: Boolean(peranModerasi)
     }
   };
 }
@@ -6598,7 +6823,7 @@ function feedAmbil_(body, actor) {
   const row = findRow_(APP.SHEET_POSTS, id);
   if (!row || String(row.visibel) === 'false') throw new Error('Postingan tidak ditemukan.');
   const pemilik = String(row.authorKey) === actor.key;
-  if (!pemilik && actor.kind !== 'admin') {
+  if (!pemilik && !peranModeratorActor_(actor)) {
     throw new Error('Hanya penulisnya yang dapat mengubah postingan ini.');
   }
   return row;
@@ -6620,6 +6845,22 @@ function feedHapus_(body) {
   const actor = actorOf_(body.token);
   const row = feedAmbil_(body, actor);
   const id = String(row.id);
+  const peran = peranModeratorActor_(actor);
+  if (peran && String(row.authorKey) !== actor.key) {
+    const alasan = alasanModerasi_(body, false) || 'Dihapus oleh moderator';
+    const now = new Date().toISOString();
+    orgSetCell_(APP.SHEET_POSTS, id, 'visibel', 'false');
+    orgSetCell_(APP.SHEET_POSTS, id, 'status', 'deleted');
+    orgSetCell_(APP.SHEET_POSTS, id, 'moderasiOleh', actor.name + ' (' + peran + ')');
+    orgSetCell_(APP.SHEET_POSTS, id, 'moderasiAlasan', alasan);
+    orgSetCell_(APP.SHEET_POSTS, id, 'updatedAt', now);
+    catatModerasi_({
+      jenis: 'post-hapus', targetId: id, actorKey: actor.key, actorName: actor.name,
+      adminRole: peran, alasan: alasan,
+      detail: { authorKey: String(row.authorKey || ''), isi: cleanText_(row.isi).slice(0, 160) }
+    });
+    return { terhapus: id, diturunkan: true };
+  }
   rows_(APP.SHEET_POST_MEDIA).forEach(function (media) {
     if (String(media.postId) !== id) return;
     buangBerkasDrive_(String(media.url || ''));
@@ -6729,12 +6970,15 @@ function feedSuka_(body) {
       Utilities.getUuid(), id, actor.key, actor.name, 'like', new Date().toISOString(), 'post'
     ]);
     if (String(row.authorKey) !== actor.key) {
-      notifKirim_(row.authorKey, {
+      notifSosial_(row.authorKey, actor, {
         jenis: 'suka',
         judul: 'Kabar Anda disukai ' + actor.name,
         isi: cleanText_(row.isi).slice(0, 120),
-        tautan: 'feed.html?kabar=' + id
-      }, 'notif-suka-' + id + '-' + actor.key);
+        tautan: 'feed.html?kabar=' + id,
+        targetType: 'post', targetId: id,
+        grupKunci: 'suka:post:' + id,
+        id: 'notif-suka-' + id + '-' + actor.key
+      });
     }
   }
   const total = reactionIndex_('post')[id];
@@ -6772,28 +7016,39 @@ function feedBalas_(body) {
   ]);
 
   const tautanKabar = 'feed.html?kabar=' + id;
+  const kunciGrup = 'balasan:post:' + id;
   if (String(row.authorKey) !== actor.key) {
-    notifKirim_(row.authorKey, {
+    notifSosial_(row.authorKey, actor, {
       jenis: 'balasan',
       judul: parentId ? 'Balasan pada komentar Anda di kabar ' + (row.authorName || 'kader')
         : actor.name + ' mengomentari kabar Anda',
       isi: text,
-      tautan: tautanKabar
-    }, 'notif-balas-' + baru);
+      tautan: tautanKabar,
+      targetType: 'post', targetId: id, grupKunci: kunciGrup,
+      id: 'notif-balas-' + baru
+    });
   } else if (parentId) {
     // Pemilik kabar mengomentari balasan: kabari penulis komentar induk.
     const induk = (commentIndex_('post')[id] || []).filter(function (comment) {
       return String(comment.id) === parentId;
     })[0];
     if (induk && String(induk.actorKey) !== actor.key) {
-      notifKirim_(induk.actorKey, {
+      notifSosial_(induk.actorKey, actor, {
         jenis: 'balasan',
         judul: 'Ada balasan pada komentar Anda',
         isi: text,
-        tautan: tautanKabar
-      }, 'notif-balas-' + baru);
+        tautan: tautanKabar,
+        targetType: 'post', targetId: id, grupKunci: kunciGrup,
+        id: 'notif-balas-' + baru + '-induk'
+      });
     }
   }
+  notifSebut_(text, actor, {
+    judul: actor.name + ' menyebut Anda di komentar',
+    isi: text, tautan: tautanKabar,
+    targetType: 'post', targetId: id, grupKunci: 'sebutan:post:' + id,
+    id: 'notif-sebut-komentar-' + baru
+  });
 
   const view = commentView_({
     id: baru, actorName: actor.name, actorPicture: actor.picture, text: text, createdAt: now
@@ -6844,10 +7099,20 @@ function feedBagikan_(body) {
 
   if (!punya.length) {
     const now = new Date().toISOString();
+    const idBagikan = Utilities.getUuid();
     sheet_(APP.SHEET_POSTS).appendRow([
-      Utilities.getUuid(), actor.key, actor.id, actor.name, actor.picture,
+      idBagikan, actor.key, actor.id, actor.name, actor.picture,
       'berbagi', '', '', id, 'true', now, now
     ]);
+    notifSosial_(row.authorKey, actor, {
+      jenis: 'bagikan',
+      judul: actor.name + ' membagikan kabar Anda',
+      isi: cleanText_(row.isi).slice(0, 120),
+      tautan: 'feed.html?kabar=' + id,
+      targetType: 'post', targetId: id,
+      grupKunci: 'bagikan:post:' + id,
+      id: 'notif-bagikan-' + id + '-' + actor.key
+    });
   }
 
   const total = rows_(APP.SHEET_POSTS).filter(function (post) {
@@ -6877,6 +7142,7 @@ function feedSimpan_(body) {
 /** Mengikuti satu arah dan bisa dibatalkan; identitas kader sudah unik per orang. */
 function feedIkuti_(body) {
   const actor = actorOf_(body.token);
+  if (actor.kind !== 'kader') throw new Error('Hanya akun kader yang dapat mengikuti kader lain.');
   throttle_('feed-follow', actor.key);
 
   const targetId = String(body.kaderId || '').trim().slice(0, 64);
@@ -6888,17 +7154,160 @@ function feedIkuti_(body) {
   const punya = rows_(APP.SHEET_FOLLOWS).filter(function (follow) {
     return String(follow.actorKey) === actor.key && String(follow.targetId) === targetId;
   });
+  const diminta = body.mengikuti === undefined ? undefined : body.mengikuti === true;
+  if (diminta === false && !punya.length) throw new Error('Anda belum mengikuti akun ini.');
+  if (diminta === true && punya.length) {
+    return {
+      mengikuti: true,
+      pengikut: rows_(APP.SHEET_FOLLOWS).filter(function (follow) {
+        return String(follow.targetId) === targetId;
+      }).length
+    };
+  }
+
+  const akanMengikuti = diminta === undefined ? !punya.length : diminta;
   punya.forEach(function (follow) { deleteRowById_(APP.SHEET_FOLLOWS, follow.id); });
-  if (!punya.length) {
+  if (akanMengikuti) {
     sheet_(APP.SHEET_FOLLOWS).appendRow([
       Utilities.getUuid(), actor.key, actor.id, targetId, new Date().toISOString()
     ]);
+    notifSosial_('k:' + targetId, actor, {
+      jenis: 'ikuti',
+      judul: actor.name + ' mulai mengikuti Anda',
+      isi: cleanText_(target.name).slice(0, 120),
+      tautan: 'profil.html?kader=' + actor.id,
+      targetType: 'kader', targetId: actor.id,
+      grupKunci: 'ikuti:kader:' + actor.id,
+      id: 'notif-ikuti-' + targetId + '-' + actor.key
+    });
   }
 
   const pengikut = rows_(APP.SHEET_FOLLOWS).filter(function (follow) {
     return String(follow.targetId) === targetId;
   }).length;
-  return { mengikuti: !punya.length, pengikut: pengikut };
+  return { mengikuti: akanMengikuti, pengikut: pengikut };
+}
+
+/* ------------------------------------------------------------- moderasi feed */
+
+/** Sembunyikan postingan tanpa membuang baris/video, supaya bisa dipulihkan. */
+function feedTakeDown_(body) {
+  const moderator = moderatorDariToken_(body.token, false);
+  const id = String(body.id || '').trim().slice(0, 64);
+  const row = findRow_(APP.SHEET_POSTS, id);
+  if (!row) throw new Error('Postingan tidak ditemukan.');
+  if (String(row.visibel) === 'false' && String(row.moderasiStatus || row.status || '') === 'taken-down') {
+    throw new Error('Postingan ini sudah diturunkan.');
+  }
+  const alasan = alasanModerasi_(body, true);
+  const now = new Date().toISOString();
+  orgSetCell_(APP.SHEET_POSTS, id, 'visibel', 'false');
+  orgSetCell_(APP.SHEET_POSTS, id, 'status', 'taken-down');
+  orgSetCell_(APP.SHEET_POSTS, id, 'moderasiOleh', moderator.actor.name + ' (' + moderator.peran + ')');
+  orgSetCell_(APP.SHEET_POSTS, id, 'moderasiAlasan', alasan);
+  orgSetCell_(APP.SHEET_POSTS, id, 'updatedAt', now);
+  catatModerasi_({
+    jenis: 'post-takedown', targetId: id, actorKey: moderator.actor.key,
+    actorName: moderator.actor.name, adminRole: moderator.peran, alasan: alasan,
+    detail: { authorKey: String(row.authorKey || ''), isi: cleanText_(row.isi).slice(0, 160) }
+  });
+  return { id: id, diturunkan: true };
+}
+
+function feedRestore_(body) {
+  const moderator = moderatorDariToken_(body.token, true);
+  const id = String(body.id || '').trim().slice(0, 64);
+  const row = findRow_(APP.SHEET_POSTS, id);
+  if (!row) throw new Error('Postingan tidak ditemukan.');
+  const keadaan = String(row.moderasiStatus || row.status || 'published');
+  if (String(row.visibel) !== 'false' && keadaan === 'published') {
+    throw new Error('Postingan ini tidak sedang diturunkan.');
+  }
+  const now = new Date().toISOString();
+  orgSetCell_(APP.SHEET_POSTS, id, 'visibel', 'true');
+  orgSetCell_(APP.SHEET_POSTS, id, 'status', 'published');
+  orgSetCell_(APP.SHEET_POSTS, id, 'moderasiOleh', '');
+  orgSetCell_(APP.SHEET_POSTS, id, 'moderasiAlasan', '');
+  orgSetCell_(APP.SHEET_POSTS, id, 'updatedAt', now);
+  catatModerasi_({
+    jenis: 'post-pulihkan', targetId: id, actorKey: moderator.actor.key,
+    actorName: moderator.actor.name, adminRole: moderator.peran,
+    alasan: alasanModerasi_(body, false),
+    detail: { authorKey: String(row.authorKey || '') }
+  });
+  return { id: id, dipulihkan: true };
+}
+
+/** Admin dan superadmin boleh melihat semua postingan yang sudah diturunkan. */
+function feedTakenDownList_(body) {
+  moderatorDariToken_(body.token, false);
+  const batas = Math.max(1, Math.min(100, Number(body.batas) || 50));
+  return {
+    items: rows_(APP.SHEET_POSTS)
+      .filter(function (row) {
+        const keadaan = String(row.moderasiStatus || row.status || 'published');
+        return String(row.visibel) === 'false' || keadaan !== 'published';
+      })
+      .sort(function (a, b) {
+        return String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || ''));
+      })
+      .slice(0, batas)
+      .map(function (row) {
+        return {
+          id: String(row.id),
+          isi: cleanText_(row.isi).slice(0, APP.POST_MAX_CHARS),
+          penulis: cleanText_(row.authorName) || 'Kader PII',
+          status: String(row.moderasiStatus || row.status || 'taken-down'),
+          alasan: cleanText_(row.moderasiAlasan),
+          oleh: cleanText_(row.moderasiOleh),
+          waktu: String(row.updatedAt || row.createdAt || '')
+        };
+      })
+  };
+}
+
+/** Komentar disembunyikan, bukan dihapus, supaya konteks utas tetap terbaca. */
+function feedModerateComment_(body) {
+  const moderator = moderatorDariToken_(body.token, false);
+  const id = String(body.id || '').trim().slice(0, 64);
+  const row = findRow_(APP.SHEET_COMMENTS, id);
+  if (!row) throw new Error('Komentar tidak ditemukan.');
+  const pulihkan = body.pulihkan === true || String(body.pulihkan) === 'true';
+  if (pulihkan && moderator.peran !== 'superadmin') {
+    throw new Error('Hanya superadmin yang dapat memulihkan komentar.');
+  }
+  const alasan = alasanModerasi_(body, !pulihkan);
+  orgSetCell_(APP.SHEET_COMMENTS, id, 'status', pulihkan ? 'published' : 'hidden');
+  orgSetCell_(APP.SHEET_COMMENTS, id, 'updatedAt', new Date().toISOString());
+  catatModerasi_({
+    jenis: pulihkan ? 'komentar-pulihkan' : 'komentar', targetId: id,
+    actorKey: moderator.actor.key, actorName: moderator.actor.name,
+    adminRole: moderator.peran, alasan: alasan,
+    detail: {
+      postId: String(row.eventId || ''),
+      penulis: cleanText_(row.actorName), teks: cleanText_(row.text).slice(0, 160)
+    }
+  });
+  return { id: id, disembunyikan: !pulihkan };
+}
+
+/** Audit log sengaja hanya untuk superadmin. */
+function feedModerasiLog_(body) {
+  moderatorDariToken_(body.token, true);
+  const batas = Math.max(1, Math.min(100, Number(body.batas) || 50));
+  return {
+    log: rows_(APP.SHEET_MODERASI)
+      .sort(function (a, b) { return timeOf_(b.dibuat) - timeOf_(a.dibuat); })
+      .slice(0, batas)
+      .map(function (row) {
+        return {
+          id: String(row.id), jenis: String(row.jenis || ''),
+          targetId: String(row.targetId || ''), admin: cleanText_(row.actorName),
+          adminRole: String(row.adminRole || ''), alasan: cleanText_(row.alasan),
+          waktu: String(row.dibuat || ''), detail: String(row.detail || '')
+        };
+      })
+  };
 }
 
 function feedAksi_(action, body) {
@@ -6913,6 +7322,11 @@ function feedAksi_(action, body) {
   if (action === 'feedRepost') return feedBagikan_(body);
   if (action === 'feedBookmark') return feedSimpan_(body);
   if (action === 'feedFollow') return feedIkuti_(body);
+  if (action === 'feedTakeDown') return feedTakeDown_(body);
+  if (action === 'feedRestore') return feedRestore_(body);
+  if (action === 'feedTakenDownList') return feedTakenDownList_(body);
+  if (action === 'feedModerateComment') return feedModerateComment_(body);
+  if (action === 'feedModerasiLog') return feedModerasiLog_(body);
   throw new Error('Aksi feed tidak dikenal.');
 }
 
@@ -7226,17 +7640,29 @@ function kaderCari_(body) {
   if (!actorKey) return { hasil: [], kemampuan: { mencari: false } };
   throttle_('kader-cari', actorKey);
 
-  const kata = cleanText_(body.kata).toLowerCase();
+  const kata = cleanText_(body.kata).toLowerCase().replace(/^@+/, '').slice(0, 40);
   const jaringan = kaderJaringanIndex_();
   const hasil = [];
   if (kata.length >= 2) {
+    const tertemu = [];
     rows_(APP.SHEET_KADERS).forEach(function (row) {
-      if (hasil.length >= 20) return;
-      const nama = cleanText_(row.name).toLowerCase();
-      const username = cleanText_(row.username).toLowerCase();
-      if (nama.indexOf(kata) < 0 && username.indexOf(kata) < 0) return;
       if ('k:' + String(row.id) === actorKey) return;
-      hasil.push(kaderRingkas_(row, jaringan, actorKey));
+      const nama = cleanText_(row.name).toLowerCase();
+      const username = cleanText_(row.username).toLowerCase().replace(/^@+/, '');
+      const diNama = nama.indexOf(kata);
+      const diUsername = username.indexOf(kata);
+      if (diNama < 0 && diUsername < 0) return;
+      // Awalan username paling relevan, lalu awalan nama, lalu kemunculan di tengah.
+      const skor = diUsername === 0 ? 0 : diNama === 0 ? 1
+        : diUsername > 0 && diNama > 0 ? Math.min(diUsername, diNama) + 2
+          : Math.max(diUsername, diNama) + 2;
+      tertemu.push({ row: row, skor: skor });
+    });
+    tertemu.sort(function (a, b) {
+      return a.skor - b.skor || cleanText_(a.row.name).localeCompare(cleanText_(b.row.name));
+    });
+    tertemu.slice(0, 20).forEach(function (item) {
+      hasil.push(kaderRingkas_(item.row, jaringan, actorKey));
     });
   }
   return { hasil: hasil, kemampuan: { mencari: true } };
@@ -7370,7 +7796,9 @@ function mediaGanti_(lama, masukan, label) {
  * gambarnya tetap bisa dibuka siapa pun selama filenya masih ada.
  */
 function ceritaHidup_(row, sekarang) {
-  return timeOf_(row.kedaluarsa) > sekarang && Boolean(feedTautanMedia_(row.url));
+  return timeOf_(row.kedaluarsa) > sekarang
+    && String(row.status || 'published') !== 'taken-down'
+    && Boolean(feedTautanMedia_(row.url));
 }
 
 /**
@@ -7398,6 +7826,7 @@ function ceritaSingkirkan_(sekarang) {
     buangBerkasDrive_(String(row.url || ''));
     try {
       deleteRowById_(APP.SHEET_STORIES, row.id);
+      ceritaBersihkanInteraksi_(row.id);
     } catch (error) {
       console.warn('Baris cerita gagal dibuang: ' + error.message);
     }
@@ -7433,9 +7862,12 @@ function ceritaKelompok_(actorKey, sekarang) {
     }
     const menit = timeOf_(row.createdAt);
     grup.terbaru = Math.max(grup.terbaru, menit);
+    const mime = String(row.mime || '');
     grup.cerita.push({
       id: String(row.id),
       gambar: feedTautanMedia_(row.url),
+      mime: mime,
+      video: mime.indexOf('video/') === 0,
       keterangan: cleanText_(row.caption).slice(0, APP.CERITA_CAPTION_MAX),
       createdAt: String(row.createdAt || ''),
       kedaluarsa: timeOf_(row.kedaluarsa)
@@ -7451,15 +7883,18 @@ function ceritaKelompok_(actorKey, sekarang) {
   return daftar.slice(0, 40);
 }
 
-function ceritaHak_(actorKey, grup) {
+function ceritaHak_(actorKey, grup, token) {
   const milik = (grup || []).filter(function (item) { return item.sendiri; })[0];
   // Kunci cerita adalah profil kader, jadi akun pengurus atau admin tidak diberi
   // tombol yang pasti ditolak ceritaUnggah_.
   const kader = actorKey.indexOf('k:') === 0;
+  const peran = peranModeratorToken_(token);
   return {
     unggah: kader && driveSiap_() && ceritaBaris_() !== null,
     batas: APP.CERITA_BATAS_AKTIF,
-    sisa: milik ? Math.max(0, APP.CERITA_BATAS_AKTIF - milik.cerita.length) : APP.CERITA_BATAS_AKTIF
+    sisa: milik ? Math.max(0, APP.CERITA_BATAS_AKTIF - milik.cerita.length) : APP.CERITA_BATAS_AKTIF,
+    moderasi: Boolean(peran),
+    superadmin: peran === 'superadmin'
   };
 }
 
@@ -7470,7 +7905,7 @@ function ceritaDaftar_(body) {
   return {
     cerita: grup,
     jumlah: grup.reduce(function (total, item) { return total + item.cerita.length; }, 0),
-    kemampuan: ceritaHak_(actorKey, grup)
+    kemampuan: ceritaHak_(actorKey, grup, body.token)
   };
 }
 
@@ -7495,12 +7930,16 @@ function ceritaUnggah_(body) {
   }
 
   const bytes = mediaDariBase64_(body.data);
-  const mime = imageKind_(bytes);
-  if (!mime) throw new Error('Cerita memakai foto JPEG, PNG, atau WebP.');
+  const mime = imageKind_(bytes) || videoKind_(bytes);
+  if (!mime) {
+    throw new Error('Cerita memakai foto JPEG, PNG, WebP atau video MP4, WebM.');
+  }
   if (bytes.length > MAX_UPLOAD_BYTES) {
-    throw new Error('Ukuran foto melebihi 3 MB. Kecilkan terlebih dahulu.');
+    throw new Error('Ukuran berkas melebihi 3 MB. Kecilkan terlebih dahulu.');
   }
 
+  const keterangan = cleanText_(body.keterangan).slice(0, APP.CERITA_CAPTION_MAX);
+  feedCekIsi_(keterangan);
   const media = mediaSimpan_(bytes, mime, 'cerita-' + slugify_(actor.name) + '-'
     + Utilities.getUuid().slice(0, 8));
   const createdAt = new Date(sekarang).toISOString();
@@ -7509,16 +7948,27 @@ function ceritaUnggah_(body) {
 
   sheet_(APP.SHEET_STORIES).appendRow([
     id, actor.id, actor.key, media.url, media.mime,
-    cleanText_(body.keterangan).slice(0, APP.CERITA_CAPTION_MAX), createdAt, kedaluarsa
+    keterangan, createdAt, kedaluarsa,
+    'published'
   ]);
 
   const baris = findRow_(APP.SHEET_STORIES, id);
   if (!baris) throw new Error('Cerita gagal disimpan. Coba unggah ulang.');
+  notifSebut_(keterangan, actor, {
+    judul: actor.name + ' menyebut Anda di cerita',
+    isi: keterangan,
+    tautan: 'feed.html?cerita=' + id,
+    targetType: 'story', targetId: id,
+    grupKunci: 'sebutan:story:' + id,
+    id: 'notif-sebut-cerita-' + id
+  });
   return {
     cerita: {
       id: id,
       gambar: media.url,
-      keterangan: cleanText_(body.keterangan).slice(0, APP.CERITA_CAPTION_MAX),
+      mime: media.mime,
+      video: media.mime.indexOf('video/') === 0,
+      keterangan: keterangan,
       createdAt: createdAt,
       kedaluarsa: timeOf_(kedaluarsa)
     },
@@ -7528,6 +7978,7 @@ function ceritaUnggah_(body) {
 
 function ceritaHapus_(body) {
   const actor = actorOf_(body.token);
+  throttle_('cerita-hapus', actor.key);
   const baris = findRow_(APP.SHEET_STORIES, String(body.id || ''));
   if (!baris) return { deleted: true };
   if (String(baris.actorKey) !== actor.key) {
@@ -7535,13 +7986,223 @@ function ceritaHapus_(body) {
   }
   buangBerkasDrive_(String(baris.url || ''));
   deleteRowById_(APP.SHEET_STORIES, baris.id);
+  ceritaBersihkanInteraksi_(baris.id);
   return { deleted: true, id: String(baris.id) };
+}
+
+/** Moderasi Story: sembunyikan baris tanpa membuang berkasnya. */
+function ceritaTurunkan_(body) {
+  const moderator = moderatorDariToken_(body.token, false);
+  throttle_('cerita-turunkan', moderator.actor.key);
+  const id = String(body.id || '').trim().slice(0, 64);
+  const row = findRow_(APP.SHEET_STORIES, id);
+  if (!row) throw new Error('Cerita tidak ditemukan.');
+  const pulihkan = body.pulihkan === true || String(body.pulihkan) === 'true';
+  if (pulihkan && moderator.peran !== 'superadmin') {
+    throw new Error('Hanya superadmin yang dapat memulihkan cerita.');
+  }
+  const alasan = alasanModerasi_(body, !pulihkan);
+  orgSetCell_(APP.SHEET_STORIES, id, 'status', pulihkan ? 'published' : 'taken-down');
+  catatModerasi_({
+    jenis: pulihkan ? 'cerita-pulihkan' : 'cerita', targetId: id,
+    actorKey: moderator.actor.key, actorName: moderator.actor.name,
+    adminRole: moderator.peran, alasan: alasan,
+    detail: { kaderId: String(row.kaderId || ''), mime: String(row.mime || '') }
+  });
+  return { id: id, diturunkan: !pulihkan };
+}
+
+/** Ambil baris Story yang masih tayang; dipakai semua jalur interaksi. */
+function ceritaAktif_(id) {
+  const baris = findRow_(APP.SHEET_STORIES, String(id || '').trim().slice(0, 64));
+  if (!baris || !ceritaHidup_(baris, Date.now())) {
+    throw new Error('Cerita tidak ditemukan atau sudah kedaluwarsa.');
+  }
+  return baris;
+}
+
+/** Tontonan, suka, dan balasan ikut dibersihkan saat Story dihapus/dibuang. */
+function ceritaBersihkanInteraksi_(id) {
+  const storyId = String(id || '');
+  if (!storyId) return;
+  const aturan = [
+    [APP.SHEET_TONTONAN, function (row) { return String(row.storyId) === storyId; }],
+    [APP.SHEET_REACTIONS, function (row) {
+      return String(row.targetType || 'event') === 'story' && String(row.eventId) === storyId;
+    }],
+    [APP.SHEET_COMMENTS, function (row) {
+      return String(row.targetType || 'event') === 'story' && String(row.eventId) === storyId;
+    }]
+  ];
+  aturan.forEach(function (pasangan) {
+    let baris;
+    try {
+      baris = rows_(pasangan[0]);
+    } catch (error) {
+      return;
+    }
+    baris.filter(pasangan[1]).forEach(function (row) {
+      try {
+        deleteRowById_(pasangan[0], row.id);
+      } catch (error) {
+        console.warn('Interaksi cerita gagal dibuang: ' + error.message);
+      }
+    });
+  });
+}
+
+/** Suka Story memakai Reactions yang sama dengan Feed, dibedakan target_type. */
+function ceritaSuka_(body) {
+  const actor = actorOf_(body.token);
+  if (actor.kind !== 'kader') throw new Error('Hanya kader yang dapat menyukai cerita.');
+  throttle_('cerita-suka', actor.key);
+  const row = ceritaAktif_(body.id);
+  const id = String(row.id);
+
+  const existing = rows_(APP.SHEET_REACTIONS).filter(function (reaction) {
+    return String(reaction.eventId) === id && String(reaction.actorKey) === actor.key
+      && String(reaction.targetType || 'event') === 'story';
+  });
+  existing.forEach(function (reaction) { deleteRowById_(APP.SHEET_REACTIONS, reaction.id); });
+  if (!existing.length && String(row.actorKey) !== actor.key) {
+    sheet_(APP.SHEET_REACTIONS).appendRow([
+      Utilities.getUuid(), id, actor.key, actor.name, 'like', new Date().toISOString(), 'story'
+    ]);
+    notifSosial_(row.actorKey, actor, {
+      jenis: 'suka-cerita',
+      judul: actor.name + ' menyukai cerita Anda',
+      isi: cleanText_(row.caption).slice(0, 120),
+      tautan: 'feed.html?cerita=' + id,
+      targetType: 'story', targetId: id,
+      grupKunci: 'suka-cerita:story:' + id,
+      id: 'notif-suka-cerita-' + id + '-' + actor.key
+    });
+  }
+  const total = reactionIndex_('story')[id];
+  return { liked: !existing.length, likes: total ? total.count : 0 };
+}
+
+function ceritaBalas_(body) {
+  const actor = actorOf_(body.token);
+  if (actor.kind !== 'kader') throw new Error('Hanya kader yang dapat membalas cerita.');
+  throttle_('cerita-balas', actor.key);
+  throttle_('cerita-balas-ip', clientIp_(body));
+  const row = ceritaAktif_(body.id);
+  const id = String(row.id);
+  const text = cleanText_(body.teks).slice(0, APP.COMMENT_MAX_CHARS);
+  if (text.length < 3) throw new Error('Tulis balasan yang lebih jelas.');
+  feedCekIsi_(text);
+
+  const waktu = new Date().toISOString();
+  const baru = Utilities.getUuid();
+  sheet_(APP.SHEET_COMMENTS).appendRow([
+    baru, id, actor.key, actor.name, actor.picture, text, 'published', waktu, waktu, 'story', ''
+  ]);
+
+  if (String(row.actorKey) !== actor.key) {
+    notifSosial_(row.actorKey, actor, {
+      jenis: 'balasan-cerita',
+      judul: actor.name + ' membalas cerita Anda',
+      isi: text,
+      tautan: 'feed.html?cerita=' + id,
+      targetType: 'story', targetId: id,
+      grupKunci: 'balasan-cerita:story:' + id,
+      id: 'notif-balas-cerita-' + baru
+    });
+  }
+  notifSebut_(text, actor, {
+    judul: actor.name + ' menyebut Anda di balasan cerita',
+    isi: text, tautan: 'feed.html?cerita=' + id,
+    targetType: 'story', targetId: id,
+    grupKunci: 'sebutan:story:' + id,
+    id: 'notif-sebut-balasan-' + baru
+  });
+
+  const index = commentIndex_('story')[id] || [];
+  return {
+    balasan: {
+      id: baru, nama: actor.name, avatar: actor.picture, teks: text,
+      dibuat: waktu, mine: true
+    },
+    jumlah: index.length
+  };
+}
+
+/** Tontonan dicatat sekali per akun (atau IP untuk tamu), bukan tiap kali dibuka. */
+function ceritaLihat_(body) {
+  throttle_('cerita-lihat', clientIp_(body));
+  const row = ceritaAktif_(body.id);
+  const id = String(row.id);
+  const actorKey = body.token ? safeActorKey_(body.token) : '';
+  const ip = clientIp_(body);
+  const sudah = rows_(APP.SHEET_TONTONAN).some(function (item) {
+    return String(item.storyId) === id && String(item.actorKey) === actorKey
+      && String(item.ip) === ip;
+  });
+  if (!sudah) {
+    sheet_(APP.SHEET_TONTONAN).appendRow([
+      Utilities.getUuid(), id, actorKey, ip, new Date().toISOString()
+    ]);
+  }
+  const jumlah = rows_(APP.SHEET_TONTONAN).filter(function (item) {
+    return String(item.storyId) === id;
+  }).length;
+  return { tercatat: !sudah, penonton: jumlah };
+}
+
+function ceritaDetail_(body) {
+  const row = ceritaAktif_(body.id);
+  const id = String(row.id);
+  const actorKey = body.token ? safeActorKey_(body.token) : '';
+  const pemilik = Boolean(actorKey) && String(row.actorKey) === actorKey;
+  const suka = reactionIndex_('story')[id];
+  const kader = feedPengarangIndex_();
+
+  const balasan = (commentIndex_('story')[id] || []).slice(-60).map(function (item) {
+    const lihat = commentView_(item);
+    return {
+      id: lihat.id, nama: lihat.author, avatar: lihat.picture,
+      teks: lihat.text, dibuat: lihat.createdAt,
+      mine: Boolean(actorKey) && String(item.actorKey) === actorKey
+    };
+  });
+
+  let penonton = null;
+  if (pemilik) {
+    penonton = rows_(APP.SHEET_TONTONAN)
+      .filter(function (item) { return String(item.storyId) === id; })
+      .sort(function (a, b) { return String(b.dibuat) < String(a.dibuat) ? -1 : 1; })
+      .slice(0, 50)
+      .map(function (item) {
+        const idKader = String(item.actorKey || '').replace(/^k:/, '');
+        const orang = kader[idKader] || {};
+        return {
+          nama: cleanText_(orang.name) || 'Kader PII',
+          avatar: safeUrl_(orang.picture),
+          dibuat: String(item.dibuat || '')
+        };
+      });
+  }
+
+  return {
+    id: id,
+    likes: suka ? suka.count : 0,
+    liked: Boolean(suka && actorKey && suka.byKey[actorKey]),
+    balasan: balasan,
+    penonton: penonton,
+    jumlahPenonton: penonton ? penonton.length : 0
+  };
 }
 
 function ceritaAksi_(action, body) {
   if (action === 'ceritaList') return ceritaDaftar_(body);
   if (action === 'ceritaUnggah') return ceritaUnggah_(body);
   if (action === 'ceritaHapus') return ceritaHapus_(body);
+  if (action === 'ceritaTurunkan') return ceritaTurunkan_(body);
+  if (action === 'ceritaLihat') return ceritaLihat_(body);
+  if (action === 'ceritaSuka') return ceritaSuka_(body);
+  if (action === 'ceritaBalas') return ceritaBalas_(body);
+  if (action === 'ceritaDetail') return ceritaDetail_(body);
   throw new Error('Aksi cerita tidak dikenal.');
 }
 
@@ -7557,12 +8218,44 @@ function kaderAksi_(action, body) {
 /* ------------------------------------------------- notifikasi internal */
 
 /**
- * Tautan kabar dibatasi ke halaman aplikasi: sebuah kotak surat tidak boleh
- * dipakai mengirim orang ke situs luar lewat isian mana pun.
+ * Peta alamat kabar -> rute kanonik Vercel. Tautan lama berbentuk
+ * `feed.html?kabar=…` pernah dibuka mentah dari `/app/notifikasi` sehingga
+ * menjadi `/app/feed.html?…` dan ditolak Vercel. Semua tautan kabar, baik yang
+ * lama maupun yang baru, kini dinormalisasi di sini sebelum disimpan/dikirim.
  */
+const NOTIF_RUTE = {
+  'index.html': '/app',
+  'feed.html': '/app/feed',
+  'profil.html': '/app/profil',
+  'acara.html': '/app/acara',
+  'ibadah.html': '/app/ibadah',
+  'tanya.html': '/app/tanya',
+  'pustaka.html': '/app/pustaka',
+  'admin.html': '/admin',
+  'lembaga.html': '/lembaga',
+  '/feed': '/app/feed',
+  '/profil': '/app/profil',
+  '/app': '/app',
+  '/app/feed': '/app/feed',
+  '/app/profil': '/app/profil',
+  '/app/acara': '/app/acara',
+  '/app/ibadah': '/app/ibadah',
+  '/app/tanya': '/app/tanya',
+  '/app/pustaka': '/app/pustaka',
+  '/app/notifikasi': '/app/notifikasi',
+  '/admin': '/admin',
+  '/lembaga': '/lembaga'
+};
+
 function notifTautan_(value) {
   const raw = String(value || '').trim().slice(0, 200);
-  return /^[a-z0-9_-]+\.html(?:[?#][^\s<>]*)?$/i.test(raw) ? raw : '';
+  if (!raw || /[<>\\\s]/.test(raw) || /^(?:[a-z][a-z0-9+.-]*:)?\/\//i.test(raw)) return '';
+  const potong = raw.search(/[?#]/);
+  const path = (potong < 0 ? raw : raw.slice(0, potong)).replace(/\/+$/, '') || '/';
+  const ekor = potong < 0 ? '' : raw.slice(potong);
+  if (ekor && /(?:https?:)?\/\//i.test(ekor)) return '';
+  const tujuan = NOTIF_RUTE[path] || NOTIF_RUTE['/' + path.replace(/^\/+/, '')];
+  return tujuan ? tujuan + ekor : '';
 }
 
 /**
@@ -7572,16 +8265,80 @@ function notifTautan_(value) {
  */
 function notifKirim_(untuk, kabar, id) {
   const kotak = String(untuk || '');
-  const judul = cleanText_(kabar && kabar.judul).slice(0, NOTIF_JUDUL_MAX);
+  const info = kabar || {};
+  const judul = cleanText_(info.judul).slice(0, NOTIF_JUDUL_MAX);
   if (!kotak || !judul) return '';
   const barisId = String(id || 'notif-' + Utilities.getUuid());
   if (findRow_(APP.SHEET_NOTIFIKASI, barisId)) return barisId;
+  const targetType = String(info.targetType || '').slice(0, 24);
+  const targetId = String(info.targetId || '').slice(0, 64);
+  const grup = String(info.grupKunci || [info.jenis || 'info', targetType, targetId].join(':'))
+    .slice(0, 120);
   sheet_(APP.SHEET_NOTIFIKASI).appendRow([
-    barisId, kotak, String((kabar && kabar.jenis) || 'info'), judul,
-    cleanText_(kabar.isi).slice(0, NOTIF_ISI_MAX), notifTautan_(kabar.tautan),
-    new Date().toISOString(), ''
+    barisId, kotak, String(info.jenis || 'info'), judul,
+    cleanText_(info.isi).slice(0, NOTIF_ISI_MAX), notifTautan_(info.tautan),
+    new Date().toISOString(), '',
+    String(info.actorKey || '').slice(0, 80),
+    cleanText_(info.actorName).slice(0, 80),
+    safeUrl_(info.actorPicture),
+    targetType, targetId, grup
   ]);
   return barisId;
+}
+
+/** Kabar sosial selalu membawa identitas pengirim dari token, bukan dari body. */
+function notifSosial_(untuk, aktor, opsi) {
+  if (!untuk || String(untuk) === aktor.key) return '';
+  const info = opsi || {};
+  return notifKirim_(untuk, {
+    jenis: info.jenis || 'aktivitas',
+    judul: info.judul || (aktor.name + ' melakukan aktivitas'),
+    isi: info.isi || '',
+    tautan: info.tautan || '',
+    actorKey: aktor.key,
+    actorName: aktor.name,
+    actorPicture: aktor.picture,
+    targetType: info.targetType || '',
+    targetId: info.targetId || '',
+    grupKunci: info.grupKunci || ''
+  }, info.id);
+}
+
+/**
+ * Menyebut @username di isian kader menghasilkan kabar untuk kader yang sheets
+ * aliasnya benar-benar ada. Pencocokan memakai daftar username, bukan regex bebas,
+ * supaya `@name@example` atau `@name` di dalam URL tidak membuat kabar palsu.
+ */
+function notifSebut_(teks, aktor, opsi) {
+  const isi = cleanText_(teks);
+  if (!isi || !/@/.test(isi)) return 0;
+  const info = opsi || {};
+  let kader;
+  try {
+    kader = rows_(APP.SHEET_KADERS);
+  } catch (error) {
+    return 0;
+  }
+  let terkirim = 0;
+  kader.forEach(function (row) {
+    const username = cleanText_(row.username).toLowerCase();
+    if (username.length < 3 || 'k:' + String(row.id) === aktor.key) return;
+    const aman = username.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pola = new RegExp('(^|[^a-z0-9_])@' + aman + '(?=$|[^a-z0-9_])', 'i');
+    if (!pola.test(isi)) return;
+    const id = String(info.id || 'notif-sebut') + '-' + String(row.id);
+    if (notifSosial_('k:' + String(row.id), aktor, {
+      jenis: info.jenis || 'sebutan',
+      judul: info.judul || (aktor.name + ' menyebut Anda'),
+      isi: isi,
+      tautan: info.tautan || '',
+      targetType: info.targetType || '',
+      targetId: info.targetId || '',
+      grupKunci: info.grupKunci || '',
+      id: id
+    })) terkirim += 1;
+  });
+  return terkirim;
 }
 
 /** Kunci aktor sudah memuat jenis akun (k:, o:, a:), jadi peran tidak perlu ditebak. */
@@ -7598,16 +8355,55 @@ function notifBaris_(kotak) {
     .sort(function (a, b) { return String(b.dibuat) < String(a.dibuat) ? -1 : 1; });
 }
 
+/** Kabar yang objeknya sudah dihapus tidak boleh mengarah ke halaman kosong. */
+function notifTargetHilang_(item) {
+  const jenis = String(item.targetType || '');
+  const id = String(item.targetId || '');
+  if (!jenis || !id) return false;
+  try {
+    if (jenis === 'post') {
+      const row = findRow_(APP.SHEET_POSTS, id);
+      return !row || String(row.visibel) === 'false'
+        || String(row.status || 'published') === 'taken-down';
+    }
+    if (jenis === 'story') {
+      const row = findRow_(APP.SHEET_STORIES, id);
+      return !row || !ceritaHidup_(row, Date.now());
+    }
+    if (jenis === 'kader') {
+      return !findRow_(APP.SHEET_KADERS, id);
+    }
+  } catch (error) {
+    return true;
+  }
+  return false;
+}
+
 function notifTampilan_(baris) {
-  return baris.slice(0, NOTIF_BATAS_TAMPIL).map(function (item) {
+  return baris.map(function (item) {
+    const jenis = String(item.jenis || 'info');
+    const targetType = String(item.targetType || '');
+    const targetId = String(item.targetId || '');
+    const hilang = notifTargetHilang_(item);
+    let tautan = notifTautan_(item.tautan);
+    if (hilang) {
+      tautan = targetType === 'kader' ? '/app/notifikasi' : '/app/feed';
+    }
     return {
       id: String(item.id || ''),
-      jenis: String(item.jenis || 'info'),
+      jenis: jenis,
       judul: String(item.judul || ''),
       isi: String(item.isi || ''),
-      tautan: notifTautan_(item.tautan),
+      tautan: tautan,
       dibuat: String(item.dibuat || ''),
-      dibaca: String(item.dibaca || '')
+      dibaca: String(item.dibaca || ''),
+      actorKey: String(item.actorKey || ''),
+      actorName: String(item.actorName || ''),
+      actorPicture: safeUrl_(item.actorPicture),
+      targetType: targetType,
+      targetId: targetId,
+      targetHilang: hilang,
+      grupKunci: String(item.grupKunci || [jenis, targetType, targetId].join(':'))
     };
   });
 }
@@ -7619,13 +8415,26 @@ function notifBelumDibaca_(baris) {
 function notifDaftar_(body, aktor) {
   throttle_('notif-baca', clientIp_(body));
   const baris = notifBaris_(notifKotak_(aktor));
-  return { notifikasi: notifTampilan_(baris), belumDibaca: notifBelumDibaca_(baris) };
+  const batas = Math.min(60, Math.max(10, Number(body.batas) || NOTIF_BATAS_HALAMAN));
+  const offset = Math.max(0, Number(body.offset) || 0);
+  return {
+    notifikasi: notifTampilan_(baris.slice(offset, offset + batas)),
+    belumDibaca: notifBelumDibaca_(baris),
+    offset: offset,
+    batas: batas,
+    punyaLebih: offset + batas < baris.length
+  };
 }
 
-/** Menandai dibaca satu kabar atau seluruh isi kotak milik aktor ini saja. */
+/** Menandai dibaca satu kabar, beberapa id, atau seluruh isi kotak milik aktor ini saja. */
 function notifTandai_(body, aktor) {
   const kotak = notifKotak_(aktor);
-  const id = String(body.id || '').trim().slice(0, 80);
+  /* Id notifikasi sosial berisi jenis + target + actor (bisa lebih dari 80
+     karakter). Memotongnya membuat notifRead mengembalikan ditandai=0 walaupun
+     barisnya ada, jadi batasnya mengikuti panjang id gabungan ini. */
+  const ids = Array.isArray(body.ids)
+    ? body.ids.map(function (value) { return String(value).trim().slice(0, 180); }).filter(Boolean)
+    : (body.id ? [String(body.id).trim().slice(0, 180)] : []);
   const baris = notifBaris_(kotak);
   const belum = notifBelumDibaca_(baris);
   const kolom = NOTIF_HEADERS.indexOf('dibaca') + 1;
@@ -7634,7 +8443,7 @@ function notifTandai_(body, aktor) {
   let ditandai = 0;
 
   baris.forEach(function (item) {
-    if (String(item.dibaca) || (id && String(item.id) !== id)) return;
+    if (String(item.dibaca) || (ids.length && ids.indexOf(String(item.id)) < 0)) return;
     const existing = findRow_(APP.SHEET_NOTIFIKASI, item.id);
     if (!existing) return;
     sheet.getRange(existing._row, kolom).setValue(sekarang);

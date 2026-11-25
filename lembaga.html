@@ -11,7 +11,6 @@
   <link rel="icon" href="/assets/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.json">
-  <link rel="stylesheet" href="/captcha.css">
   <link rel="stylesheet" href="/editor.css">
   <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
   <style>
@@ -399,7 +398,9 @@
     .situs-panel-isi a:active{background:#e9f1f8}
     @media(prefers-reduced-motion:reduce){.situs-panel{animation:none}}
   </style>
-</head>
+  <link rel="stylesheet" href="/design.css">
+  <link rel="stylesheet" href="/captcha.css">
+  </head>
 <body>
   <div id="authView" class="auth-wrap">
     <main class="auth-card">
@@ -414,7 +415,8 @@
         <div class="field"><label class="lbl" for="loginPassword">Kata sandi</label>
           <div class="pass-wrap"><input id="loginPassword" type="password" autocomplete="current-password" required><button type="button" class="pass-toggle" id="togglePass">Lihat</button></div>
         </div>
-        <div class="captcha" id="loginCaptcha"></div>
+        <div class="captcha" id="loginCaptcha" aria-label="Verifikasi keamanan"></div>
+        <input class="pii-hp" type="text" name="pii_hp" tabindex="-1" autocomplete="off" aria-hidden="true">
         <button class="btn primary full" type="submit" id="loginBtn">Masuk</button>
         <div class="auth-msg" id="loginMessage" role="status" aria-live="polite"></div>
       </form>
@@ -800,9 +802,9 @@
     </div>
   </div>
 
-  <script src="captcha.js"></script>
   <script src="/editor.js"></script>
   <script src="/form-builder.js"></script>
+  <script src="/captcha.js"></script>
   <script>
     const API_ENDPOINT = '/api/pii';
     const TOKEN_KEY = 'pbpii_org_token';
@@ -815,6 +817,11 @@
     let editingForm = null;
     let letterFilter = 'all';
     let toastTimer = null;
+
+    /* Verifikasi manusia memakai Cloudflare Turnstile; wadah menyembunyikan
+       dirinya sendiri bila kunci belum dipasang di server. */
+    const verifikasi = window.PBPIICaptcha?.attach($('loginCaptcha')) || null;
+    verifikasi?.ready().catch(() => {});
 
     function toast(text) {
       const el = $('toast');
@@ -939,14 +946,6 @@
       $('togglePass').textContent = visible ? 'Sembunyikan' : 'Lihat';
     });
 
-    // Verifikasi manusia memakai kotak centang Cloudflare Turnstile. Wadah ini
-    // disembunyikan sendiri bila kunci belum dipasang di Pengaturan admin.
-    let verifikasi = null;
-    if (window.PBPIICaptcha && $('loginCaptcha')) {
-      verifikasi = window.PBPIICaptcha.attach($('loginCaptcha'));
-      verifikasi.ready().catch(() => {});
-    }
-
     $('loginForm').addEventListener('submit', async (event) => {
       event.preventDefault();
       const button = $('loginBtn');
@@ -956,6 +955,7 @@
         const data = await api('orgLogin', {
           email: $('loginEmail').value.trim(),
           password: $('loginPassword').value,
+          pii_hp: $('loginForm').elements.pii_hp.value,
           ...(verifikasi ? verifikasi.fields() : {})
         });
         localStorage.setItem(TOKEN_KEY, data.token);
@@ -964,7 +964,6 @@
         await loadData();
       } catch (error) {
         showLoginMessage(error.message, 'err');
-        // Token lama sudah terpakai, jadi widget diambil ulang setiap kali ditolak.
         if (verifikasi && (error.code === 'captcha' || /verifikasi/i.test(String(error.message)))) {
           verifikasi.reset();
           verifikasi.reload?.().catch(() => {});
@@ -2556,5 +2555,6 @@
   </script>
   <script src="notifikasi.js" data-sesi="lembaga" defer></script>
   <script src="site.js" defer></script>
-</body>
+  <script src="/design.js" defer></script>
+  </body>
 </html>

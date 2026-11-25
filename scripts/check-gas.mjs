@@ -12,6 +12,7 @@
  */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { META } from '../server/meta.mjs';
 
 const HEADERS = {
   Articles: ['id', 'title', 'slug', 'category', 'excerpt', 'content', 'coverImage', 'author', 'status', 'createdAt', 'updatedAt', 'seoTitle', 'seoDescription', 'seoKeywords', 'orgId'],
@@ -28,13 +29,16 @@ const HEADERS = {
   Kaders: ['id', 'email', 'name', 'picture', 'googleSub', 'createdAt', 'lastLoginAt', 'note', 'passwordHash', 'passwordSalt', 'username', 'bio', 'lokasi', 'jenjang', 'orgId', 'tautan', 'sampul', 'profilPada'],
   Reactions: ['id', 'eventId', 'actorKey', 'actorName', 'kind', 'createdAt', 'targetType'],
   Comments: ['id', 'eventId', 'actorKey', 'actorName', 'actorPicture', 'text', 'status', 'createdAt', 'updatedAt', 'targetType', 'parentId'],
-  Posts: ['id', 'authorKey', 'authorId', 'authorName', 'authorPicture', 'jenis', 'isi', 'eventId', 'repostOf', 'visibel', 'createdAt', 'updatedAt'],
+  Posts: ['id', 'authorKey', 'authorId', 'authorName', 'authorPicture', 'jenis', 'isi', 'eventId', 'repostOf', 'visibel', 'createdAt', 'updatedAt', 'status', 'moderasiOleh', 'moderasiAlasan'],
   PostMedia: ['id', 'postId', 'url', 'mime', 'urut', 'createdAt'],
   Follows: ['id', 'actorKey', 'actorId', 'targetId', 'createdAt'],
   Bookmarks: ['id', 'actorKey', 'postId', 'createdAt'],
-  Stories: ['id', 'kaderId', 'actorKey', 'url', 'mime', 'caption', 'createdAt', 'kedaluarsa'],
+  Stories: ['id', 'kaderId', 'actorKey', 'url', 'mime', 'caption', 'createdAt', 'kedaluarsa', 'status'],
+  Moderasi: ['id', 'jenis', 'targetId', 'actorKey', 'actorName', 'adminRole', 'alasan', 'dibuat', 'detail'],
   Threads: ['id', 'actor', 'thread', 'judul', 'dibuat', 'diubah', 'isi', 'jumlah', 'status'],
-  Notifikasi: ['id', 'untuk', 'jenis', 'judul', 'isi', 'tautan', 'dibuat', 'dibaca'],
+  Notifikasi: ['id', 'untuk', 'jenis', 'judul', 'isi', 'tautan', 'dibuat', 'dibaca',
+    'actorKey', 'actorName', 'actorPicture', 'targetType', 'targetId', 'grupKunci'],
+  CeritaTonton: ['id', 'storyId', 'actorKey', 'ip', 'dibuat'],
   Fakta: ['id', 'topik', 'pernyataan', 'sumber', 'tautan', 'terbit',
     'berlakuSejak', 'berlakuSampai', 'status', 'diperbarui', 'peran'],
   PustakaBerkas: ['id', 'judul', 'kategori', 'ringkas', 'halaman', 'potong', 'byte', 'berkas', 'versi', 'tanggal', 'visibel'],
@@ -169,7 +173,7 @@ const Utilities = {
   base64Encode: (bytes) => Buffer.from(bytes).toString('base64')
 };
 
-/** CacheService palsu: hitungan jendela geser dan captcha harus benar-benar hidup. */
+/** CacheService palsu: hitungan jendela geser pembatas laju harus benar-benar hidup. */
 const cacheStore = new Map();
 const scriptCache = {
   get(key) {
@@ -190,10 +194,17 @@ const scriptCache = {
 const CacheService = { getScriptCache: () => scriptCache };
 
 /** Titik-titik keluar yang bisa diatur per pemeriksaan. */
-const http = { google: null, turnstile: null, ai: null, calls: [] };
+const http = { google: null, ai: null, turnstile: null, calls: [] };
 const UrlFetchApp = {
   fetch(url, options) {
     http.calls.push({ url: String(url), options });
+    if (String(url).includes('challenges.cloudflare.com/turnstile/v0/siteverify')) {
+      const jawaban = http.turnstile || { success: false };
+      return {
+        getContentText: () => JSON.stringify(jawaban),
+        getResponseCode: () => 200
+      };
+    }
     if (String(url).includes('pollinations') || String(options?.payload || '').includes('"messages"')) {
       const teks = http.ai ? JSON.stringify(http.ai)
         : JSON.stringify({ choices: [{ message: { content: 'Jawaban contoh dari layanan AI.' } }] });
@@ -204,7 +215,7 @@ const UrlFetchApp = {
     }
     const text = String(url).includes('oauth2.googleapis.com/tokeninfo')
       ? JSON.stringify(http.google || { error: 'tokeninfo belum diatur' })
-      : JSON.stringify(http.turnstile || { success: false });
+      : '{}';
     return { getContentText: () => text, getResponseCode: () => 200 };
   }
 };
@@ -364,7 +375,7 @@ const exported = [
   'eventsFeed_', 'publicData_', 'orgData_', 'orgSetStandard_', 'keaktifanSettings_',
   'orgSaveActivity_', 'orgSaveForm_', 'orgSaveArticle_', 'orgParticipants_', 'orgSetParticipantStatus_',
   'publicForm_', 'publicRegister_', 'requireOrg_', 'currentMonthKey_', 'todayKey_', 'APP', 'STANDARD_HEADERS',
-  'doPost', 'throttle_', 'clientIp_', 'captchaIssue_', 'assertCaptcha_', 'kaderLogin_',
+  'doPost', 'throttle_', 'clientIp_', 'captchaIssue_', 'assertCaptcha_', 'assertHoneypot_', 'kaderLogin_',
   'eventLike_', 'eventComment_', 'eventThread_', 'whoami_', 'publicSettings_',
   'actorOf_', 'safeActorKey_', 'chatIdentity_', 'guestSubject_', 'RATE_RULES', 'hashPassword_',
   'pustakaKorpus_', 'pustakaCocok_', 'pustakaRujukanAI_', 'pustakaPromptBagian_', 'driveKesiapan_',
@@ -381,7 +392,12 @@ const exported = [
   'faktaSinkron', 'pastikanPacuFakta_', 'faktaTeksHtml_', 'faktaNama_', 'faktaAlamat_',
   'faktaIdentitas_', 'faktaArtikelResmi_', 'faktaCalonDari_', 'faktaCerminSettings_',
   'faktaTerapkan_', 'faktaKonteks_',
-  'notifKirim_', 'notifTautan_', 'NOTIF_HEADERS', 'NOTIF_KOTAK_ADMIN', 'orgSetStatus_', 'orgRegister_'
+  'notifKirim_', 'notifTautan_', 'notifSosial_', 'notifSebut_', 'notifTargetHilang_',
+  'notifTampilan_', 'notifDaftar_', 'notifTandai_', 'NOTIF_RUTE', 'NOTIF_HEADERS',
+  'NOTIF_BATAS_HALAMAN', 'NOTIF_KOTAK_ADMIN', 'TONTONAN_HEADERS',
+  'ceritaAktif_', 'ceritaBersihkanInteraksi_', 'ceritaLihat_', 'ceritaSuka_',
+  'ceritaBalas_', 'ceritaDetail_', 'ceritaDaftar_', 'ceritaAksi_',
+  'kaderCari_', 'feedIkuti_', 'orgSetStatus_', 'orgRegister_'
 ].join(', ');
 const load = new Function(
   'SpreadsheetApp', 'PropertiesService', 'Session', 'Utilities', 'CacheService', 'ContentService', 'LockService', 'HtmlService', 'UrlFetchApp', 'DriveApp', 'AppLog', 'ScriptApp', 'Logger',
@@ -446,7 +462,8 @@ seed('Standards', [
   { id: 'pk-poltek', orgId: 'pk-poltek', minPerMonth: 1, setByOrgId: 'pd-pontianak', setByName: 'PD Kota Pontianak', note: '', updatedAt: `${today}T05:00:00.000Z` }
 ]);
 seed('Kaders', [
-  { id: 'kader-rozak', email: 'rozak@example.com', name: 'Rozak', picture: 'https://lh3.googleusercontent.com/a/rozak', googleSub: 'sub-rozak', createdAt: `${today}T04:00:00.000Z`, lastLoginAt: `${today}T04:00:00.000Z`, note: '' }
+  { id: 'kader-rozak', email: 'rozak@example.com', name: 'Rozak', picture: 'https://lh3.googleusercontent.com/a/rozak', googleSub: 'sub-rozak', createdAt: `${today}T04:00:00.000Z`, lastLoginAt: `${today}T04:00:00.000Z`, note: '' },
+  { id: 'kader-admin', email: 'admin@pbpii.or.id', name: 'Admin Kader', picture: '', googleSub: 'sub-admin-kader', createdAt: `${today}T04:00:00.000Z`, lastLoginAt: `${today}T04:00:00.000Z`, note: '' }
 ]);
 seed('Reactions', [
   { id: 'r1', eventId: 'act-kadaria', actorKey: 'k:kader-rozak', actorName: 'Rozak', kind: 'like', createdAt: `${today}T05:00:00.000Z` },
@@ -482,7 +499,7 @@ check('homepage defaults migrate without overwriting editorial copy', [
   rowsOf('Settings').find((row) => row.key === 'heroText')?.value,
   rowsOf('Settings').find((row) => row.key === 'aboutText')?.value
 ], [
-  'Membina Pelajar, Menguatkan Pendidikan dan Kebudayaan',
+  'MEMBENTUK PELAJAR, MENYIAPKAN PEMIMPIN MASA DEPAN.',
   'Salinan yang sudah diubah redaksi.',
   'Buku Panduan Kelembagaan (PII) mencatat bahwa Pelajar Islam Indonesia lahir pada 4 Mei 1947 dan merupakan organisasi pelajar Islam tertua di Indonesia. Ebook Ta’dib PII merumuskan tujuan PII sebagai kesempurnaan pendidikan dan kebudayaan yang sesuai dengan Islam bagi seluruh rakyat Indonesia dan umat manusia.'
 ]);
@@ -874,6 +891,7 @@ check('field nama wajib tidak dapat dihapus', captureError(() => gas.orgSaveForm
 const sesiBerlaku = new Date(Date.now() + 3600 * 1000).toISOString();
 seed('Sessions', [
   { token: 'ses-rozak', kind: 'kader', subject: 'kader-rozak', createdAt: `${today}T07:00:00.000Z`, expiresAt: sesiBerlaku },
+  { token: 'ses-admin-kader', kind: 'kader', subject: 'kader-admin', createdAt: `${today}T07:00:00.000Z`, expiresAt: sesiBerlaku },
   { token: 'ses-kuota', kind: 'kader', subject: 'kader-kuota', createdAt: `${today}T07:00:00.000Z`, expiresAt: sesiBerlaku },
   { token: 'ses-panjang', kind: 'kader', subject: 'kader-panjang', createdAt: `${today}T07:00:00.000Z`, expiresAt: sesiBerlaku },
   { token: 'ses-pd', kind: 'org', subject: 'pd-pontianak', createdAt: `${today}T07:00:00.000Z`, expiresAt: sesiBerlaku },
@@ -897,21 +915,15 @@ function request(body) {
   return JSON.parse(response.getContentText());
 }
 
-/**
- * Cloudflare Turnstile satu-satunya verifikasi, jadi kunci pengujinya dipasang
- * lebih dulu; blok di bawah mengembalikan lagi keadaan belum ber kunci.
- */
 function aturSetting(key, value) {
   const row = rowsOf('Settings').find((item) => item.key === key);
   if (row) row.value = value;
   else seed('Settings', [{ key, value }]);
 }
-aturSetting('turnstileSiteKey', 'site-key-abc');
-aturSetting('turnstileSecret', 'secret-xyz');
-http.turnstile = { success: true };
 
-/** Browser mengirim token dari widget, bukan jawaban hitungan. */
-const TOKEN_MANUSIA = { captchaToken: 'tok-manusia' };
+/** Kolom tersembunyi yang hanya diisi bot; manusia membiarkannya kosong. */
+const BOT_JEBAK = { pii_hp: 'saya-bot' };
+const PESAN_BOT = 'Permintaan tidak dapat diproses. Muat ulang halaman lalu coba lagi.';
 
 const percobaanLogin = [];
 for (let i = 0; i < 9; i += 1) {
@@ -921,8 +933,22 @@ check('delapan percobaan login pertama dilayani normal', percobaanLogin.slice(0,
 check('percobaan login kesembilan dibatasi laju', percobaanLogin[8].code, 'rate_limited');
 check('jawaban pembatas menyertakan hitung tunggu', typeof percobaanLogin[8].retryAfter, 'number');
 check('pembatas laju memakai kunci IP dari proxy', gas.clientIp_({ ip: '203.0.113.7, 10.0.0.1' }), '203.0.113.7');
-check('masuk admin tanpa centang Turnstile ditolak', request({ action: 'login', username: 'pb', password: 'tebakan', ip: '9.9.9.8' }).code, 'captcha');
-check('masuk lembaga tanpa centang Turnstile ditolak', request({ action: 'orgLogin', email: 'pk-baru@example.com', password: 'tebakan', ip: '198.51.100.45' }).code, 'captcha');
+check('kolom jebakan menolak masuk admin', request({ action: 'login', username: 'pb', password: 'tebakan', ip: '9.9.9.8', ...BOT_JEBAK }).code, 'bot');
+check('kolom jebakan menolak masuk lembaga', request({ action: 'orgLogin', email: 'pk-baru@example.com', password: 'tebakan', ip: '198.51.100.45', ...BOT_JEBAK }).code, 'bot');
+
+/* Kunci sementara: lima kegagalan berturut dari satu IP+email mengunci jalur
+   itu, bukan sekadar membatasi laju. IP lain tetap dilayani normal. */
+const kunciSso = { action: 'ssoLogin', email: 'kunci@example.com', password: 'salah', ip: '203.0.113.61' };
+const gagalSso = [];
+for (let i = 0; i < 5; i += 1) gagalSso.push(request(kunciSso));
+check('empat kegagalan masuk pertama masih membalas pesan umum',
+  gagalSso.slice(0, 4).every((item) => item.code !== 'rate_limited' && item.code !== 'login_locked'), true);
+check('kegagalan kelima mengunci percobaan masuk', gagalSso[4].code, 'login_locked');
+check('jawaban kunci menyertakan hitung tunggu', typeof gagalSso[4].retryAfter, 'number');
+check('percobaan berikutnya tetap terkunci sebelum kata sandi diperiksa',
+  request(kunciSso).code, 'login_locked');
+check('IP lain tidak ikut terkunci',
+  request({ ...kunciSso, ip: '203.0.113.62' }).error, 'Email atau kata sandi salah.');
 
 let lewatBeruntun = 0;
 for (let i = 0; i < gas.RATE_RULES.chat.limit + 1; i += 1) {
@@ -935,46 +961,83 @@ for (let i = 0; i < gas.RATE_RULES.chat.limit + 1; i += 1) {
 }
 check('pertanyaan Tanya PII dibatasi per menit', lewatBeruntun, gas.RATE_RULES.chat.limit);
 
-const widget = request({ action: 'captcha', ip: '203.0.113.7' });
-check('browser ditawari widget Turnstile, bukan soal hitung', widget.data, { kind: 'turnstile', siteKey: 'site-key-abc' });
-const payloadPublic = request({ action: 'public', ip: '203.0.113.7' });
-check('kunci rahasia tidak pernah keluar ke browser', 'turnstileSecret' in payloadPublic.data.settings, false);
-check('kunci situs Turnstile boleh dilihat browser', payloadPublic.data.settings.turnstileSiteKey, 'site-key-abc');
-const paketAdmin = request({ action: 'adminData', token: 'ses-admin' });
-check('dasbor admin pun tidak menerima nilai secret', 'turnstileSecret' in paketAdmin.data.settings, false);
-check('dasbor admin hanya menerima penanda secret terisi', paketAdmin.data.settings.turnstileSecretSet, true);
-const hasilSimpan = request({ action: 'saveSettings', token: 'ses-admin', settings: { turnstileSiteKey: 'site-key-abc', turnstileSecret: 'secret-xyz' } });
-check('simpan pengaturan membalas penanda, bukan nilai secret', hasilSimpan.data.turnstileSecretSet, true);
-check('umpan simpan tidak pernah membawa nilai secret', 'turnstileSecret' in hasilSimpan.data, false);
+/* Turnstile diaktifkan hanya di blok ini. Kuncinya fixture, bukan kunci
+   produksi, dan dicabut lagi sebelum pemeriksaan lain berjalan. */
+const widgetNone = request({ action: 'captcha', ip: '203.0.113.7' });
+check('klien tanpa kunci tetap menerima captcha none', widgetNone.data, { kind: 'none' });
 
-const tanpaVerifikasi = request({ action: 'publicRegister', formId: 'form-kadaria', name: 'Nur Aisyah', phone: '081234567890', ip: '203.0.113.7' });
-check('pendaftaran tanpa centang Turnstile ditolak', tanpaVerifikasi.code, 'captcha');
-const pesertaAwal = rowsOf('Participants').length;
-http.turnstile = { success: false, 'error-codes': ['bad-request'] };
-const ditolak = request({ action: 'publicRegister', formId: 'form-kadaria', name: 'Spam Bot', phone: '081100011', ip: '203.0.113.7', ...TOKEN_MANUSIA });
-check('token yang ditolak Cloudflare gagal masuk', ditolak.code, 'captcha');
+properti.TURNSTILE_SITE_KEY = 'fixture-site-key';
+properti.TURNSTILE_SECRET_KEY = 'fixture-secret-key';
 http.turnstile = { success: true };
-check('peserta baru tidak tercatat ketika ditolak', rowsOf('Participants').length, pesertaAwal);
-const benar = request({ action: 'publicRegister', formId: 'form-kadaria', name: 'Nur Aisyah', phone: '081234567890', ip: '203.0.113.7', ...TOKEN_MANUSIA });
-check('pendaftaran lolos dengan centang Turnstile', benar.ok, true);
-check('peserta tercatat satu baris', rowsOf('Participants').length, pesertaAwal + 1);
-const daftarLembaga = request({ action: 'orgRegister', jenjang: 'PK', province: 'Kalimantan Barat', district: 'Kota Pontianak', subdistrict: 'Kec. Pontianak Timur', email: 'pk-baru@example.com', password: 'rahasia123', ip: '198.51.100.40' });
-check('pendaftaran lembaga juga butuh centang Turnstile', daftarLembaga.code, 'captcha');
-const daftarLolos = request({ action: 'orgRegister', jenjang: 'PK', province: 'Kalimantan Barat', district: 'Kota Pontianak', subdistrict: 'Kec. Pontianak Timur', email: 'pk-baru@example.com', password: 'rahasia123', ip: '198.51.100.40', ...TOKEN_MANUSIA });
-check('lembaga baru terdaftar setelah verifikasi', daftarLolos.data.status, 'pending');
+http.calls.length = 0;
 
-/* Baru satu kunci terisi tidak boleh mengunci siapa pun dari formulir. */
-aturSetting('turnstileSecret', '');
-check('kunci situs saja tidak menawarkan widget', request({ action: 'captcha', ip: '203.0.113.8' }).data, { kind: 'none' });
-check('setengah kunci dipasang, pendaftaran tetap lolos',
-  request({ action: 'publicRegister', formId: 'form-kadaria', name: 'Separuh Kunci', phone: '081299990003', ip: '203.0.113.8' }).ok, true);
-aturSetting('turnstileSiteKey', '');
-check('kedua kunci kosong, login tidak menuntut captcha',
-  request({ action: 'login', username: 'pb', password: 'tebakan', ip: '9.9.9.7' }).code === 'captcha', false);
-aturSetting('turnstileSiteKey', 'site-key-abc');
-aturSetting('turnstileSecret', 'secret-xyz');
-check('kembali menuntut centang setelah kunci dipasang',
-  request({ action: 'login', username: 'pb', password: 'tebakan', ip: '9.9.9.6' }).code, 'captcha');
+const widget = request({ action: 'captcha', ip: '203.0.113.7' });
+check('browser menerima Site Key Turnstile', widget.data, { kind: 'turnstile', siteKey: 'fixture-site-key' });
+check('aksi captcha tidak mengirim Secret Key',
+  JSON.stringify(widget).includes('fixture-secret-key'), false);
+check('aksi captcha hanya menerbitkan Site Key, bukan memverifikasi token',
+  http.calls.some((call) => /siteverify/.test(call.url)), false);
+
+const payloadPublic = request({ action: 'public', ip: '203.0.113.7' });
+check('jejak konfigurasi Turnstile tidak ikut ke browser',
+  Object.keys(payloadPublic.data.settings).some((key) => /^turnstile/i.test(key)), false);
+check('respons publik tidak memuat Secret Key',
+  JSON.stringify(payloadPublic).includes('fixture-secret-key'), false);
+const paketAdmin = request({ action: 'adminData', token: 'ses-admin' });
+check('dasbor admin tidak menerima kunci Turnstile maupun Client ID lama',
+  Object.keys(paketAdmin.data.settings).some((key) => /^(turnstile|googleClientId)/i.test(key)), false);
+check('respons admin tidak memuat Secret Key',
+  JSON.stringify(paketAdmin).includes('fixture-secret-key'), false);
+const clientIdLama = rowsOf('Settings').find((row) => row.key === 'googleClientId')?.value;
+const hasilSimpan = request({ action: 'saveSettings', token: 'ses-admin', settings: { turnstileSiteKey: 'site-key-abc', turnstileSecret: 'secret-xyz', googleClientId: 'klien-baru' } });
+check('dasbor tidak bisa menulis ulang baris teknis lama',
+  [
+    rowsOf('Settings').some((row) => /^turnstile/i.test(String(row.key))),
+    rowsOf('Settings').find((row) => row.key === 'googleClientId')?.value
+  ], [false, clientIdLama]);
+check('umpan simpan tidak membawa kunci rahasia', 'turnstileSecret' in hasilSimpan.data, false);
+
+const loginTanpaToken = request({ action: 'login', username: 'pb', password: 'tebakan', ip: '203.0.113.77' });
+check('token Turnstile kosong ditolak sebelum kata sandi',
+  [loginTanpaToken.code, loginTanpaToken.ok], ['captcha', false]);
+const ulangCaptcha = [];
+for (let i = 0; i < 6; i += 1) {
+  ulangCaptcha.push(request({ action: 'login', username: 'pb', password: 'tebakan', ip: '203.0.113.77' }));
+}
+check('kegagalan captcha tidak memicu penguncian akun',
+  ulangCaptcha.every((item) => item.code === 'captcha'), true);
+
+http.turnstile = { success: false };
+http.calls.length = 0;
+const loginDitolak = request({ action: 'login', username: 'pb', password: 'tebakan', ip: '203.0.113.78', captchaToken: 'token-ditolak' });
+check('token yang ditolak Cloudflare menghasilkan code captcha', loginDitolak.code, 'captcha');
+const panggilanVerify = http.calls.find((call) => /siteverify/.test(call.url));
+check('Secret Key hanya dikirim ke Cloudflare',
+  panggilanVerify && String(panggilanVerify.options.payload.secret) === 'fixture-secret-key', true);
+check('token diteruskan ke endpoint siteverify Cloudflare',
+  panggilanVerify &&
+    panggilanVerify.url === 'https://challenges.cloudflare.com/turnstile/v0/siteverify' &&
+    String(panggilanVerify.options.payload.response) === 'token-ditolak', true);
+
+http.turnstile = { success: true };
+const pesertaAwal = rowsOf('Participants').length;
+const denganToken = request({ action: 'publicRegister', formId: 'form-kadaria', name: 'Nur Aisyah', phone: '081234567890', ip: '203.0.113.7', captchaToken: 'token-valid' });
+check('pendaftaran dengan token Turnstile valid berhasil', denganToken.ok, true);
+check('peserta tercatat satu baris', rowsOf('Participants').length, pesertaAwal + 1);
+const botPendaftaran = request({ action: 'publicRegister', formId: 'form-kadaria', name: 'Spam Bot', phone: '081100011', ip: '203.0.113.71', captchaToken: 'token-valid', ...BOT_JEBAK });
+check('kolom jebakan tetap menolak pendaftaran bot', botPendaftaran.code, 'bot');
+check('pesanan bot tidak tercatat', rowsOf('Participants').length, pesertaAwal + 1);
+const daftarLolos = request({ action: 'orgRegister', jenjang: 'PK', province: 'Kalimantan Barat', district: 'Kota Pontianak', subdistrict: 'Kec. Pontianak Timur', email: 'pk-baru@example.com', password: 'rahasia123', ip: '198.51.100.40', captchaToken: 'token-valid' });
+check('lembaga baru terdaftar dengan verifikasi Turnstile', daftarLolos.data.status, 'pending');
+const daftarBot = request({ action: 'orgRegister', jenjang: 'PK', province: 'Kalimantan Barat', district: 'Kota Pontianak', subdistrict: 'Kec. Pontianak Timur', email: 'pk-bot@example.com', password: 'rahasia123', ip: '198.51.100.41', captchaToken: 'token-valid', ...BOT_JEBAK });
+check('pendaftaran lembaga bot ditolak', daftarBot.code, 'bot');
+check('pesan kegagalan bot tidak membocorkan mekanisme', daftarBot.error, PESAN_BOT);
+
+/* Kunci dicabut supaya pemeriksaan Google dan sisanya memakai jalur yang sama
+   seperti sebelum fixture Turnstile diaktifkan. */
+delete properti.TURNSTILE_SITE_KEY;
+delete properti.TURNSTILE_SECRET_KEY;
+http.turnstile = null;
 
 const klaimGoogle = {
   iss: 'https://accounts.google.com',
@@ -987,11 +1050,9 @@ const klaimGoogle = {
   exp: Math.floor(Date.now() / 1000) + 3600
 };
 http.google = klaimGoogle;
-http.turnstile = { success: false, 'error-codes': ['bad-request'] };
-check('centang yang ditolak Cloudflare menggagalkan masuk kader',
-  request({ action: 'kaderLogin', idToken: 'head.payload.sig', ip: '198.51.100.4', ...TOKEN_MANUSIA }).code, 'captcha');
-http.turnstile = { success: true };
-const masukKader = request({ action: 'kaderLogin', idToken: 'head.payload.sig', ip: '198.51.100.4', ...TOKEN_MANUSIA });
+check('kolom jebakan menolak masuk Google kader',
+  request({ action: 'kaderLogin', idToken: 'head.payload.sig', ip: '198.51.100.4', ...BOT_JEBAK }).code, 'bot');
+const masukKader = request({ action: 'kaderLogin', idToken: 'head.payload.sig', ip: '198.51.100.4' });
 check('kader berhasil masuk dengan Google', masukKader.ok, true);
 check('peran kader dibedakan dari pengurus', masukKader.data.role, 'kader');
 check('nama kader diambil dari klaim Google', masukKader.data.kader.name, 'Bilal Rehnomi');
@@ -1004,15 +1065,15 @@ check('kader tidak punya jenjang pengurus', 'jenjang' in siapa.data, false);
 check('tamu tanpa token dikenali sebagai tamu', request({ action: 'whoami' }).data.role, 'tamu');
 check('sesi kader kedaluwarsa tidak dianggap kader', request({ action: 'whoami', token: 'ses-kedaluwarsa' }).data.role, 'tamu');
 check('kader lolos sebagai identitas Tanya PII', gas.chatIdentity_({ token: 'ses-rozak' }).kind, 'kader');
-check('token rusak ditolak sebelum diverifikasi', request({ action: 'kaderLogin', idToken: 'abc', ip: '198.51.100.5', ...TOKEN_MANUSIA }).ok, false);
+check('token rusak ditolak sebelum diverifikasi', request({ action: 'kaderLogin', idToken: 'abc', ip: '198.51.100.5' }).ok, false);
 http.google = { ...klaimGoogle, aud: 'klien-punya-orang-lain' };
-check('token Google dari situs lain ditolak', request({ action: 'kaderLogin', idToken: 'head.payload.sig', ip: '198.51.100.5', ...TOKEN_MANUSIA }).error, 'Token login tidak dibuat untuk website ini.');
+check('token Google dari situs lain ditolak', request({ action: 'kaderLogin', idToken: 'head.payload.sig', ip: '198.51.100.5' }).error, 'Token login tidak dibuat untuk website ini.');
 http.google = { ...klaimGoogle, exp: Math.floor(Date.now() / 1000) - 60 };
-check('token Google kedaluwarsa ditolak', request({ action: 'kaderLogin', idToken: 'head.payload.sig', ip: '198.51.100.6', ...TOKEN_MANUSIA }).error, 'Token login sudah kedaluwarsa. Silakan masuk ulang.');
+check('token Google kedaluwarsa ditolak', request({ action: 'kaderLogin', idToken: 'head.payload.sig', ip: '198.51.100.6' }).error, 'Token login sudah kedaluwarsa. Silakan masuk ulang.');
 http.google = { ...klaimGoogle, email_verified: false };
-check('email Google belum terverifikasi ditolak', request({ action: 'kaderLogin', idToken: 'head.payload.sig', ip: '198.51.100.7', ...TOKEN_MANUSIA }).ok, false);
+check('email Google belum terverifikasi ditolak', request({ action: 'kaderLogin', idToken: 'head.payload.sig', ip: '198.51.100.7' }).ok, false);
 http.google = { ...klaimGoogle, name: 'Bilal Baru' };
-const masukKedua = request({ action: 'kaderLogin', idToken: 'head.payload.sig', ip: '198.51.100.8', ...TOKEN_MANUSIA });
+const masukKedua = request({ action: 'kaderLogin', idToken: 'head.payload.sig', ip: '198.51.100.8' });
 check('login ulang memakai baris kader yang sama', rowsOf('Kaders').filter((row) => row.googleSub === 'sub-baru').length, 1);
 check('login ulang tidak mengganti nama akun yang sudah terlanjur dibagi',
   rowsOf('Kaders').find((row) => row.googleSub === 'sub-baru').username, 'bilalrehnomi');
@@ -1020,30 +1081,30 @@ check('nama kader diperbarui dari klaim terbaru', masukKedua.data.kader.name, 'B
 
 // -------------------------------------------------- masuk kader tanpa Google
 
-const daftarTanpaVerifikasi = request({ action: 'kaderRegister', email: 'siti@example.com', name: 'Siti Aminah', password: 'sandiku123', ip: '198.51.100.20' });
-check('daftar kader dengan email butuh centang Turnstile', daftarTanpaVerifikasi.code, 'captcha');
-check('kata sandi pendek ditolak', request({ action: 'kaderRegister', email: 'siti@example.com', name: 'Siti Aminah', password: 'singkat', ip: '198.51.100.20', ...TOKEN_MANUSIA }).error, 'Kata sandi minimal 8 karakter.');
-check('email tidak valid ditolak', request({ action: 'kaderRegister', email: 'bukan-email', name: 'Siti Aminah', password: 'sandiku123', ip: '198.51.100.20', ...TOKEN_MANUSIA }).error, 'Alamat email tidak valid.');
-const daftar = request({ action: 'kaderRegister', email: 'Siti@Example.com', name: 'Siti Aminah', password: 'sandiku123', ip: '198.51.100.20', ...TOKEN_MANUSIA });
+const daftarBotKader = request({ action: 'kaderRegister', email: 'bot-kader@example.com', name: 'Bot Kader', password: 'sandiku123', ip: '198.51.100.20', ...BOT_JEBAK });
+check('daftar kader yang mengisi jebakan ditolak', daftarBotKader.code, 'bot');
+check('kata sandi pendek ditolak', request({ action: 'kaderRegister', email: 'siti@example.com', name: 'Siti Aminah', password: 'singkat', ip: '198.51.100.20' }).error, 'Kata sandi minimal 8 karakter.');
+check('email tidak valid ditolak', request({ action: 'kaderRegister', email: 'bukan-email', name: 'Siti Aminah', password: 'sandiku123', ip: '198.51.100.20' }).error, 'Alamat email tidak valid.');
+const daftar = request({ action: 'kaderRegister', email: 'Siti@Example.com', name: 'Siti Aminah', password: 'sandiku123', ip: '198.51.100.20' });
 check('kader bisa daftar tanpa Google', daftar.data.role, 'kader');
 check('email pendaftaran dinormalkan', daftar.data.kader.email, 'siti@example.com');
 check('satu baris kader baru dibuat', rowsOf('Kaders').filter((row) => row.email === 'siti@example.com').length, 1);
 check('pendaftaran email langsung punya nama akun', daftar.data.kader.username, 'sitiaminah');
 check('kata sandi disimpan sebagai hash, bukan teks', rowsOf('Kaders').some((row) => row.passwordHash === 'sandiku123'), false);
-const daftarGanda = request({ action: 'kaderRegister', email: 'siti@example.com', name: 'Siti Baru', password: 'sandiku456', ip: '198.51.100.25', ...TOKEN_MANUSIA });
+const daftarGanda = request({ action: 'kaderRegister', email: 'siti@example.com', name: 'Siti Baru', password: 'sandiku456', ip: '198.51.100.25' });
 check('email yang sudah punya akun tidak bisa daftar lagi', daftarGanda.error, 'Email ini sudah punya akun kader. Silakan masuk.');
 http.google = { ...klaimGoogle, sub: 'sub-siti', email: 'siti@example.com', name: 'Siti Aminah' };
-const gabungGoogle = request({ action: 'kaderLogin', idToken: 'head.payload.sig', ip: '198.51.100.26', ...TOKEN_MANUSIA });
+const gabungGoogle = request({ action: 'kaderLogin', idToken: 'head.payload.sig', ip: '198.51.100.26' });
 check('akun email yang masuk lewat Google tidak dobel', rowsOf('Kaders').filter((row) => row.email === 'siti@example.com').length, 1);
 check('identitas Google tertaut ke akun email', rowsOf('Kaders').find((row) => row.email === 'siti@example.com').googleSub, 'sub-siti');
 check('masuk Google tetap memberi sesi kader', request({ action: 'whoami', token: gabungGoogle.data.token }).data.role, 'kader');
 http.google = klaimGoogle;
-check('masuk email kader tanpa centang Turnstile ditolak', request({ action: 'kaderEmailLogin', email: 'siti@example.com', password: 'sandiku123', ip: '198.51.100.27' }).code, 'captcha');
-const masukEmail = request({ action: 'kaderEmailLogin', email: 'siti@example.com', password: 'sandiku123', ip: '198.51.100.21', ...TOKEN_MANUSIA });
+check('kolom jebakan menolak masuk email kader', request({ action: 'kaderEmailLogin', email: 'siti@example.com', password: 'sandiku123', ip: '198.51.100.27', ...BOT_JEBAK }).code, 'bot');
+const masukEmail = request({ action: 'kaderEmailLogin', email: 'siti@example.com', password: 'sandiku123', ip: '198.51.100.21' });
 check('masuk dengan email dan kata sandi', masukEmail.data.role, 'kader');
 check('sesi email dikenal sebagai kader', request({ action: 'whoami', token: masukEmail.data.token }).data.role, 'kader');
-check('kata sandi salah ditolak', request({ action: 'kaderEmailLogin', email: 'siti@example.com', password: 'salah12345', ip: '198.51.100.22', ...TOKEN_MANUSIA }).error, 'Email atau kata sandi salah.');
-check('email yang belum terdaftar gagal diam-diam', request({ action: 'kaderEmailLogin', email: 'tiada@example.com', password: 'apa12345', ip: '198.51.100.23', ...TOKEN_MANUSIA }).error, 'Email atau kata sandi salah.');
+check('kata sandi salah ditolak', request({ action: 'kaderEmailLogin', email: 'siti@example.com', password: 'salah12345', ip: '198.51.100.22' }).error, 'Email atau kata sandi salah.');
+check('email yang belum terdaftar gagal diam-diam', request({ action: 'kaderEmailLogin', email: 'tiada@example.com', password: 'apa12345', ip: '198.51.100.23' }).error, 'Email atau kata sandi salah.');
 const tembokEmail = [];
 for (let i = 0; i < gas.RATE_RULES['kader-login'].limit + 2; i += 1) {
   tembokEmail.push(request({ action: 'kaderEmailLogin', email: 'siti@example.com', password: 'tebakan', ip: '198.51.100.24' }));
@@ -1054,14 +1115,14 @@ check('kader non-Google mendapat jatah penuh Tanya PII', gas.chatIdentity_({ tok
 
 // --------------------------------------------- satu form masuk (SSO) semua peran
 
-check('sso tanpa centang Turnstile ditolak', request({ action: 'ssoLogin', email: 'siti@example.com', password: 'sandiku123', ip: '198.51.100.29' }).code, 'captcha');
-const ssoKader = request({ action: 'ssoLogin', email: 'Siti@Example.com', password: 'sandiku123', ip: '198.51.100.29', ...TOKEN_MANUSIA });
+check('kolom jebakan menolak SSO', request({ action: 'ssoLogin', email: 'siti@example.com', password: 'sandiku123', ip: '198.51.100.29', ...BOT_JEBAK }).code, 'bot');
+const ssoKader = request({ action: 'ssoLogin', email: 'Siti@Example.com', password: 'sandiku123', ip: '198.51.100.29' });
 check('satu form SSO menemukan akun kader lewat email', ssoKader.data.role, 'kader');
 check('sesi SSO kader dikenal sebagai kader', request({ action: 'whoami', token: ssoKader.data.token }).data.role, 'kader');
-const ssoOrg = request({ action: 'ssoLogin', email: 'PK-BARU@Example.com', password: 'rahasia123', ip: '198.51.100.30', ...TOKEN_MANUSIA });
+const ssoOrg = request({ action: 'ssoLogin', email: 'PK-BARU@Example.com', password: 'rahasia123', ip: '198.51.100.30' });
 check('satu form SSO menemukan akun lembaga lewat email', ssoOrg.data.role, 'org');
 check('sesi SSO lembaga dikenal sebagai lembaga', request({ action: 'whoami', token: ssoOrg.data.token }).data.role, 'org');
-check('satu form SSO menolak kata sandi salah diam-diam', request({ action: 'ssoLogin', email: 'siti@example.com', password: 'salah12345', ip: '198.51.100.31', ...TOKEN_MANUSIA }).error, 'Email atau kata sandi salah.');
+check('satu form SSO menolak kata sandi salah diam-diam', request({ action: 'ssoLogin', email: 'siti@example.com', password: 'salah12345', ip: '198.51.100.31' }).error, 'Email atau kata sandi salah.');
 
 // ------------------------------------------------ Tanya PII pengunjung umum
 
@@ -1228,21 +1289,21 @@ check('kader biasa tidak punya aksi untuk mengubah kegiatan',
    mengelola kegiatan serta membaca daftar pendaftarnya. */
 const pendaftaranUmum = request({
   action: 'publicRegister', formId: 'form-kadaria', name: 'Peserta Umum',
-  phone: '081233311100', institution: 'SMAN 3', ip: '203.0.113.90', ...TOKEN_MANUSIA
+  phone: '081233311100', institution: 'SMAN 3', ip: '203.0.113.90'
 });
 check('umum tanpa akun tercatat sebagai peserta', pendaftaranUmum.ok, true);
 const pendaftaranKader = request({
   action: 'publicRegister', formId: 'form-kadaria', token: 'ses-rozak', name: 'Kader Peserta',
-  phone: '081233311101', institution: 'PK UNTAN', ip: '203.0.113.91', ...TOKEN_MANUSIA
+  phone: '081233311101', institution: 'PK UNTAN', ip: '203.0.113.91'
 });
 check('kader boleh mendaftar sebagai peserta', pendaftaranKader.ok, true);
 const PENOLAKAN_PENGURUS = 'Pendaftaran peserta terbuka untuk umum. Akun pengurus hanya mengelola kegiatan dan melihat pendaftarnya.';
 check('lembaga tidak bisa mendaftar sebagai peserta di kegiatannya', [
-  request({ action: 'publicRegister', formId: 'form-kadaria', token: 'ses-pd', name: 'PD Peserta', ip: '203.0.113.92', ...TOKEN_MANUSIA }).error,
-  request({ action: 'publicRegister', formId: 'form-kadaria', token: 'ses-poltek', name: 'PK Peserta', ip: '203.0.113.93', ...TOKEN_MANUSIA }).error
+  request({ action: 'publicRegister', formId: 'form-kadaria', token: 'ses-pd', name: 'PD Peserta', ip: '203.0.113.92' }).error,
+  request({ action: 'publicRegister', formId: 'form-kadaria', token: 'ses-poltek', name: 'PK Peserta', ip: '203.0.113.93' }).error
 ], [PENOLAKAN_PENGURUS, PENOLAKAN_PENGURUS]);
 check('admin pun tidak terdaftar sebagai peserta',
-  request({ action: 'publicRegister', formId: 'form-lk-open', token: 'ses-admin', name: 'Admin Peserta', ip: '203.0.113.94', ...TOKEN_MANUSIA }).error,
+  request({ action: 'publicRegister', formId: 'form-lk-open', token: 'ses-admin', name: 'Admin Peserta', ip: '203.0.113.94' }).error,
   PENOLAKAN_PENGURUS);
 check('penolakan pengurus tidak menambah peserta', rowsOf('Participants').filter((row) => {
   return ['form-kadaria', 'form-lk-open'].indexOf(row.formId) >= 0 && row.name === 'PD Peserta';
@@ -1549,7 +1610,8 @@ const kartuBasah = { ...kartuSkor, createdAt: new Date(jamSkor - 72 * 3600 * 100
 /** Dua panggilan Date.now() tidak pernah berselang persis nol, jadi dibulatkan. */
 check('sehari dua kali umur, skor separuh',
   Math.round(gas.feedSkor_(kartuSkor, {}) / gas.feedSkor_(kartuBasah, {}) * 1000) / 1000, 2);
-check('kader yang diikuti dinaikkan 1,6 kali', gas.feedSkor_(kartuSkor, { 'kader-x': true }) / gas.feedSkor_(kartuSkor, {}), 1.6);
+check('kader yang diikuti dinaikkan 1,6 kali',
+  Math.round(gas.feedSkor_(kartuSkor, { 'kader-x': true }) / gas.feedSkor_(kartuSkor, {}) * 1000) / 1000, 1.6);
 
 const IP_ROZAK = '203.0.113.140';
 const IP_KUOTA = '203.0.113.141';
@@ -1805,6 +1867,98 @@ check('id internal umpan tidak pernah keluar ke browser',
   JSON.stringify(request({ action: 'feedList', tab: 'terbaru', token: 'ses-rozak', ip: IP_ROZAK }).data.items)
     .includes('_authorKey'), false);
 
+/* Moderasi Feed: hak diambil dari sesi terverifikasi, bukan dari tombol UI. */
+const IP_MOD = '203.0.113.150';
+const whoKader = request({ action: 'whoami', token: 'ses-rozak' }).data;
+check('kader biasa tidak diberi hak moderasi',
+  [whoKader.moderator, whoKader.superadmin, whoKader.adminRole], [false, false, '']);
+const whoAdmin = request({ action: 'whoami', token: 'ses-admin-kader' }).data;
+check('kader admin@pbpii.or.id menjadi moderator',
+  [whoAdmin.moderator, whoAdmin.superadmin, whoAdmin.adminRole], [true, false, 'admin']);
+const whoSuper = request({ action: 'whoami', token: 'ses-admin' }).data;
+check('sesi admin website menjadi superadmin',
+  [whoSuper.moderator, whoSuper.superadmin, whoSuper.adminRole], [true, true, 'superadmin']);
+
+const kemampuanKader = request({ action: 'feedList', token: 'ses-rozak', ip: IP_MOD }).data.kemampuan;
+check('kader biasa tidak melihat alat moderasi',
+  [kemampuanKader.moderasi, kemampuanKader.superadmin, kemampuanKader.lihatDiturunkan], [false, false, false]);
+const kemampuanAdmin = request({ action: 'feedList', token: 'ses-admin-kader', ip: IP_MOD }).data.kemampuan;
+check('admin melihat alat moderasi tetapi bukan tombol superadmin',
+  [kemampuanAdmin.moderasi, kemampuanAdmin.superadmin, kemampuanAdmin.lihatDiturunkan], [true, false, true]);
+const kemampuanSuper = request({ action: 'feedList', token: 'ses-admin', ip: IP_MOD }).data.kemampuan;
+check('superadmin melihat seluruh alat moderasi',
+  [kemampuanSuper.moderasi, kemampuanSuper.superadmin, kemampuanSuper.lihatDiturunkan], [true, true, true]);
+check('hak cerita kader biasa tanpa moderasi',
+  [request({ action: 'ceritaList', token: 'ses-rozak', ip: IP_MOD }).data.kemampuan.moderasi,
+    request({ action: 'ceritaList', token: 'ses-rozak', ip: IP_MOD }).data.kemampuan.superadmin], [false, false]);
+check('hak cerita admin membawa izin moderasi',
+  [request({ action: 'ceritaList', token: 'ses-admin-kader', ip: IP_MOD }).data.kemampuan.moderasi,
+    request({ action: 'ceritaList', token: 'ses-admin-kader', ip: IP_MOD }).data.kemampuan.superadmin], [true, false]);
+check('hak cerita superadmin lengkap',
+  [request({ action: 'ceritaList', token: 'ses-admin', ip: IP_MOD }).data.kemampuan.moderasi,
+    request({ action: 'ceritaList', token: 'ses-admin', ip: IP_MOD }).data.kemampuan.superadmin], [true, true]);
+
+check('kader tidak dapat menurunkan postingan',
+  request({ action: 'feedTakeDown', token: 'ses-rozak', id: ID_ROZAK, alasan: 'coba', ip: IP_MOD }).error,
+  'Hanya admin PB PII yang dapat melakukan moderasi.');
+check('alasan moderasi wajib diisi',
+  request({ action: 'feedTakeDown', token: 'ses-admin-kader', id: ID_ROZAK, ip: IP_MOD }).error,
+  'Alasan tindakan moderasi wajib diisi.');
+
+const posModerasi = request({ action: 'feedPost', token: 'ses-rozak', jenis: 'teks', isi: 'Kabar untuk diuji moderasi.', ip: IP_MOD });
+check('postingan uji moderasi dibuat', posModerasi.ok, true);
+const ID_MODERASI = posModerasi.data.post.id;
+check('admin dapat menurunkan postingan kader lain',
+  request({ action: 'feedTakeDown', token: 'ses-admin-kader', id: ID_MODERASI, alasan: 'Melanggar ketentuan konten', ip: IP_MOD }).data,
+  { id: ID_MODERASI, diturunkan: true });
+check('postingan diturunkan hilang dari umpan',
+  request({ action: 'feedList', tab: 'terbaru', token: 'ses-rozak', ip: IP_MOD }).data.items.some((card) => card.id === ID_MODERASI), false);
+check('admin melihat daftar postingan diturunkan',
+  request({ action: 'feedTakenDownList', token: 'ses-admin-kader', ip: IP_MOD }).data.items.some((item) => item.id === ID_MODERASI), true);
+check('kader tidak melihat daftar postingan diturunkan',
+  request({ action: 'feedTakenDownList', token: 'ses-rozak', ip: IP_MOD }).error,
+  'Hanya admin PB PII yang dapat melakukan moderasi.');
+check('admin tidak dapat membaca audit log',
+  request({ action: 'feedModerasiLog', token: 'ses-admin-kader', ip: IP_MOD }).error,
+  'Tindakan ini hanya dapat dilakukan superadmin.');
+check('audit log mencatat admin, postingan, alasan, dan waktu', (() => {
+  const entri = request({ action: 'feedModerasiLog', token: 'ses-admin', ip: IP_MOD }).data.log
+    .find((item) => item.targetId === ID_MODERASI && item.jenis === 'post-takedown');
+  return entri && [entri.adminRole, entri.alasan, Boolean(entri.waktu)].join('|');
+})(), 'admin|Melanggar ketentuan konten|true');
+check('admin tidak dapat memulihkan postingan',
+  request({ action: 'feedRestore', token: 'ses-admin-kader', id: ID_MODERASI, ip: IP_MOD }).error,
+  'Tindakan ini hanya dapat dilakukan superadmin.');
+check('superadmin dapat memulihkan postingan',
+  request({ action: 'feedRestore', token: 'ses-admin', id: ID_MODERASI, alasan: 'Diterima setelah tinjauan', ip: IP_MOD }).data,
+  { id: ID_MODERASI, dipulihkan: true });
+check('postingan pulih muncul lagi di umpan',
+  request({ action: 'feedList', tab: 'terbaru', token: 'ses-rozak', ip: IP_MOD }).data.items.some((card) => card.id === ID_MODERASI), true);
+check('admin menghapus postingan kader lain secara lunak',
+  request({ action: 'feedDelete', token: 'ses-admin-kader', id: ID_MODERASI, alasan: 'Duplikat', ip: IP_MOD }).data,
+  { terhapus: ID_MODERASI, diturunkan: true });
+check('baris postingan tidak dibuang saat dihapus moderator',
+  rowsOf('Posts').some((row) => row.id === ID_MODERASI), true);
+check('jejak penghapusan moderator masuk audit',
+  rowsOf('Moderasi').some((row) => row.targetId === ID_MODERASI && row.jenis === 'post-hapus'), true);
+
+const komod = request({ action: 'feedComment', token: 'ses-rozak', id: ID_ROZAK, text: 'Komentar untuk dimoderasi.', ip: IP_MOD });
+check('komentar uji dibuat', komod.ok, true);
+const ID_KOMOD = komod.data.balasan.id;
+check('admin menyembunyikan komentar',
+  request({ action: 'feedModerateComment', token: 'ses-admin-kader', id: ID_KOMOD, alasan: 'Tidak sopan', ip: IP_MOD }).data,
+  { id: ID_KOMOD, disembunyikan: true });
+check('komentar tersembunyi tidak muncul di utas',
+  request({ action: 'feedThread', id: ID_ROZAK, ip: IP_MOD }).data.balasan.some((item) => item.id === ID_KOMOD), false);
+check('admin tidak dapat memulihkan komentar',
+  request({ action: 'feedModerateComment', token: 'ses-admin-kader', id: ID_KOMOD, pulihkan: true, alasan: 'Ditinjau ulang', ip: IP_MOD }).error,
+  'Hanya superadmin yang dapat memulihkan komentar.');
+check('superadmin memulihkan komentar',
+  request({ action: 'feedModerateComment', token: 'ses-admin', id: ID_KOMOD, pulihkan: true, alasan: 'Ditinjau ulang', ip: IP_MOD }).data,
+  { id: ID_KOMOD, disembunyikan: false });
+check('komentar pulih muncul lagi di utas',
+  request({ action: 'feedThread', id: ID_ROZAK, ip: IP_MOD }).data.balasan.some((item) => item.id === ID_KOMOD), true);
+
 // Sapuan setup(): baris umpan yang kabarnya sudah hilang tidak boleh menumpuk.
 rowsOf('Comments').push({ id: 'komentar-yatim', eventId: ID_SEMENTARA, targetType: 'post', isi: 'komentar tanpa induk' });
 rowsOf('Reactions').push({ id: 'suka-yatim', eventId: ID_SEMENTARA, targetType: 'post', actorKey: 'k:kader-rozak' });
@@ -1979,6 +2133,37 @@ check('pencarian menyembunyikan akun yang dicari sendiri',
   request({ action: 'kaderCari', token: 'ses-rozak', kata: 'rozak', ip: IP_ROZAK }).data.hasil.some((kader) => kader.id === 'kader-rozak'), false);
 check('tamu tidak dapat mencari daftar kader', request({ action: 'kaderCari', kata: 'rozak', ip: IP_ROZAK }).data.kemampuan.mencari, false);
 check('pencarian kata pendek tidak membocorkan daftar', request({ action: 'kaderCari', token: 'ses-panjang', kata: 'r', ip: IP_KUOTA }).data.hasil, []);
+
+/* Ikuti memakai keadaan eksplisit: token browser tidak boleh mengubah arti
+   tombol menjadi "pindah" dengan mengirim kaderId yang sama berulang kali. */
+const ikutUlang = request({ action: 'feedFollow', token: 'ses-kuota', kaderId: 'kader-rozak', mengikuti: true, ip: IP_KUOTA });
+check('meminta ikuti dua kali tidak membuat baris ganda',
+  [ikutUlang.data.mengikuti, rowsOf('Follows').filter((row) => row.actorKey === 'k:kader-kuota' && row.targetId === 'kader-rozak').length],
+  [true, 1]);
+check('membatalkan ikuti yang belum ada ditolak',
+  request({ action: 'feedFollow', token: 'ses-panjang', kaderId: 'kader-rozak', mengikuti: false, ip: IP_PANJANG }).error,
+  'Anda belum mengikuti akun ini.');
+check('akun lembaga tidak dapat mengikuti kader',
+  request({ action: 'feedFollow', token: 'ses-pd', kaderId: 'kader-rozak', ip: '198.51.100.210' }).error,
+  'Hanya akun kader yang dapat mengikuti kader lain.');
+const batalIkut = request({ action: 'feedFollow', token: 'ses-kuota', kaderId: 'kader-rozak', mengikuti: false, ip: IP_KUOTA });
+check('membatalkan ikuti mengembalikan keadaan eksplisit',
+  [batalIkut.data.mengikuti, batalIkut.data.pengikut], [false, 0]);
+request({ action: 'feedFollow', token: 'ses-kuota', kaderId: 'kader-rozak', mengikuti: true, ip: IP_KUOTA });
+check('kabar ikuti masuk ke kotak kader yang diikuti',
+  request({ action: 'notifList', token: 'ses-rozak', ip: '198.51.100.220' }).data.notifikasi
+    .filter((item) => item.jenis === 'ikuti' && item.targetId === 'kader-kuota').length >= 1, true);
+
+const cariCampur = request({ action: 'kaderCari', token: 'ses-panjang', kata: 'KUOTA', ip: IP_KUOTA }).data.hasil;
+const cariAwalan = request({ action: 'kaderCari', token: 'ses-panjang', kata: '@kuota', ip: IP_KUOTA }).data.hasil;
+const cariNama = request({ action: 'kaderCari', token: 'ses-panjang', kata: 'kader ku', ip: IP_KUOTA }).data.hasil;
+check('pencarian nama/username case-insensitive dan tanpa @', [
+  cariCampur.some((kader) => kader.username === 'kuota-pii'),
+  cariAwalan.map((kader) => kader.username),
+  cariNama.some((kader) => kader.username === 'kuota-pii')
+], [true, ['kuota-pii'], true]);
+check('pencarian mengembalikan ringkasan profil yang dibutuhkan',
+  ['id', 'nama', 'username', 'avatar', 'pengikut'].every((kunci) => kunci in cariCampur[0]), true);
 check('aksi profil asing ditolak di pintu masuk', request({ action: 'kaderTidakAda', token: 'ses-rozak', ip: IP_ROZAK }).error,
   'Aksi profil kader tidak dikenal.');
 check('pengunggah gambar profil memakai pembatas laju sendiri',
@@ -1992,9 +2177,9 @@ check('belum ada cerita saat lembar masih kosong', ceritaTamu.data.cerita, []);
 check('tamu tidak diberi hak mengunggah cerita', ceritaTamu.data.kemampuan.unggah, false);
 check('pengurus tidak ditawari tombol cerita yang pasti ditolak',
   request({ action: 'ceritaList', token: 'ses-pd', ip: IP_ROZAK }).data.kemampuan.unggah, false);
-check('cerita bukan tempat video',
+check('cerita menolak berkas yang bukan foto maupun video',
   request({ action: 'ceritaUnggah', token: 'ses-rozak', data: Buffer.from('bukan gambar sama sekali', 'utf8').toString('base64'), ip: IP_ROZAK }).error,
-  'Cerita memakai foto JPEG, PNG, atau WebP.');
+  'Cerita memakai foto JPEG, PNG, WebP atau video MP4, WebM.');
 check('akun lembaga tidak dapat mengunggah cerita',
   request({ action: 'ceritaUnggah', token: 'ses-pd', data: JPEG_PROFIL, ip: IP_ROZAK }).error,
   'Cerita hanya dapat diunggah akun kader.');
@@ -2072,6 +2257,88 @@ check('bingkai foto cerita yang dihapus masuk tempat sampah', berkasCerita.trash
 check('menghapus cerita yang sudah hilang tidak menjadi galat',
   request({ action: 'ceritaHapus', token: 'ses-rozak', id: 'sudah-hilang', ip: IP_ROZAK }).ok, true);
 check('unggah cerita memakai pembatas laju sendiri', !!gas.RATE_RULES['cerita-unggah'], true);
+
+/* Cerita video dan moderasinya. */
+const MP4_uji = Buffer.from([0, 0, 0, 32].concat(Array.from(Buffer.from('ftypmp42', 'ascii'))));
+const ceritaVideo = request({ action: 'ceritaUnggah', token: 'ses-rozak', data: MP4_uji.toString('base64'), keterangan: 'Video singkat kegiatan.', ip: IP_MOD });
+check('cerita menerima video MP4', ceritaVideo.ok, true);
+check('cerita video diberi mime dan penanda video',
+  [ceritaVideo.data.cerita.mime, ceritaVideo.data.cerita.video], ['video/mp4', true]);
+const ID_CERITA_VIDEO = ceritaVideo.data.cerita.id;
+check('pembaca cerita menerima penanda video',
+  (request({ action: 'ceritaList', token: 'ses-rozak', ip: IP_MOD }).data.cerita
+    .find((grup) => grup.kaderId === 'kader-rozak') || {}).cerita
+    .some((item) => item.id === ID_CERITA_VIDEO && item.video), true);
+
+const ceritaMod = request({ action: 'ceritaUnggah', token: 'ses-kuota', data: JPEG_PROFIL, keterangan: 'Cerita untuk diuji.', ip: IP_MOD });
+check('cerita uji moderasi dibuat', ceritaMod.ok, true);
+const ID_CERITA_MOD = ceritaMod.data.cerita.id;
+check('kader tidak dapat menurunkan cerita',
+  request({ action: 'ceritaTurunkan', token: 'ses-rozak', id: ID_CERITA_MOD, alasan: 'coba', ip: IP_MOD }).error,
+  'Hanya admin PB PII yang dapat melakukan moderasi.');
+check('admin menurunkan cerita kader lain',
+  request({ action: 'ceritaTurunkan', token: 'ses-admin-kader', id: ID_CERITA_MOD, alasan: 'Tidak sesuai', ip: IP_MOD }).data,
+  { id: ID_CERITA_MOD, diturunkan: true });
+check('cerita diturunkan hilang dari lingkaran',
+  request({ action: 'ceritaList', ip: IP_MOD }).data.cerita
+    .some((grup) => grup.cerita.some((item) => item.id === ID_CERITA_MOD)), false);
+check('baris cerita tetap ada setelah diturunkan',
+  rowsOf('Stories').some((row) => row.id === ID_CERITA_MOD), true);
+check('admin tidak dapat memulihkan cerita',
+  request({ action: 'ceritaTurunkan', token: 'ses-admin-kader', id: ID_CERITA_MOD, pulihkan: true, alasan: 'Ditinjau', ip: IP_MOD }).error,
+  'Hanya superadmin yang dapat memulihkan cerita.');
+check('superadmin memulihkan cerita',
+  request({ action: 'ceritaTurunkan', token: 'ses-admin', id: ID_CERITA_MOD, pulihkan: true, alasan: 'Ditinjau', ip: IP_MOD }).data,
+  { id: ID_CERITA_MOD, diturunkan: false });
+check('jejak moderasi cerita masuk audit',
+  rowsOf('Moderasi').some((row) => row.targetId === ID_CERITA_MOD && row.jenis === 'cerita'), true);
+
+/* Interaksi Story: suka dan balasan memakai tabel Reactions/Comments yang sudah
+   ada, penonton memakai tabel sendiri dan hanya dibuka untuk pemiliknya. */
+const IP_CERITA = '203.0.113.171';
+const detailPemilik = request({ action: 'ceritaDetail', token: 'ses-rozak', id: ID_CERITA_VIDEO, ip: IP_CERITA }).data;
+const detailOrang = request({ action: 'ceritaDetail', token: 'ses-kuota', id: ID_CERITA_VIDEO, ip: IP_CERITA }).data;
+check('daftar penonton hanya diberikan kepada pemilik Story',
+  [Array.isArray(detailPemilik.penonton), detailOrang.penonton], [true, null]);
+check('Story yang sudah dihapus tidak punya detail',
+  request({ action: 'ceritaDetail', token: 'ses-rozak', id: 'cerita-tidak-ada', ip: IP_CERITA }).ok, false);
+const lihatPertama = request({ action: 'ceritaLihat', token: 'ses-kuota', id: ID_CERITA_VIDEO, ip: IP_CERITA }).data;
+const lihatKedua = request({ action: 'ceritaLihat', token: 'ses-kuota', id: ID_CERITA_VIDEO, ip: IP_CERITA }).data;
+check('penonton Story dicatat sekali per akun', [lihatPertama.tercatat, lihatKedua.tercatat], [true, false]);
+check('pemilik melihat nama penonton yang benar', (() => {
+  const penonton = request({ action: 'ceritaDetail', token: 'ses-rozak', id: ID_CERITA_VIDEO, ip: IP_CERITA }).data.penonton;
+  return [penonton.length, penonton[0].nama];
+})(), [1, 'Kader Kuota']);
+const sukaCerita = request({ action: 'ceritaSuka', token: 'ses-kuota', id: ID_CERITA_VIDEO, ip: IP_CERITA }).data;
+check('kader lain dapat menyukai Story', [sukaCerita.liked, sukaCerita.likes], [true, 1]);
+check('pemilik mendapat kabar suka Story',
+  request({ action: 'notifList', token: 'ses-rozak', ip: '203.0.113.172' }).data.notifikasi
+    .filter((item) => item.jenis === 'suka-cerita' && item.targetId === ID_CERITA_VIDEO).length, 1);
+const batalSuka = request({ action: 'ceritaSuka', token: 'ses-kuota', id: ID_CERITA_VIDEO, ip: IP_CERITA }).data;
+check('suka Story dapat dibatalkan', [batalSuka.liked, batalSuka.likes], [false, 0]);
+check('balasan Story menolak teks terlalu pendek',
+  request({ action: 'ceritaBalas', token: 'ses-kuota', id: ID_CERITA_VIDEO, teks: 'hi', ip: IP_CERITA }).ok, false);
+check('balasan Story menolak tautan',
+  request({ action: 'ceritaBalas', token: 'ses-kuota', id: ID_CERITA_VIDEO, teks: 'Buka https://luar.test', ip: IP_CERITA }).ok, false);
+const balasCerita = request({ action: 'ceritaBalas', token: 'ses-kuota', id: ID_CERITA_VIDEO, teks: 'Semangat kader!', ip: IP_CERITA }).data;
+check('kader lain dapat membalas Story', [balasCerita.jumlah, balasCerita.balasan.nama], [1, 'Kader Kuota']);
+check('balasan tampil pada detail Story pemilik', (() => {
+  const balasan = request({ action: 'ceritaDetail', token: 'ses-rozak', id: ID_CERITA_VIDEO, ip: IP_CERITA }).data.balasan;
+  return [balasan.length, balasan[0].teks, balasan[0].mine];
+})(), [1, 'Semangat kader!', false]);
+check('pemilik mendapat kabar balasan Story',
+  request({ action: 'notifList', token: 'ses-rozak', ip: '203.0.113.173' }).data.notifikasi
+    .filter((item) => item.jenis === 'balasan-cerita' && item.targetId === ID_CERITA_VIDEO).length, 1);
+check('kabar Story menautkan deep link yang benar',
+  request({ action: 'notifList', token: 'ses-rozak', ip: '203.0.113.174' }).data.notifikasi
+    .filter((item) => item.targetType === 'story' && item.targetId === ID_CERITA_VIDEO)
+    .every((item) => item.tautan === '/app/feed?cerita=' + ID_CERITA_VIDEO), true);
+request({ action: 'ceritaHapus', token: 'ses-rozak', id: ID_CERITA_VIDEO, ip: '203.0.113.175' });
+check('interaksi Story ikut dibersihkan saat Story dihapus', [
+  rowsOf('CeritaTonton').some((row) => row.storyId === ID_CERITA_VIDEO),
+  rowsOf('Reactions').some((row) => row.targetType === 'story' && row.eventId === ID_CERITA_VIDEO),
+  rowsOf('Comments').some((row) => row.targetType === 'story' && row.eventId === ID_CERITA_VIDEO)
+], [false, false, false]);
 
 // --------------------------------------------------- riwayat lintas perangkat
 
@@ -2651,8 +2918,25 @@ const suratMasuk = kotakAwal.data.notifikasi.filter((item) => item.jenis === 'su
 check('surat yang terkirim muncul di kotak lembaga tujuan', suratMasuk.length, 2);
 check('kabar surat membawa subjek aslinya',
   suratMasuk.some((item) => item.isi === 'Permohonan koordinasi'), true);
-check('kabar hanya menautkan halaman aplikasi',
-  kotakAwal.data.notifikasi.every((item) => !item.tautan || /^[a-z0-9_-]+\.html/.test(item.tautan)), true);
+const RUTE_KANONIK = /^\/(?:app(?:\/(?:feed|profil|acara|ibadah|tanya|pustaka|notifikasi))?|admin|lembaga)(?:[?#]|$)/;
+check('kabar hanya menautkan rute kanonik aplikasi',
+  kotakAwal.data.notifikasi.every((item) => !item.tautan || RUTE_KANONIK.test(item.tautan)), true);
+check('tautan lama dinormalisasi sebelum sampai ke browser', [
+  gas.notifTautan_('feed.html?kabar=abc'),
+  gas.notifTautan_('profil.html?u=uji'),
+  gas.notifTautan_('admin.html?halaman=lembaga'),
+  gas.notifTautan_('lembaga.html?halaman=surat&letter=L1'),
+  gas.notifTautan_('acara.html?event=act-1')
+], ['/app/feed?kabar=abc', '/app/profil?u=uji', '/admin?halaman=lembaga',
+  '/lembaga?halaman=surat&letter=L1', '/app/acara?event=act-1']);
+check('tautan berbahaya dan rute asing ditolak', [
+  gas.notifTautan_('https://luar.test/app'),
+  gas.notifTautan_('javascript:alert(1)'),
+  gas.notifTautan_('data:text/html,a'),
+  gas.notifTautan_('//luar.test'),
+  gas.notifTautan_('feed.html?kabar=x&u=https://luar.test'),
+  gas.notifTautan_('halaman-baru.html')
+], ['', '', '', '', '', '']);
 check('hitung belum dibaca memakai baris yang belum bertanggal baca',
   kotakAwal.data.belumDibaca, kotakAwal.data.notifikasi.length);
 
@@ -2670,6 +2954,18 @@ check('lembaga lain tidak dapat menandai kabar bukan miliknya',
 check('kotak lembaga lain tidak menampung surat yang bukan tujuannya',
   request({ action: 'notifList', token: 'ses-poltek', ip: IP_KABAR }).data.notifikasi
     .filter((item) => item.jenis === 'surat').length, 0);
+
+/* Id kabar sosial memuat jenis, target, dan kunci actor. Panjangnya bisa 86
+   karakter (notif-suka-<uuid>-k:<uuid>), jadi pemotongan 80 karakter dulu
+   membuat notifRead gagal diam-diam pada notifikasi Feed/Story. */
+const idSosialPanjang = 'notif-suka-' + 'a'.repeat(36) + '-k:' + 'b'.repeat(36);
+gas.notifKirim_('o:pd-pontianak', {
+  judul: 'Suka cerita', isi: 'Uji id panjang', tautan: 'feed.html?cerita=x', jenis: 'suka-cerita'
+}, idSosialPanjang);
+check('id notifikasi sosial panjang tetap dikenal saat ditandai dibaca', [
+  request({ action: 'notifRead', token: 'ses-pd', id: idSosialPanjang, ip: IP_KABAR }).data.ditandai,
+  rowsOf('Notifikasi').find((baris) => baris.id === idSosialPanjang).dibaca !== ''
+], [1, true]);
 
 const kotakAdmin = request({ action: 'notifList', token: 'ses-admin', ip: '198.51.100.215' });
 check('tamu tidak dapat membuka kotak kabar',
@@ -2718,11 +3014,17 @@ const bacaHalaman = (nama) => {
   }
   return halamanBacan.get(nama);
 };
+const HALAMAN_KANONIK = {
+  '/app': 'index.html', '/app/feed': 'feed.html', '/app/profil': 'profil.html',
+  '/app/acara': 'acara.html', '/app/ibadah': 'ibadah.html', '/app/tanya': 'tanya.html',
+  '/app/pustaka': 'pustaka.html', '/app/notifikasi': 'index.html',
+  '/admin': 'admin.html', '/lembaga': 'lembaga.html'
+};
 const daftarTautan = [...new Set(rowsOf('Notifikasi')
-  .map((baris) => String(baris.tautan || '')).filter(Boolean))];
+  .map((baris) => gas.notifTautan_(baris.tautan)).filter(Boolean))];
 const tautanPatah = daftarTautan.filter((tautan) => {
-  const [nama, tanya = ''] = tautan.split('?');
-  const isi = bacaHalaman(nama);
+  const [path, tanya = ''] = tautan.split('?');
+  const isi = bacaHalaman(HALAMAN_KANONIK[path] || path.replace(/^\//, ''));
   if (!isi) return true;
   const halaman = new URLSearchParams(tanya).get('halaman');
   return halaman ? !isi.includes('id="page-' + halaman + '"') : false;
@@ -2730,7 +3032,7 @@ const tautanPatah = daftarTautan.filter((tautan) => {
 check('tautan kabar menunjuk halaman serta tab yang benar-benar ada',
   [...new Set(tautanPatah)].join(', '), '');
 check('kabar surat membuka tab surat tempat surat itu berada',
-  daftarTautan.filter((tautan) => tautan.indexOf('lembaga.html?halaman=surat&letter=') === 0).length >= 2, true);
+  daftarTautan.filter((tautan) => tautan.indexOf('/lembaga?halaman=surat&letter=') === 0).length >= 2, true);
 
 const jumlahJenis = (hasil, jenis) => hasil.data.notifikasi.filter((item) => item.jenis === jenis).length;
 const sukaSebelum = jumlahJenis(request({ action: 'notifList', token: 'ses-kuota', ip: IP_KUOTA }), 'suka');
@@ -2744,6 +3046,63 @@ const balasSebelum = jumlahJenis(request({ action: 'notifList', token: 'ses-kuot
 request({ action: 'feedComment', token: 'ses-rozak', id: 'pos-profil-kuota', text: 'Insight bagus', ip: IP_ROZAK });
 check('balasan pada kabar ikut mengabari penulisnya',
   jumlahJenis(request({ action: 'notifList', token: 'ses-kuota', ip: IP_KUOTA }), 'balasan') - balasSebelum, 1);
+
+/* Kabar sosial membawa identitas pengirim dan target dari server, bukan dari
+   judul yang ditebak browser. */
+gas.notifKirim_('k:kader-kuota', {
+  jenis: 'suka', judul: 'Kabar Anda disukai', isi: 'Cuplikan kabar',
+  tautan: 'feed.html?kabar=pos-profil-kuota', actorKey: 'k:kader-rozak',
+  actorName: 'Kader Rozak', actorPicture: 'https://example.test/ava.png',
+  targetType: 'post', targetId: 'pos-profil-kuota',
+  grupKunci: 'suka:post:pos-profil-kuota'
+}, 'notif-metadata-uji');
+const kabarMeta = gas.notifTampilan_([rowsOf('Notifikasi')
+  .find((baris) => baris.id === 'notif-metadata-uji')])[0];
+check('kabar sosial menyimpan pengirim, target, dan kunci grup', [
+  kabarMeta.actorKey, kabarMeta.actorName, kabarMeta.targetType,
+  kabarMeta.targetId, kabarMeta.grupKunci, kabarMeta.tautan, kabarMeta.targetHilang
+], ['k:kader-rozak', 'Kader Rozak', 'post', 'pos-profil-kuota',
+  'suka:post:pos-profil-kuota', '/app/feed?kabar=pos-profil-kuota', false]);
+gas.notifKirim_('k:kader-kuota', {
+  jenis: 'suka', judul: 'Kabar lama', isi: 'Cuplikan', tautan: 'feed.html?kabar=hilang',
+  targetType: 'post', targetId: 'pos-tidak-ada', grupKunci: 'suka:post:pos-tidak-ada'
+}, 'notif-hilang-uji');
+const kabarHilang = gas.notifTampilan_([rowsOf('Notifikasi')
+  .find((baris) => baris.id === 'notif-hilang-uji')])[0];
+check('kabar dengan target terhapus ditandai dan dialihkan ke umpan',
+  [kabarHilang.targetHilang, kabarHilang.tautan], [true, '/app/feed']);
+check('kabar menyebut kader memakai daftar username yang sebenarnya', (() => {
+  const kotak = () => rowsOf('Notifikasi').filter((baris) => baris.untuk === 'k:kader-kuota').length;
+  const sebelum = kotak();
+  const terkirim = gas.notifSebut_('Halo @kuota-pii, mari diskusi.', gas.actorOf_('ses-rozak'), {
+    judul: 'Uji sebutan', tautan: 'feed.html?kabar=x', targetType: 'post', targetId: 'x'
+  });
+  const kabar = rowsOf('Notifikasi').find((baris) => baris.id === 'notif-sebut-kader-kuota');
+  return [terkirim, kotak() - sebelum, kabar && kabar.actorName, kabar && kabar.tautan];
+})(), [1, 1, 'Rozak Abdurrahman', '/app/feed?kabar=x']);
+
+/* Riwayat kabar dibaca per halaman: badge memakai hitungan seluruh kotak,
+   daftar hanya memuat potongan yang diminta. */
+seed('Notifikasi', Array.from({ length: 35 }, (_, i) => ({
+  id: `notif-halaman-${i}`, untuk: 'k:kader-panjang', jenis: 'info',
+  judul: `Kabar ${i}`, isi: 'Isi kabar', tautan: '/app/feed',
+  dibuat: `${today}T09:${String(i % 60).padStart(2, '0')}:00.000Z`, dibaca: ''
+})));
+const halaman1 = request({ action: 'notifList', token: 'ses-panjang', ip: '198.51.100.231', batas: 30, offset: 0 }).data;
+const halaman2 = request({ action: 'notifList', token: 'ses-panjang', ip: '198.51.100.232', batas: 30, offset: 30 }).data;
+check('riwayat notifikasi dibagi per halaman', [
+  halaman1.notifikasi.length, halaman1.punyaLebih, halaman2.notifikasi.length,
+  halaman2.punyaLebih, halaman2.offset
+], [30, true, 5, false, 30]);
+check('badge tetap menghitung seluruh kabar yang belum dibaca',
+  [halaman1.belumDibaca, halaman2.belumDibaca], [halaman1.belumDibaca, halaman1.belumDibaca]);
+const idsHalaman = halaman1.notifikasi.slice(0, 2).map((item) => item.id);
+const tandaiBeberapa = request({
+  action: 'notifRead', token: 'ses-panjang', ip: '198.51.100.233', ids: idsHalaman
+}).data;
+check('beberapa kabar dapat ditandai dibaca sekaligus',
+  [tandaiBeberapa.ditandai, tandaiBeberapa.belumDibaca],
+  [2, halaman1.belumDibaca - 2]);
 
 const sebelumUji = rowsOf('Notifikasi').length;
 gas.notifKirim_('o:pb-pii', { judul: 'Uji kotak', isi: 'Isi uji', tautan: 'https://luar.example' }, 'notif-uji-1');
@@ -2781,15 +3140,15 @@ check('angka kesehatan memakai label yang dikenali pengurus',
   ['artikel dan sambutan', 'akun kader', 'lembaga dan wilayah']);
 check('jumlah berkas pustaka terbaca dari lembar indeks',
   kesehatan.angka.find((item) => item.label === 'berkas pustaka').jumlah, rowsOf('PustakaBerkas').length);
-check('verifikasi manusia yang terpasang tidak dilaporkan sebagai masalah',
-  kesehatan.masalah.some((item) => /verifikasi manusia/i.test(item)), false);
+check('kesehatan tidak lagi menyinggung Turnstile',
+  [/turnstile/i, /verifikasi manusia/i].map((pola) => pola.test(teksKesehatan)), [false, false]);
 
-aturSetting('turnstileSiteKey', '');
-const kesehatanTanpaKunci = request({ action: 'kesehatanSistem', token: 'ses-admin' }).data;
-aturSetting('turnstileSiteKey', 'site-key-abc');
-check('verifikasi manusia yang belum lengkap dilaporkan untuk ditindak',
-  [kesehatanTanpaKunci.siap, kesehatanTanpaKunci.masalah.some((item) => /verifikasi manusia.*belum dipasang/i.test(item))],
-  [false, true]);
+// Pemetaan PostgREST ikut menentukan apakah "" ditulis sebagai teks kosong atau
+// NULL. Tanpa kata kunci NOT NULL, memulihkan postingan mengirim NULL ke kolom
+// yang wajib diisi dan seluruh tulisan dibatalkan meski log audit sudah masuk.
+check('peta kolom moderasi mempertahankan batas NOT NULL',
+  [META.Posts.tipe.slice(12).every((tipe) => /not null/.test(tipe)), META.Stories.tipe[8]],
+  [true, "text not null default 'published'"]);
 
 const failed = checks.filter((item) => !item.ok);
 checks.forEach((item) => {

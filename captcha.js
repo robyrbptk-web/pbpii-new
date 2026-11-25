@@ -1,17 +1,16 @@
 /**
- * Verifikasi anti-bot untuk semua formulir masuk dan daftar (login admin,
- * lembaga, kader, pendaftaran peserta kegiatan).
+ * Verifikasi anti-bot untuk semua formulir masuk dan daftar (admin, lembaga,
+ * kader, dan pendaftaran peserta).
  *
- * Satu-satunya widget adalah kotak centang Cloudflare Turnstile — gratis dan
- * tidak menyuruh siapa pun menghitung soal. Server yang menentukan jenisnya:
- * bila kunci belum dipasang, `captcha` mengembalikan 'none' dan wadah ini
- * disembunyikan sama sekali, jadi formulir tetap bisa dipakai.
+ * Satu-satunya widget adalah Cloudflare Turnstile — gratis dan tidak menyuruh
+ * siapa pun menghitung soal. Browser hanya menerima Site Key dari aksi
+ * `captcha`; Secret Key tetap di server dan dipakai untuk verifikasi token.
  *
  * Pemakaian:
  *   const verifikasi = PBPIICaptcha.attach(host);
- *   await verifikasi.ready();          // widget sudah tampil (atau disembunyikan)
- *   kirim({ ...data, ...verifikasi.fields() })
- *   verifikasi.reset();                // setelah jawaban ditolak
+ *   await verifikasi.ready();
+ *   kirim({ ...data, ...verifikasi.fields() });
+ *   verifikasi.reset();
  */
 (() => {
   'use strict';
@@ -22,6 +21,7 @@
   async function issue() {
     const response = await fetch(API, {
       method: 'POST',
+      credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'captcha' })
     });
@@ -54,15 +54,19 @@
     if (!window.turnstile) throw new Error('Captcha Cloudflare tidak dapat dimuat.');
     host.innerHTML = '<div class="captcha-box"></div>';
     const state = { token: '' };
-    window.turnstile.render(host.firstElementChild, {
-      sitekey: siteKey,
-      theme: 'light',
-      size: 'flexible',
-      appearance: 'always',
-      callback: (token) => { state.token = token; },
-      'expired-callback': () => { state.token = ''; },
-      'error-callback': () => { state.token = ''; }
-    });
+    try {
+      window.turnstile.render(host.firstElementChild, {
+        sitekey: siteKey,
+        theme: 'light',
+        size: 'flexible',
+        appearance: 'always',
+        callback: (token) => { state.token = token; },
+        'expired-callback': () => { state.token = ''; },
+        'error-callback': () => { state.token = ''; }
+      });
+    } catch (error) {
+      throw new Error('Widget captcha gagal ditampilkan. Muat ulang halaman lalu coba lagi.');
+    }
     return {
       kind: 'turnstile',
       fields: () => ({ captchaToken: state.token }),
@@ -101,7 +105,7 @@
 
     async function load() {
       const data = await issue();
-      if (data.kind === 'turnstile') {
+      if (data.kind === 'turnstile' && data.siteKey) {
         try {
           current = await mountTurnstile(host, data.siteKey);
         } catch (error) {
@@ -123,7 +127,7 @@
 
     return {
       ready: () => pending,
-      reload: () => { pending = load(); return pending; },
+      reload: () => { current?.reset?.(); pending = load(); return pending; },
       fields: () => (current ? current.fields() : {}),
       valid: () => Boolean(current?.valid?.()),
       reset: () => current?.reset?.(),

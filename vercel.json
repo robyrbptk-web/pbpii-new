@@ -188,8 +188,48 @@
       "destination": "/ibadah.html"
     },
     {
+      "source": "/app/assets/(.*)",
+      "destination": "/assets/$1"
+    },
+    {
       "source": "/app/notifikasi",
       "destination": "/index.html"
+    },
+    {
+      "source": "/app/notifikasi.html",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/app/feed.html",
+      "destination": "/feed.html"
+    },
+    {
+      "source": "/app/profil.html",
+      "destination": "/profil.html"
+    },
+    {
+      "source": "/app/acara.html",
+      "destination": "/acara.html"
+    },
+    {
+      "source": "/app/ibadah.html",
+      "destination": "/ibadah.html"
+    },
+    {
+      "source": "/app/tanya.html",
+      "destination": "/tanya.html"
+    },
+    {
+      "source": "/app/pustaka.html",
+      "destination": "/pustaka.html"
+    },
+    {
+      "source": "/app/admin.html",
+      "destination": "/admin.html"
+    },
+    {
+      "source": "/app/lembaga.html",
+      "destination": "/lembaga.html"
     },
     {
       "source": "/app/profil",
@@ -278,6 +318,23 @@
   ],
   "headers": [
     {
+      "source": "/api/pii",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+      ]
+    },
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
+        { "key": "Permissions-Policy", "value": "geolocation=(self), camera=(), microphone=(self)" }
+      ]
+    },
+    {
       "source": "/manifest.json",
       "headers": [
         {
@@ -313,11 +370,23 @@
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, stale-while-revalidate=86400" }]
     },
     {
-      "source": "/ibadah.css",
+      "source": "/design.css",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, stale-while-revalidate=86400" }]
+    },
+    {
+      "source": "/design.js",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, stale-while-revalidate=86400" }]
     },
     {
       "source": "/captcha.css",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, stale-while-revalidate=86400" }]
+    },
+    {
+      "source": "/captcha.js",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, stale-while-revalidate=86400" }]
+    },
+    {
+      "source": "/ibadah.css",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, stale-while-revalidate=86400" }]
     },
     {
@@ -350,10 +419,6 @@
     },
     {
       "source": "/tanya.js",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, stale-while-revalidate=86400" }]
-    },
-    {
-      "source": "/captcha.js",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, stale-while-revalidate=86400" }]
     },
     {
