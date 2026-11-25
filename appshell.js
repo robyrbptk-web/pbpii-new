@@ -47,9 +47,10 @@
 
   const MENU = [
     { id: 'beranda', label: 'Beranda', barLabel: 'Beranda', href: '/app' },
-    { id: 'kabar', label: 'Feed Kader', barLabel: 'Feed', href: '/app/feed', kader: true },
+    { id: 'kabar', label: 'FEED', barLabel: 'Feed', href: '/app/feed', kader: true },
     { id: 'acara', label: 'Acara', barLabel: 'Event', href: '/app/acara' },
     { id: 'tanya', label: 'Tanya PII', barLabel: 'Tanya AI', href: '/app/tanya' },
+    { id: 'situasi', label: 'PII Situation Room', href: '/situasi.html' },
     { id: 'profil', label: 'Profil saya', href: '/app/profil', kader: true },
     { id: 'pengurus', label: 'Dasbor Pengurus', href: '/admin.html', pengurus: true },
     { id: 'lembaga', label: 'Dasbor Lembaga', href: '/lembaga.html', lembaga: true }
@@ -555,7 +556,7 @@
       })));
     }, () => { delete simpanan.notifList; isiBeranda(); });
 
-    const aktivitas = kartu('Aktivitas terbaru', '/app/feed', 'Buka Kabar');
+    const aktivitas = kartu('Aktivitas terbaru', '/app/feed', 'FEED');
     wadah.append(aktivitas);
     muat('feedList', { action: 'feedList', tab: 'terbaru', mulai: 0, batas: 3 }, aktivitas, (isi) => {
       const daftar = Array.isArray(isi.items) ? isi.items : [];
