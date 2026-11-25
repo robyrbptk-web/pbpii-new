@@ -57,7 +57,7 @@
     ikuti: 'Mengikuti', bagikan: 'Membagikan',
     mention: 'Menyebut', tag: 'Menyebut', kabar: 'Kabar baru', feed: 'Kabar baru',
     cerita: 'Cerita baru', story: 'Cerita baru', acara: 'Acara baru', event: 'Acara baru',
-    thread: 'Diskusi', tanya: 'Pertanyaan'
+    thread: 'Diskusi', tanya: 'Pertanyaan', pesan: 'Pesan masuk'
   };
 
   const LABEL_GRUP = {
@@ -66,7 +66,7 @@
     reply: 'Balasan', balasan: 'Balasan',
     mention: 'Sebutan', tag: 'Sebutan',
     kabar: 'Kabar', feed: 'Kabar', cerita: 'Cerita', acara: 'Acara', event: 'Acara',
-    thread: 'Diskusi'
+    thread: 'Diskusi', pesan: 'Pesan'
   };
 
   let tombol = null;

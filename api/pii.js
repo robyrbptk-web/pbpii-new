@@ -26,7 +26,7 @@ const READ_ACTIONS = new Set([
   'pustakaAdminList',
   'feedList', 'feedThread', 'kaderProfil', 'kaderJaringan', 'kaderCari', 'ceritaList', 'ceritaDetail',
   'feedTakenDownList', 'feedModerasiLog',
-  'threadList', 'threadIsi', 'notifList'
+  'threadList', 'threadIsi', 'dmList', 'dmThread', 'notifList'
 ]);
 
 const WRITE_ACTIONS = new Set([
@@ -35,7 +35,7 @@ const WRITE_ACTIONS = new Set([
   'feedUpload', 'feedPost', 'feedEdit', 'feedDelete', 'feedLike', 'feedComment', 'feedRepost', 'feedBookmark', 'feedFollow',
   'feedTakeDown', 'feedRestore', 'feedModerateComment', 'ceritaTurunkan',
   'kaderProfilSimpan', 'ceritaHapus', 'ceritaLihat', 'ceritaSuka', 'ceritaBalas',
-  'threadSimpan', 'threadHapus', 'notifRead'
+  'threadSimpan', 'threadHapus', 'dmSend', 'dmRead', 'notifRead'
 ]);
 
 /** Every password/OAuth entry point shares the strictest budget. */

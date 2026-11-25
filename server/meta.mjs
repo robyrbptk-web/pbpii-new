@@ -575,6 +575,51 @@ export const META = {
       "seq"
     ]
   },
+  "ChatKader": {
+    "tabel": "chat_kader",
+    "headers": [
+      "id",
+      "obrolan",
+      "dari",
+      "kepada",
+      "isi",
+      "createdAt",
+      "dibaca",
+      "status"
+    ],
+    "peta": [
+      "id",
+      "obrolan",
+      "dari",
+      "kepada",
+      "isi",
+      "created_at",
+      "dibaca",
+      "status"
+    ],
+    "pk": "id",
+    "tipe": [
+      "text primary key",
+      "text not null",
+      "text not null",
+      "text not null",
+      "text not null",
+      "timestamptz not null default now()",
+      "timestamptz",
+      "text not null default 'terkirim'"
+    ],
+    "ambil": [
+      "id",
+      "obrolan",
+      "dari",
+      "kepada",
+      "isi",
+      "created_at",
+      "dibaca",
+      "status",
+      "seq"
+    ]
+  },
   "Standards": {
     "tabel": "standards",
     "headers": [

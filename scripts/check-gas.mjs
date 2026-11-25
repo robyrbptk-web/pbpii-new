@@ -25,6 +25,7 @@ const HEADERS = {
   Letters: ['id', 'fromOrgId', 'toOrgId', 'category', 'subject', 'body', 'status', 'createdAt', 'readAt', 'replyToId', 'threadId', 'attachmentId', 'attachmentName'],
   Sessions: ['token', 'kind', 'subject', 'createdAt', 'expiresAt'],
   Chat: ['createdAt', 'kind', 'subject', 'question', 'answer', 'provider', 'status'],
+  ChatKader: ['id', 'obrolan', 'dari', 'kepada', 'isi', 'createdAt', 'dibaca', 'status'],
   Standards: ['id', 'orgId', 'minPerMonth', 'setByOrgId', 'setByName', 'note', 'updatedAt'],
   Kaders: ['id', 'email', 'name', 'picture', 'googleSub', 'createdAt', 'lastLoginAt', 'note', 'passwordHash', 'passwordSalt', 'username', 'bio', 'lokasi', 'jenjang', 'orgId', 'tautan', 'sampul', 'profilPada'],
   Reactions: ['id', 'eventId', 'actorKey', 'actorName', 'kind', 'createdAt', 'targetType'],
@@ -397,7 +398,8 @@ const exported = [
   'NOTIF_BATAS_HALAMAN', 'NOTIF_KOTAK_ADMIN', 'TONTONAN_HEADERS',
   'ceritaAktif_', 'ceritaBersihkanInteraksi_', 'ceritaLihat_', 'ceritaSuka_',
   'ceritaBalas_', 'ceritaDetail_', 'ceritaDaftar_', 'ceritaAksi_',
-  'kaderCari_', 'feedIkuti_', 'orgSetStatus_', 'orgRegister_'
+  'kaderCari_', 'feedIkuti_', 'orgSetStatus_', 'orgRegister_',
+  'dmAksi_', 'dmKunci_', 'dmDaftar_', 'dmObrolan_', 'dmKirim_', 'dmTandai_', 'CHAT_KADER_HEADERS'
 ].join(', ');
 const load = new Function(
   'SpreadsheetApp', 'PropertiesService', 'Session', 'Utilities', 'CacheService', 'ContentService', 'LockService', 'HtmlService', 'UrlFetchApp', 'DriveApp', 'AppLog', 'ScriptApp', 'Logger',
@@ -3123,6 +3125,89 @@ for (let i = 0; i < gas.RATE_RULES['notif-baca'].limit + 2; i += 1) {
 }
 check('membuka kotak kabar dibatasi per alamat IP',
   [kotakLolos, kotakTerbatas], [gas.RATE_RULES['notif-baca'].limit, 2]);
+
+/* ------------------------------------------- pesan langsung antar kader */
+
+const namaRozakDm = rowsOf('Kaders').find((row) => row.id === 'kader-rozak').name;
+check('setup mengenal sheet pesan kader',
+  gas.SHEET_SCHEMA.some((entry) => entry[0] === gas.APP.SHEET_CHAT_KADER), true);
+check('pembatas laju pesan kader disiapkan', [
+  Boolean(gas.RATE_RULES['dm-baca']), Boolean(gas.RATE_RULES['dm-tulis']), Boolean(gas.RATE_RULES['dm-tulis-ip'])
+], [true, true, true]);
+check('tamu tidak dapat membuka daftar pesan',
+  request({ action: 'dmList', ip: IP_ROZAK }).ok, false);
+check('akun lembaga tidak dapat memakai pesan kader',
+  request({ action: 'dmList', token: 'ses-pd', ip: IP_KABAR }).error,
+  'Pesan langsung hanya untuk akun kader.');
+check('aksi pesan asing ditolak di pintu masuk',
+  request({ action: 'dmHalo', token: 'ses-rozak', ip: IP_ROZAK }).error,
+  'Aksi pesan tidak dikenal.');
+check('kader tidak dapat mengirim pesan ke diri sendiri',
+  request({ action: 'dmSend', token: 'ses-rozak', kaderId: 'kader-rozak', isi: 'Halo', ip: IP_ROZAK }).error,
+  'Tidak bisa mengirim pesan ke diri sendiri.');
+check('penerima yang tidak terdaftar ditolak',
+  request({ action: 'dmSend', token: 'ses-rozak', kaderId: 'kader-tidak-ada', isi: 'Halo', ip: IP_ROZAK }).error,
+  'Penerima pesan tidak dikenal.');
+check('isi pesan kosong ditolak',
+  request({ action: 'dmSend', token: 'ses-rozak', kaderId: 'kader-kuota', isi: '   ', ip: IP_ROZAK }).error,
+  'Isi pesan wajib diisi.');
+check('daftar pesan awal kosong',
+  request({ action: 'dmList', token: 'ses-kuota', ip: IP_KUOTA }).data.daftar.length, 0);
+
+const dmKirimPertama = request({
+  action: 'dmSend', token: 'ses-rozak', kaderId: 'kader-kuota',
+  isi: 'Halo, ini pesan langsung.', ip: IP_ROZAK
+});
+check('pesan lintas kader tersimpan',
+  [dmKirimPertama.ok, dmKirimPertama.data.pesan.mine, dmKirimPertama.data.pesan.isi],
+  [true, true, 'Halo, ini pesan langsung.']);
+const barisDmPertama = rowsOf('ChatKader').find((row) => row.id === dmKirimPertama.data.pesan.id);
+check('identitas pengirim dan penerima berasal dari token', [
+  barisDmPertama.dari, barisDmPertama.kepada, barisDmPertama.status
+], ['k:kader-rozak', 'k:kader-kuota', 'terkirim']);
+
+const dmDaftarKuota = request({ action: 'dmList', token: 'ses-kuota', ip: IP_KUOTA }).data;
+check('penerima melihat satu pesan belum dibaca', dmDaftarKuota.belum, 1);
+check('daftar memakai nama dan fields yang dipakai antarmuka', [
+  dmDaftarKuota.daftar.length, dmDaftarKuota.daftar[0].id,
+  dmDaftarKuota.daftar[0].name, dmDaftarKuota.daftar[0].last
+], [1, 'kader-rozak', namaRozakDm, 'Halo, ini pesan langsung.']);
+
+const dmUtasKuota = request({
+  action: 'dmThread', token: 'ses-kuota', kaderId: 'kader-rozak', ip: IP_KUOTA
+}).data;
+check('utas memakai bentuk respons frontend', [
+  dmUtasKuota.kader.id, dmUtasKuota.pesan.length,
+  dmUtasKuota.pesan[0].mine, dmUtasKuota.pesan[0].isi,
+  Date.parse(dmUtasKuota.pesan[0].waktu) > 0
+], ['kader-rozak', 1, false, 'Halo, ini pesan langsung.', true]);
+check('pesan masuk ditandai dibaca oleh penerima',
+  request({ action: 'dmRead', token: 'ses-kuota', kaderId: 'kader-rozak', ip: IP_KUOTA }).data.ditandai, 1);
+check('penandaan dibaca tidak dihitung ulang',
+  request({ action: 'dmRead', token: 'ses-kuota', kaderId: 'kader-rozak', ip: IP_KUOTA }).data.ditandai, 0);
+
+const dmBalasan = request({
+  action: 'dmSend', token: 'ses-kuota', kaderId: 'kader-rozak',
+  isi: 'Halo balik, siap.', ip: IP_KUOTA
+});
+const dmUtasRozak = request({
+  action: 'dmThread', token: 'ses-rozak', kaderId: 'kader-kuota', ip: IP_ROZAK
+}).data;
+check('balasan masuk ke percakapan yang sama', [
+  dmBalasan.ok, dmUtasRozak.pesan.length, dmUtasRozak.pesan[1].mine, dmUtasRozak.pesan[1].isi
+], [true, 2, false, 'Halo balik, siap.']);
+check('daftar pengirim menampilkan balasan terakhir',
+  request({ action: 'dmList', token: 'ses-rozak', ip: IP_ROZAK }).data.daftar[0].last,
+  'Halo balik, siap.');
+check('kader lain tidak dapat menandai percakapan orang lain',
+  request({ action: 'dmRead', token: 'ses-kuota', kaderId: 'kader-rozak', ip: IP_KUOTA }).data.ditandai, 0);
+
+const kabarDm = request({ action: 'notifList', token: 'ses-kuota', ip: IP_KUOTA })
+  .data.notifikasi.filter((item) => item.jenis === 'pesan');
+check('pesan langsung memberi kabar ke kotak penerima', [
+  kabarDm.length, kabarDm[0].actorName, kabarDm[0].grupKunci.indexOf('pesan:k:') === 0
+], [1, namaRozakDm, true]);
+check('tautan kabar pesan memakai rute kanonik', kabarDm[0].tautan, '/app/feed?chat=kader-rozak');
 
 const gagalKesehatan = request({ action: 'kesehatanSistem', token: 'ses-bukan-admin' });
 check('pemeriksaan kesehatan khusus pengelola', [gagalKesehatan.ok, /sesi berakhir/i.test(gagalKesehatan.error || '')], [false, true]);

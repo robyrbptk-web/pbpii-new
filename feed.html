@@ -69,6 +69,11 @@
             <button class="feed-mod-tool" type="button" data-mod-panel="diturunkan">Postingan diturunkan</button>
             <button class="feed-mod-tool" type="button" data-mod-panel="log" id="feedModLogTool" hidden>Catatan moderasi</button>
           </div>
+          <button class="feed-chat-open" type="button" id="feedChatOpen" aria-label="Buka pesan kader" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5a2.5 2.5 0 0 1-2.5 2.5H9l-4 3.2V17a2.5 2.5 0 0 1-1-2V7.5A2.5 2.5 0 0 1 6.5 5h11A2.5 2.5 0 0 1 20 7.5Z"/><path d="M8.6 10.5h6.8M8.6 13.4h4.6"/></svg>
+            <span class="feed-chat-label">Pesan</span>
+            <span class="feed-chat-badge" id="feedChatBadge" hidden>0</span>
+          </button>
           <button class="feed-rail-open" type="button" id="feedOpenRail" aria-controls="feedSide" aria-expanded="false">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.2"/><path d="m15.4 15.4 4.2 4.2"/></svg>
             <span class="feed-rail-label">Cari kader</span>
@@ -268,6 +273,27 @@
       <h2 id="feedModPanelTitle">Postingan diturunkan</h2>
       <p class="feed-mod-desc" id="feedModPanelDesc"></p>
       <div class="feed-mod-list" id="feedModPanelBody" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <div class="feed-chat-overlay" id="feedChat" hidden role="dialog" aria-modal="true" aria-labelledby="feedChatTitle">
+    <div class="feed-chat-card">
+      <div class="feed-chat-head">
+        <button class="feed-chat-back" type="button" id="feedChatBack" hidden aria-label="Kembali ke daftar pesan">‹</button>
+        <span class="feed-chat-ava" id="feedChatAva" aria-hidden="true"></span>
+        <div class="feed-chat-head-copy">
+          <b id="feedChatTitle">Pesan</b>
+          <small id="feedChatSub">Percakapan kader PII</small>
+        </div>
+        <button class="feed-chat-close" type="button" id="feedChatClose" aria-label="Tutup pesan">✕</button>
+      </div>
+      <div class="feed-chat-body" id="feedChatBody" aria-live="polite"></div>
+      <form class="feed-chat-form" id="feedChatForm" hidden autocomplete="off">
+        <label class="sr-only" for="feedChatText">Tulis pesan</label>
+        <input id="feedChatText" type="text" maxlength="1000" placeholder="Tulis pesan untuk kawan…">
+        <button class="button button-solid" type="submit" id="feedChatKirim">Kirim</button>
+      </form>
+      <p class="feed-chat-error" id="feedChatError" role="alert" hidden></p>
     </div>
   </div>
 

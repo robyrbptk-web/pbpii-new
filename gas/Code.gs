@@ -10,7 +10,7 @@
  * 4. Deploy sebagai Web App, execute as Me, access Anyone.
  * 5. Cek versi yang sedang melayani lewat doGet atau action "health".
  */
-const BACKEND_VERSION = '2026-11-23.2';
+const BACKEND_VERSION = '2026-11-25.1';
 
 const APP = {
   SHEET_ARTICLES: 'Articles',
@@ -23,6 +23,9 @@ const APP = {
   SHEET_LETTERS: 'Letters',
   SHEET_SESSIONS: 'Sessions',
   SHEET_CHAT: 'Chat',
+  /* Pesan langsung antar kader sengaja terpisah dari Chat (Tanya PII) supaya
+     kuota AI dan riwayat percakapan tidak tercampur dengan obrolan kader. */
+  SHEET_CHAT_KADER: 'ChatKader',
   SHEET_STANDARDS: 'Standards',
   SHEET_KADERS: 'Kaders',
   SHEET_REACTIONS: 'Reactions',
@@ -54,6 +57,10 @@ const APP = {
   CERITA_JAM: 24,
   CERITA_BATAS_AKTIF: 12,
   CERITA_CAPTION_MAX: 140,
+  /** Pesan langsung antar kader: satu baris satu pesan, isi dipangkas supaya
+      tetap muat satu sel dan daftar tidak menimbun sel tanpa ujung. */
+  DM_PESAN_MAX: 1000,
+  DM_BATAS_TAMPIL: 40,
   /**
    * Sinkron riwayat Tanya PII antar perangkat. Jumlah percakapan per akun
    * dibatasi supaya satu akun tidak menimbun sel Sheets tanpa ujung; isinya
@@ -251,6 +258,14 @@ const CHAT_HEADERS = [
   'createdAt', 'kind', 'subject', 'question', 'answer', 'provider', 'status'
 ];
 /**
+ * Pesan langsung antar kader. `obrolan` adalah kunci pasangan yang diurutkan,
+ * sehingga kedua kader membaca percakapan yang sama. `dibaca` diisi penerima;
+ * `status` dipakai bila pesan perlu ditarik tanpa menggeser baris lain.
+ */
+const CHAT_KADER_HEADERS = [
+  'id', 'obrolan', 'dari', 'kepada', 'isi', 'createdAt', 'dibaca', 'status'
+];
+/**
  * Akun kader: identitas login di kolom depan, profil sosial di kolom belakang.
  * Kolom baru hanya boleh ditambahkan di ujung karena setup() menambal sheet yang
  * sudah berisi data tanpa pernah menggeser susunan yang ada.
@@ -368,6 +383,7 @@ const SHEET_SCHEMA = [
   [APP.SHEET_LETTERS, LETTER_HEADERS],
   [APP.SHEET_SESSIONS, SESSION_HEADERS],
   [APP.SHEET_CHAT, CHAT_HEADERS],
+  [APP.SHEET_CHAT_KADER, CHAT_KADER_HEADERS],
   [APP.SHEET_STANDARDS, STANDARD_HEADERS],
   [APP.SHEET_KADERS, KADER_HEADERS],
   [APP.SHEET_REACTIONS, REACTION_HEADERS],
@@ -827,6 +843,7 @@ const KESEHATAN_LABEL = {
   Letters: 'surat antar tingkatan',
   Sessions: 'sesi masuk',
   Chat: 'percakapan Tanya PII',
+  ChatKader: 'pesan antar kader',
   Standards: 'standar keaktifan',
   Kaders: 'akun kader',
   Reactions: 'tanda suka',
@@ -970,6 +987,10 @@ function doPost(event) {
       // ditangkap lebih dulu, jadi cabang ini hanya milik sinkron riwayat yang
       // selalu memerlukan akun kader, pengurus, atau admin di threadAksi_.
       data = threadAksi_(action, body);
+    } else if (action.indexOf('dm') === 0) {
+      // Pesan langsung antar kader. Sesi kader diperiksa di dmAksi_, bukan di
+      // sini, supaya admin/lembaga tidak jatuh ke jalur adminAction_.
+      data = dmAksi_(action, body);
     } else if (action.indexOf('notif') === 0) {
       // Kotak kabar internal: memakai sesi yang sudah ada (kader, lembaga, admin)
       // dan hanya membuka kotak milik aktor itu sendiri.
@@ -5640,6 +5661,9 @@ const RATE_RULES = {
   'pustaka-baca': { limit: 40, window: 60 },
   'pustaka-konteks': { limit: 30, window: 60 },
   'notif-baca': { limit: 60, window: 60 },
+  'dm-baca': { limit: 60, window: 60 },
+  'dm-tulis': { limit: 20, window: 300 },
+  'dm-tulis-ip': { limit: 80, window: 600 },
   'chat': { limit: 6, window: 60 },
   'feed-list': { limit: 60, window: 60 },
   'feed-post': { limit: 20, window: 300 },
@@ -8213,6 +8237,185 @@ function kaderAksi_(action, body) {
   if (action === 'kaderUnggah') return kaderUnggah_(body);
   if (action === 'kaderProfilSimpan') return kaderSimpan_(body);
   throw new Error('Aksi profil kader tidak dikenal.');
+}
+
+/* ------------------------------------------- pesan langsung antar kader */
+
+function dmAksi_(action, body) {
+  if (action === 'dmList') return dmDaftar_(body);
+  if (action === 'dmThread') return dmObrolan_(body);
+  if (action === 'dmSend') return dmKirim_(body);
+  if (action === 'dmRead') return dmTandai_(body);
+  throw new Error('Aksi pesan tidak dikenal.');
+}
+
+/** DM memakai sesi kader biasa; identitas tidak pernah diambil dari body. */
+function dmActor_(body) {
+  const actor = actorOf_(body && body.token);
+  if (actor.kind !== 'kader') throw new Error('Pesan langsung hanya untuk akun kader.');
+  return actor;
+}
+
+function dmKunci_(a, b) {
+  return [String(a), String(b)].sort().join('|');
+}
+
+function dmOrang_(id) {
+  const kader = findRow_(APP.SHEET_KADERS, String(id || '').trim().slice(0, 64));
+  if (!kader) return null;
+  return {
+    id: String(kader.id),
+    key: 'k:' + String(kader.id),
+    name: cleanText_(kader.name) || 'Kader PII',
+    username: cleanText_(kader.username),
+    picture: safeUrl_(kader.picture)
+  };
+}
+
+function dmTarget_(body, actor) {
+  const target = dmOrang_(body && body.kaderId);
+  if (!target) throw new Error('Penerima pesan tidak dikenal.');
+  if (target.key === actor.key) throw new Error('Tidak bisa mengirim pesan ke diri sendiri.');
+  return target;
+}
+
+function dmPasangan_(obrolan, actor) {
+  const bagian = String(obrolan || '').split('|');
+  if (bagian.length !== 2) return null;
+  const lawanKey = bagian[0] === actor.key ? bagian[1] : bagian[0];
+  if (!lawanKey || lawanKey === actor.key || lawanKey.indexOf('k:') !== 0) return null;
+  return dmOrang_(lawanKey.slice(2));
+}
+
+function dmPesanTampilan_(baris, actorKey) {
+  return {
+    id: String(baris.id),
+    isi: String(baris.isi || ''),
+    waktu: String(baris.createdAt || ''),
+    mine: String(baris.dari) === String(actorKey)
+  };
+}
+
+function dmBarisObrolan_(obrolan, batas) {
+  return rows_(APP.SHEET_CHAT_KADER)
+    .filter(function (baris) {
+      return String(baris.obrolan) === obrolan && String(baris.status || 'terkirim') !== 'hapus';
+    })
+    .sort(function (a, b) {
+      const awal = String(a.createdAt || '');
+      const akhir = String(b.createdAt || '');
+      if (awal === akhir) return 0;
+      return awal < akhir ? -1 : 1;
+    })
+    .slice(-batas);
+}
+
+function dmUrutTerbaru_(a, b) {
+  const awal = String(a.waktu || '');
+  const akhir = String(b.waktu || '');
+  if (awal === akhir) return 0;
+  return awal < akhir ? 1 : -1;
+}
+
+/** Daftar percakapan memakai pesan terakhir dan hitungan belum dibaca milik actor. */
+function dmDaftar_(body) {
+  const actor = dmActor_(body);
+  throttle_('dm-baca', actor.key);
+  const grup = {};
+  rows_(APP.SHEET_CHAT_KADER).forEach(function (baris) {
+    if (String(baris.status || 'terkirim') === 'hapus') return;
+    if (String(baris.dari) !== actor.key && String(baris.kepada) !== actor.key) return;
+    const obrolan = String(baris.obrolan || '');
+    (grup[obrolan] || (grup[obrolan] = [])).push(baris);
+  });
+
+  const daftar = Object.keys(grup).map(function (obrolan) {
+    const lawan = dmPasangan_(obrolan, actor);
+    if (!lawan) return null;
+    const baris = grup[obrolan].slice().sort(function (a, b) {
+      const awal = String(a.createdAt || '');
+      const akhir = String(b.createdAt || '');
+      if (awal === akhir) return 0;
+      return awal < akhir ? -1 : 1;
+    });
+    const terakhir = baris[baris.length - 1];
+    return {
+      id: lawan.id,
+      name: lawan.name,
+      username: lawan.username,
+      picture: lawan.picture,
+      last: cleanText_(terakhir.isi).slice(0, APP.DM_PESAN_MAX),
+      waktu: String(terakhir.createdAt || ''),
+      belum: baris.filter(function (item) {
+        return String(item.kepada) === actor.key && !String(item.dibaca);
+      }).length
+    };
+  }).filter(Boolean).sort(dmUrutTerbaru_);
+
+  return {
+    daftar: daftar.slice(0, APP.DM_BATAS_TAMPIL),
+    belum: daftar.reduce(function (jumlah, item) { return jumlah + item.belum; }, 0)
+  };
+}
+
+function dmObrolan_(body) {
+  const actor = dmActor_(body);
+  throttle_('dm-baca', actor.key);
+  const target = dmTarget_(body, actor);
+  const obrolan = dmKunci_(actor.key, target.key);
+  const batas = Math.min(APP.DM_BATAS_TAMPIL, Math.max(10, Number(body.batas) || APP.DM_BATAS_TAMPIL));
+  return {
+    kader: {
+      id: target.id, name: target.name,
+      username: target.username, picture: target.picture
+    },
+    pesan: dmBarisObrolan_(obrolan, batas).map(function (baris) {
+      return dmPesanTampilan_(baris, actor.key);
+    }),
+    waktu: Date.now()
+  };
+}
+
+function dmKirim_(body) {
+  const actor = dmActor_(body);
+  throttle_('dm-tulis', actor.key);
+  throttle_('dm-tulis-ip', clientIp_(body));
+  const target = dmTarget_(body, actor);
+  const isi = cleanText_(body && body.isi).trim().slice(0, APP.DM_PESAN_MAX);
+  if (!isi) throw new Error('Isi pesan wajib diisi.');
+
+  const id = 'dm-' + Utilities.getUuid();
+  const dibuat = new Date().toISOString();
+  sheet_(APP.SHEET_CHAT_KADER).appendRow([
+    id, dmKunci_(actor.key, target.key), actor.key, target.key, isi, dibuat, '', 'terkirim'
+  ]);
+  notifSosial_(target.key, actor, {
+    jenis: 'pesan',
+    judul: 'Pesan baru dari ' + actor.name,
+    isi: isi.slice(0, NOTIF_ISI_MAX),
+    tautan: 'feed.html?chat=' + encodeURIComponent(actor.id),
+    targetType: 'dm',
+    targetId: id,
+    grupKunci: 'pesan:' + dmKunci_(actor.key, target.key),
+    id: 'notif-dm-' + id + '-' + target.key
+  });
+  return { pesan: { id: id, isi: isi, waktu: dibuat, mine: true } };
+}
+
+function dmTandai_(body) {
+  const actor = dmActor_(body);
+  throttle_('dm-baca', actor.key);
+  const target = dmTarget_(body, actor);
+  const obrolan = dmKunci_(actor.key, target.key);
+  const sekarang = new Date().toISOString();
+  let ditandai = 0;
+  rows_(APP.SHEET_CHAT_KADER).forEach(function (baris) {
+    if (String(baris.obrolan) !== obrolan) return;
+    if (String(baris.kepada) !== actor.key || String(baris.dibaca)) return;
+    setCellsById_(APP.SHEET_CHAT_KADER, String(baris.id), { dibaca: sekarang });
+    ditandai += 1;
+  });
+  return { ditandai: ditandai };
 }
 
 /* ------------------------------------------------- notifikasi internal */
