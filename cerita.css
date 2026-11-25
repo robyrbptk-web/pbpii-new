@@ -1274,3 +1274,181 @@ body.cerita-terkunci {
 .feed-orang-ident:hover .feed-orang-isi b {
   color: var(--blue);
 }
+
+/* ------------------------------------------------------------- story teks */
+
+.cerita-teks {
+  --cerita-warna: #6d5dfc;
+  position: relative;
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: clamp(24px, 6vw, 64px);
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 18% 12%, rgb(255 255 255 / 24%), transparent 46%),
+    linear-gradient(160deg, var(--cerita-warna), #10142b 145%);
+  color: #fff;
+}
+
+.cerita-teks p {
+  margin: 0;
+  max-width: min(90%, 24ch);
+  font-size: clamp(1.25rem, 5vw, 2.15rem);
+  font-weight: 750;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+  text-shadow: 0 2px 14px rgb(0 0 0 / 28%);
+}
+
+.cerita-teks[hidden],
+.cerita-teks-form[hidden] {
+  display: none !important;
+}
+
+.cerita-panggung.is-teks .cerita-badan {
+  background: #10142b;
+}
+
+.cerita-panggung.is-teks .cerita-sisi {
+  display: none;
+}
+
+/* Composer teks memakai seluruh ruang bawah: padding mobile lama menyisakan
+   54px dan membuat kolom input melewati bawah layar. */
+.cerita-panggung.is-teks .cerita-bawah,
+.cerita-panggung[data-tampilan="mobile"].is-teks .cerita-bawah {
+  max-height: min(58%, 420px);
+  padding-top: 10px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  background: linear-gradient(0deg, #0f1424 0%, rgb(15 20 36 / 94%) 72%, transparent 100%);
+}
+
+.cerita-teks-form {
+  box-sizing: border-box;
+  display: grid;
+  gap: 9px;
+  width: 100%;
+  max-height: 46dvh;
+  overflow-y: auto;
+  padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid rgb(255 255 255 / 14%);
+  background: #0f1424;
+  color: #fff;
+}
+
+.cerita-teks-label {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #b9d7ef;
+}
+
+.cerita-teks-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 74px;
+  max-height: 120px;
+  resize: vertical;
+  padding: 12px 14px;
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 14px;
+  background: rgb(255 255 255 / 9%);
+  color: #fff;
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.cerita-teks-form textarea::placeholder {
+  color: rgb(255 255 255 / 58%);
+}
+
+.cerita-teks-form textarea:focus {
+  outline: 2px solid #7fd4ff;
+  outline-offset: 1px;
+}
+
+.cerita-teks-warna {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cerita-teks-warna button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 2px solid rgb(255 255 255 / 35%);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.cerita-teks-warna button.is-aktif {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px #7fd4ff;
+}
+
+.cerita-teks-hitung {
+  margin: 0;
+  color: rgb(255 255 255 / 62%);
+  font-size: 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cerita-teks-aksi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cerita-teks-aksi button {
+  flex: 1 1 auto;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 10%);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cerita-teks-aksi button.is-utama {
+  border-color: #7fd4ff;
+  background: #17649a;
+}
+
+.cerita-teks-aksi button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.cerita-panggung[data-tampilan="mobile"] .cerita-teks p {
+  max-width: 88%;
+  font-size: clamp(1.2rem, 7vw, 1.85rem);
+}
+
+.cerita-panggung[data-tampilan="mobile"] .cerita-teks-form {
+  padding-inline: 14px;
+}
+
+@media (max-width: 380px) {
+  .cerita-teks-warna button {
+    width: 26px;
+    height: 26px;
+  }
+
+  .cerita-teks-aksi button {
+    min-height: 38px;
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+}

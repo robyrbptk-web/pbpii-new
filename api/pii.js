@@ -34,7 +34,7 @@ const WRITE_ACTIONS = new Set([
   'kaderRegister', 'eventLike', 'eventComment', 'uploadImage', 'orgUploadImage', 'orgUploadLetterImage',
   'feedUpload', 'feedPost', 'feedEdit', 'feedDelete', 'feedLike', 'feedComment', 'feedRepost', 'feedBookmark', 'feedFollow',
   'feedTakeDown', 'feedRestore', 'feedModerateComment', 'ceritaTurunkan',
-  'kaderProfilSimpan', 'ceritaHapus', 'ceritaLihat', 'ceritaSuka', 'ceritaBalas',
+  'kaderProfilSimpan', 'ceritaTeks', 'ceritaHapus', 'ceritaLihat', 'ceritaSuka', 'ceritaBalas',
   'threadSimpan', 'threadHapus', 'dmSend', 'dmRead', 'notifRead'
 ]);
 

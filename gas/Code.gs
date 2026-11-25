@@ -10,7 +10,7 @@
  * 4. Deploy sebagai Web App, execute as Me, access Anyone.
  * 5. Cek versi yang sedang melayani lewat doGet atau action "health".
  */
-const BACKEND_VERSION = '2026-11-25.1';
+const BACKEND_VERSION = '2026-11-25.3';
 
 const APP = {
   SHEET_ARTICLES: 'Articles',
@@ -57,6 +57,8 @@ const APP = {
   CERITA_JAM: 24,
   CERITA_BATAS_AKTIF: 12,
   CERITA_CAPTION_MAX: 140,
+  /** Story teks ala WhatsApp: warna disimpan di kolom url, isi di caption. */
+  CERITA_TEKS_MAX: 280,
   /** Pesan langsung antar kader: satu baris satu pesan, isi dipangkas supaya
       tetap muat satu sel dan daftar tidak menimbun sel tanpa ujung. */
   DM_PESAN_MAX: 1000,
@@ -5677,6 +5679,7 @@ const RATE_RULES = {
   'kader-profil': { limit: 12, window: 600 },
   'kader-unggah': { limit: 30, window: 900 },
   'cerita-unggah': { limit: 20, window: 900 },
+  'cerita-teks': { limit: 20, window: 900 },
   'cerita-lihat': { limit: 120, window: 600 },
   'cerita-suka': { limit: 60, window: 600 },
   'cerita-balas': { limit: 30, window: 600 },
@@ -7849,7 +7852,7 @@ function ceritaSingkirkan_(sekarang) {
   baris.forEach(function (row) {
     const mati = timeOf_(row.kedaluarsa) <= sekarang || !kader[String(row.kaderId)];
     if (!mati) return;
-    buangBerkasDrive_(String(row.url || ''));
+    if (String(row.mime || '') !== 'text/plain') buangBerkasDrive_(String(row.url || ''));
     try {
       deleteRowById_(APP.SHEET_STORIES, row.id);
       ceritaBersihkanInteraksi_(row.id);
@@ -7891,7 +7894,7 @@ function ceritaKelompok_(actorKey, sekarang) {
     const mime = String(row.mime || '');
     grup.cerita.push({
       id: String(row.id),
-      gambar: feedTautanMedia_(row.url),
+      gambar: mime === 'text/plain' ? '' : feedTautanMedia_(row.url),
       mime: mime,
       video: mime.indexOf('video/') === 0,
       teks: mime === 'text/plain' ? cleanText_(row.caption).slice(0, APP.CERITA_TEKS_MAX) : '',
@@ -7917,8 +7920,12 @@ function ceritaHak_(actorKey, grup, token) {
   // tombol yang pasti ditolak ceritaUnggah_.
   const kader = actorKey.indexOf('k:') === 0;
   const peran = peranModeratorToken_(token);
+  const siap = kader && ceritaBaris_() !== null;
   return {
-    unggah: kader && driveSiap_() && ceritaBaris_() !== null,
+    // Kompatibel dengan panggilan lama: tombol umum tetap menyala untuk kader.
+    unggah: siap,
+    teks: siap,
+    foto: siap && driveSiap_(),
     batas: APP.CERITA_BATAS_AKTIF,
     sisa: milik ? Math.max(0, APP.CERITA_BATAS_AKTIF - milik.cerita.length) : APP.CERITA_BATAS_AKTIF,
     moderasi: Boolean(peran),
@@ -7934,6 +7941,66 @@ function ceritaDaftar_(body) {
     cerita: grup,
     jumlah: grup.reduce(function (total, item) { return total + item.cerita.length; }, 0),
     kemampuan: ceritaHak_(actorKey, grup, body.token)
+  };
+}
+
+/**
+ * Story teks: memakai lembar yang sama dengan story foto/video. Kolom url
+ * dipakai untuk warna latar, kolom caption untuk isi teks, sehingga tidak
+ * perlu migrasi lembar baru dan baris tetap dibaca ceritaKelompok_().
+ */
+function ceritaTeks_(body) {
+  const actor = actorOf_(body.token);
+  if (actor.kind !== 'kader') throw new Error('Story teks hanya untuk akun kader.');
+  throttle_('cerita-teks', actor.key);
+
+  const teks = cleanText_(body.teks).slice(0, APP.CERITA_TEKS_MAX);
+  if (!teks) throw new Error('Tulis teks story terlebih dahulu.');
+  const warna = /^#[0-9a-f]{6}$/i.test(String(body.warna || ''))
+    ? String(body.warna).toLowerCase()
+    : '#6d5dfc';
+
+  const sekarang = Date.now();
+  ceritaSingkirkan_(sekarang);
+  const semua = ceritaBaris_();
+  if (!semua) throw new Error('Story belum dapat dibuat. Coba beberapa saat lagi.');
+  const aktif = semua.filter(function (row) {
+    return String(row.kaderId) === String(actor.id) && ceritaHidup_(row, sekarang);
+  }).length;
+  if (aktif >= APP.CERITA_BATAS_AKTIF) {
+    throw new Error('Story Anda masih penuh (' + aktif + '). Hapus satu yang lama lebih dulu.');
+  }
+
+  const createdAt = new Date(sekarang).toISOString();
+  const kedaluarsa = new Date(sekarang + APP.CERITA_JAM * 3600 * 1000).toISOString();
+  const id = Utilities.getUuid();
+  sheet_(APP.SHEET_STORIES).appendRow([
+    id, actor.id, actor.key, warna, 'text/plain',
+    teks, createdAt, kedaluarsa, 'published'
+  ]);
+
+  if (!findRow_(APP.SHEET_STORIES, id)) throw new Error('Story gagal disimpan. Coba lagi.');
+  notifSebut_(teks, actor, {
+    judul: actor.name + ' menyebut Anda di story',
+    isi: teks,
+    tautan: 'feed.html?cerita=' + id,
+    targetType: 'story', targetId: id,
+    grupKunci: 'sebutan:story:' + id,
+    id: 'notif-sebut-story-' + id
+  });
+  return {
+    cerita: {
+      id: id,
+      gambar: '',
+      mime: 'text/plain',
+      video: false,
+      teks: teks,
+      warna: warna,
+      keterangan: '',
+      createdAt: createdAt,
+      kedaluarsa: timeOf_(kedaluarsa)
+    },
+    sisa: Math.max(0, APP.CERITA_BATAS_AKTIF - aktif - 1)
   };
 }
 
@@ -8012,7 +8079,7 @@ function ceritaHapus_(body) {
   if (String(baris.actorKey) !== actor.key) {
     throw new Error('Cerita hanya dapat dihapus oleh pemiliknya.');
   }
-  buangBerkasDrive_(String(baris.url || ''));
+  if (String(baris.mime || '') !== 'text/plain') buangBerkasDrive_(String(baris.url || ''));
   deleteRowById_(APP.SHEET_STORIES, baris.id);
   ceritaBersihkanInteraksi_(baris.id);
   return { deleted: true, id: String(baris.id) };
@@ -8224,6 +8291,7 @@ function ceritaDetail_(body) {
 
 function ceritaAksi_(action, body) {
   if (action === 'ceritaList') return ceritaDaftar_(body);
+  if (action === 'ceritaTeks') return ceritaTeks_(body);
   if (action === 'ceritaUnggah') return ceritaUnggah_(body);
   if (action === 'ceritaHapus') return ceritaHapus_(body);
   if (action === 'ceritaTurunkan') return ceritaTurunkan_(body);

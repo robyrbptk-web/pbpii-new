@@ -411,26 +411,7 @@ body:not(.aplikasi) .source-note {
   color: var(--pii-slate);
 }
 
-/* body:not(.aplikasi) .greeting-section {
-  background: linear-gradient(135deg, #F5F8FC 0%, #EDF5FB 52%, #F7FAFD 100%);
-}
-  
-body:not(.aplikasi) .greeting-copy {
-  border-color: #D3E3EF;
-  border-radius: var(--pii-radius);
-  background: rgba(255, 255, 255, .82);
-  box-shadow: var(--pii-shadow-sm);
-}
- 
-body:not(.aplikasi) .greeting-copy h2 {
-  color: var(--pii-navy);
-  font-weight: 850;
-  letter-spacing: -.03em;
-}
- 
-body:not(.aplikasi) .greeting-text {
-  color: #42536A;
-}
+/* Aturan sambutan lama sengaja tidak dipakai. Desain baru ada di styles.css. */
 
 body:not(.aplikasi) .teaser-next strong {
   color: var(--pii-electric);
@@ -1489,6 +1470,8 @@ body:not(.aplikasi) .eco-row:hover .eco-arrow {
    Lapisan ini datang paling akhir supaya aturan lama tidak
    mengembalikan latar polos atau kartu naskah tanpa bantalan.
    ============================================================ */
+/* Lapisan landing v88 untuk sambutan tidak dipakai lagi; aturan terakhir di
+   styles.css yang menentukan tampilan sambutan. */
 /* body:not(.aplikasi) #sambutan.greeting-section {
   border-top: 3px solid var(--pii-electric);
   background: radial-gradient(120% 150% at 12% 0%, #ffffff 0%, #f4f9fd 44%, #e3eff8 100%);
@@ -1520,4 +1503,4 @@ body:not(.aplikasi) #sambutan .greeting-copy::before {
   body:not(.aplikasi) #sambutan .greeting-copy {
     padding: 14px 16px 16px;
   }
-}
+} */

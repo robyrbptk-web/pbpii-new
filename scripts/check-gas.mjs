@@ -2342,6 +2342,45 @@ check('interaksi Story ikut dibersihkan saat Story dihapus', [
   rowsOf('Comments').some((row) => row.targetType === 'story' && row.eventId === ID_CERITA_VIDEO)
 ], [false, false, false]);
 
+/* Story teks ala WhatsApp memakai lembar Stories yang sama, tanpa berkas Drive. */
+const IP_TEKS = '203.0.113.176';
+check('story teks punya pembatas laju sendiri', !!gas.RATE_RULES['cerita-teks'], true);
+check('batas panjang story teks sesuai desain', gas.APP.CERITA_TEKS_MAX, 280);
+check('pengurus tidak boleh membuat story teks',
+  request({ action: 'ceritaTeks', token: 'ses-pd', teks: 'Halo', ip: IP_TEKS }).error,
+  'Story teks hanya untuk akun kader.');
+const ceritaTeks = request({
+  action: 'ceritaTeks', token: 'ses-rozak', teks: 'x'.repeat(400), warna: '#0f9d58', ip: IP_TEKS
+});
+check('kader dapat membuat story teks', ceritaTeks.ok, true);
+check('story teks memotong isi sampai batas', ceritaTeks.data.cerita.teks.length, gas.APP.CERITA_TEKS_MAX);
+check('story teks memakai mime text/plain', ceritaTeks.data.cerita.mime, 'text/plain');
+check('warna story teks tersimpan', ceritaTeks.data.cerita.warna, '#0f9d58');
+check('story teks tidak punya berkas gambar', ceritaTeks.data.cerita.gambar, '');
+check('story teks ikut kedaluarsa sehari',
+  Math.round((ceritaTeks.data.cerita.kedaluarsa - Date.now()) / 3600000), 24);
+check('baris story teks memakai kolom url untuk warna', (() => {
+  const baris = rowsOf('Stories').find((item) => item.id === ceritaTeks.data.cerita.id);
+  return [baris.url, baris.mime, baris.caption.length, baris.status];
+})(), ['#0f9d58', 'text/plain', gas.APP.CERITA_TEKS_MAX, 'published']);
+const daftarTeks = request({ action: 'ceritaList', token: 'ses-rozak', ip: IP_TEKS });
+check('story teks tampil di lingkaran dengan teks dan warna', (() => {
+  const grup = daftarTeks.data.cerita.find((item) => item.kaderId === 'kader-rozak');
+  const item = grup.cerita.find((entry) => entry.id === ceritaTeks.data.cerita.id);
+  return [item.teks.length, item.warna, item.keterangan, item.mime];
+})(), [gas.APP.CERITA_TEKS_MAX, '#0f9d58', '', 'text/plain']);
+const ceritaCadangan = request({
+  action: 'ceritaTeks', token: 'ses-kuota', teks: 'Warna cadangan.', warna: 'merah', ip: '203.0.113.177'
+});
+check('warna di luar palet diganti bawaan', ceritaCadangan.data.cerita.warna, '#6d5dfc');
+check('menghapus story teks tidak menyentuh Drive', (() => {
+  const sebelum = driveFiles.length;
+  const hasil = request({ action: 'ceritaHapus', token: 'ses-rozak', id: ceritaTeks.data.cerita.id, ip: '203.0.113.178' });
+  return [hasil.ok, driveFiles.length === sebelum,
+    rowsOf('Stories').some((row) => row.id === ceritaTeks.data.cerita.id)];
+})(), [true, true, false]);
+request({ action: 'ceritaHapus', token: 'ses-kuota', id: ceritaCadangan.data.cerita.id, ip: '203.0.113.179' });
+
 // --------------------------------------------------- riwayat lintas perangkat
 
 check('setup mengenal sheet riwayat', gas.SHEET_SCHEMA.some((entry) => entry[0] === 'Threads'), true);

@@ -15,6 +15,8 @@
   const BATAS_BERKAS = 3 * 1024 * 1024;
   const KAPASITAS = 1400;
   const KETERANGAN_MAX = 140;
+  const TEKS_MAX = 280;
+  const WARNA_TEKS = ['#6d5dfc', '#0f6fd6', '#0f9d58', '#d81b60', '#f57600', '#102f50'];
   const KUNCI_LIHAT = 'pbpii_cerita_dilihat';
   /* Tablet portrait ikut pengalaman mobile; tablet landscape dan desktop memakai
      penonton lebar. Satu daftar Story dipakai kedua tampilan, jadi tidak ada
@@ -270,6 +272,7 @@
   let sebelumCerita = null;
   let videoAktif = false;
   let notifPemroses = null;
+  let warnaTeks = WARNA_TEKS[0];
   /* Detail cerita diingat selama halaman terbuka; tayang dicatat sekali per id. */
   let detailCache = new Map();
   let detailUrutan = 0;
@@ -307,6 +310,7 @@
         <button class="cerita-sisi cerita-sisi-kiri" type="button" data-kiri aria-label="Cerita sebelumnya"></button>
         <img class="cerita-foto" data-foto alt="" referrerpolicy="no-referrer">
         <video class="cerita-video" data-video playsinline preload="metadata" hidden></video>
+        <div class="cerita-teks" data-teks hidden><p data-teks-isi></p></div>
         <button class="cerita-sisi cerita-sisi-kanan" type="button" data-kanan aria-label="Cerita berikutnya"></button>
       </div>
       <footer class="cerita-bawah">
@@ -342,6 +346,19 @@
           <input type="text" maxlength="140" placeholder="Tulis catatan singkat… (opsional)" data-catatan>
           <button type="button" data-kirim>Bagikan</button>
         </div>
+        <form class="cerita-teks-form" data-teks-form hidden>
+          <label class="cerita-teks-label" for="ceritaTeksInput">Story teks</label>
+          <textarea id="ceritaTeksInput" data-teks-input rows="4" maxlength="${TEKS_MAX}" placeholder="Tulis sesuatu…" aria-label="Isi story teks"></textarea>
+          <div class="cerita-teks-warna" data-teks-warna aria-label="Warna latar story">
+            ${WARNA_TEKS.map((warna) => `<button type="button" data-warna="${warna}" style="background:${warna}" aria-label="Pilih warna ${warna}"${warna === warnaTeks ? ' class="is-aktif"' : ''}></button>`).join('')}
+          </div>
+          <p class="cerita-teks-hitung" data-teks-hitung>0/${TEKS_MAX}</p>
+          <div class="cerita-teks-aksi">
+            <button type="button" data-teks-foto>Foto/Video</button>
+            <button type="button" data-teks-batal>Batal</button>
+            <button type="submit" class="is-utama" data-teks-kirim>Bagikan</button>
+          </div>
+        </form>
         <div class="cerita-kancing" data-kancing hidden>
           <button type="button" data-tambah>+ Tambah cerita</button>
           <button type="button" data-hapus>Hapus cerita ini</button>
@@ -372,6 +389,11 @@
       event.preventDefault();
       kirimBalasan();
     });
+    akar.querySelector('[data-teks-form]').addEventListener('submit', (event) => {
+      event.preventDefault();
+      kirimTeks();
+    });
+    akar.querySelector('[data-teks-input]').addEventListener('input', perbaruiTeks);
     document.body.appendChild(akar);
     panggung = akar;
     return akar;
@@ -394,8 +416,9 @@
     notifPemroses = null;
     if (panggung) {
       hentikanVideo();
+      akhiriTeks();
       panggung.hidden = true;
-      panggung.classList.remove('is-pratayang', 'is-galat');
+      panggung.classList.remove('is-pratayang', 'is-galat', 'is-teks');
       cari('[data-foto]').removeAttribute('src');
       cari('[data-ket]').textContent = '';
       cari('[data-toast]').hidden = true;
@@ -408,6 +431,8 @@
       cari('[data-balas-teks]').value = '';
       cari('[data-menu-pop]').hidden = true;
       cari('[data-emoji-panel]').hidden = true;
+      cari('[data-teks]').hidden = true;
+      cari('[data-teks-form]').hidden = true;
     }
     document.documentElement.classList.remove('cerita-terkunci');
     document.body.classList.remove('cerita-terkunci');
@@ -826,14 +851,23 @@
     cari('[data-balas-form]').hidden = false;
     cari('[data-balas-note]').hidden = true;
     cari('[data-penonton-panel]').hidden = true;
-    const video = Boolean(cerita.video) || /^video\//i.test(String(cerita.mime || ''));
+    const teks = String(cerita.mime || '') === 'text/plain' || Boolean(cerita.teks);
+    const video = !teks && (Boolean(cerita.video) || /^video\//i.test(String(cerita.mime || '')));
     const foto = cari('[data-foto]');
     hentikanVideo();
     if (pemroses) {
       clearTimeout(pemroses);
       pemroses = null;
     }
-    if (video) {
+    cari('[data-teks]').hidden = !teks;
+    if (teks) {
+      foto.hidden = true;
+      cari('[data-video]').hidden = true;
+      cari('[data-suara]').hidden = true;
+      aturWarnaTeks(cerita.warna || WARNA_TEKS[0]);
+      cari('[data-teks-isi]').textContent = cerita.teks || '';
+      siapBatang(grup);
+    } else if (video) {
       pasangVideo(cerita, grup);
     } else {
       foto.hidden = false;
@@ -1001,6 +1035,101 @@
       .catch(() => null);
   }
 
+  function aturWarnaTeks(warna) {
+    warnaTeks = /^#[0-9a-f]{6}$/i.test(String(warna || '')) ? String(warna).toLowerCase() : WARNA_TEKS[0];
+    const layar = cari('[data-teks]');
+    if (layar) layar.style.setProperty('--cerita-warna', warnaTeks);
+    panggung?.querySelectorAll('[data-warna]').forEach((tombol) => {
+      tombol.classList.toggle('is-aktif', String(tombol.dataset.warna || '').toLowerCase() === warnaTeks);
+      tombol.setAttribute('aria-pressed', String(tombol.classList.contains('is-aktif')));
+    });
+  }
+
+  function perbaruiTeks() {
+    const input = cari('[data-teks-input]');
+    if (!input) return;
+    const isi = input.value.slice(0, TEKS_MAX);
+    cari('[data-teks-isi]').textContent = isi;
+    cari('[data-teks-hitung]').textContent = isi.length + '/' + TEKS_MAX;
+    const kirim = cari('[data-teks-kirim]');
+    if (kirim) kirim.disabled = !isi.trim();
+  }
+
+  function akhiriTeks() {
+    if (!panggung) return;
+    panggung.classList.remove('is-teks');
+    cari('[data-teks]').hidden = true;
+    cari('[data-teks-form]').hidden = true;
+    const input = cari('[data-teks-input]');
+    if (input) input.value = '';
+    perbaruiTeks();
+  }
+
+  function bukaTeks() {
+    if (!window.PBPIIAkun?.requireAccount) return;
+    Promise.resolve(window.PBPIIAkun.requireAccount('Masuk sebagai kader untuk membuat story teks.'))
+      .then((akun) => {
+        if (!akun) return;
+        if (panggung?.classList.contains('is-pratayang')) akhiriPratayang();
+        akhiriTeks();
+        hentikanVideo();
+        bukaPanggung();
+        panggung.classList.add('is-teks');
+        panggung.classList.remove('is-pratayang', 'is-galat');
+        const foto = cari('[data-foto]');
+        foto.hidden = true;
+        foto.removeAttribute('src');
+        foto.onerror = null;
+        cari('[data-video]').hidden = true;
+        cari('[data-suara]').hidden = true;
+        cari('[data-teks]').hidden = false;
+        cari('[data-teks-form]').hidden = false;
+        cari('[data-kancing]').hidden = true;
+        cari('[data-menu]').hidden = true;
+        cari('[data-menu-pop]').hidden = true;
+        cari('[data-interaksi]').hidden = true;
+        cari('[data-cepat]').hidden = true;
+        cari('[data-balas-form]').hidden = true;
+        cari('[data-balasan-list]').hidden = true;
+        cari('[data-ket]').textContent = '';
+        cari('[data-batang]').innerHTML = '<i class="cerita-batang-satu"><b></b></i>';
+        cari('[data-ava]').innerHTML = wajah(sayaKini());
+        cari('[data-nama]').textContent = 'Story teks baru';
+        cari('[data-user]').textContent = '';
+        cari('[data-sisa]').textContent = 'Hilang dalam 24 jam';
+        aturWarnaTeks(warnaTeks);
+        cari('[data-teks-input]').value = '';
+        perbaruiTeks();
+        cari('[data-teks-input]').focus();
+      })
+      .catch(() => null);
+  }
+
+  async function kirimTeks() {
+    const input = cari('[data-teks-input]');
+    const teks = String(input?.value || '').replace(/\s+/g, ' ').trim().slice(0, TEKS_MAX);
+    if (!teks) return galat('Tulis teks story terlebih dahulu.');
+    const tombol = cari('[data-teks-kirim]');
+    tombol.disabled = true;
+    tombol.textContent = 'Mengirim…';
+    try {
+      await api({ action: 'ceritaTeks', token: tokenSaya(), teks, warna: warnaTeks });
+      akhiriTeks();
+      kabari('unggah');
+      await muatLingkaran();
+      const index = daftar.findIndex((item) => item.sendiri);
+      if (index >= 0) buka(index);
+      else tutupPanggung({ muatUlang: false });
+    } catch (error) {
+      akhiriTeks();
+      galat(error.message || 'Story teks belum berhasil dibagikan.');
+    } finally {
+      tombol.disabled = false;
+      tombol.textContent = 'Bagikan';
+      perbaruiTeks();
+    }
+  }
+
   async function tataPratayang(file) {
     const videoFile = /^video\//i.test(file.type) || /\.(mp4|webm)$/i.test(file.name);
     const label = videoFile ? 'Video' : 'Foto';
@@ -1018,6 +1147,7 @@
     pratayang = dataUrl;
     pratayangVideo = videoFile;
     bukaPanggung();
+    akhiriTeks();
     panggung.classList.add('is-pratayang');
     panggung.classList.remove('is-galat');
     if (pemroses) {
@@ -1074,6 +1204,7 @@
   function galat(message) {
     bukaPanggung();
     if (panggung.classList.contains('is-pratayang')) akhiriPratayang();
+    akhiriTeks();
     hentikanVideo();
     panggung.classList.add('is-galat');
     cari('[data-batang]').innerHTML = '<i class="cerita-batang-satu"><b></b></i>';
@@ -1094,6 +1225,8 @@
     cari('[data-interaksi]').hidden = true;
     cari('[data-balas-form]').hidden = true;
     cari('[data-balasan-list]').hidden = true;
+    cari('[data-teks]').hidden = true;
+    cari('[data-teks-form]').hidden = true;
     return undefined;
   }
 
@@ -1206,12 +1339,12 @@
     const tambah = event.target.closest?.('[data-cerita-tambah]');
     if (tambah) {
       event.preventDefault();
-      return bukaUnggah();
+      return bukaTeks();
     }
     const cincin = event.target.closest?.('[data-cerita]');
     if (cincin && !panggung?.contains(cincin)) {
       event.preventDefault();
-      if (event.target.closest?.('.cerita-ring-plus')) return bukaUnggah();
+      if (event.target.closest?.('.cerita-ring-plus')) return bukaTeks();
       return buka(Number(cincin.dataset.cerita) || 0);
     }
     if (panggung?.hidden) return undefined;
@@ -1224,7 +1357,7 @@
     }
     if (dekat('[data-menu-tambah]')) {
       cari('[data-menu-pop]').hidden = true;
-      return bukaUnggah();
+      return bukaTeks();
     }
     if (dekat('[data-menu-hapus]')) {
       cari('[data-menu-pop]').hidden = true;
@@ -1308,7 +1441,16 @@
       jedaLanjut();
       return undefined;
     }
-    if (dekat('[data-tambah]')) return bukaUnggah();
+    if (dekat('[data-tambah]')) return bukaTeks();
+    if (dekat('[data-warna]')) {
+      aturWarnaTeks(dekat('[data-warna]').dataset.warna);
+      return undefined;
+    }
+    if (dekat('[data-teks-foto]')) {
+      akhiriTeks();
+      return bukaUnggah();
+    }
+    if (dekat('[data-teks-batal]')) return tutupPanggung();
     if (dekat('[data-kirim]')) return kirimCerita();
     if (dekat('[data-hapus]')) return hapusCerita();
     return undefined;
@@ -1403,6 +1545,7 @@
     bukaId,
     bukaSatu,
     unggah: bukaUnggah,
+    teks: bukaTeks,
     tutup: () => tutupPanggung(),
     sisaWaktu,
     sedangTayang: () => Boolean(panggung && !panggung.hidden)

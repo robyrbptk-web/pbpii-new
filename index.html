@@ -62,7 +62,6 @@
       <div class="greeting-grid">
         <div class="greeting-photo" id="chairPhotoWrap">
           <span class="greeting-ring" aria-hidden="true"></span>
-          <span class="greeting-frame" aria-hidden="true"></span>
           <img id="chairPhoto" alt="Ketua Umum PB PII" decoding="async" hidden>
           <b class="greeting-monogram" id="chairMonogram" aria-hidden="true">KP</b>
         </div>
@@ -87,10 +86,10 @@
              pemantau atau batas waktu: buka segera supaya foto Ketua Umum tidak
              pernah sempat tersembunyi, termasuk di layar ponsel. */
           if (sambutan) {
-          sambutan.classList.add('is-tampil');
-          document.getElementById('chairPhotoWrap').classList.add('is-tampil');
-          document.getElementById('chairCopy').classList.add('is-tampil');
-        }
+            sambutan.classList.add('is-tampil');
+            document.getElementById('chairPhotoWrap').classList.add('is-tampil');
+            document.getElementById('chairCopy').classList.add('is-tampil');
+          }
           try {
             var nama = localStorage.getItem('pbpii_ketum_nama') || '';
             var papan = document.getElementById('chairMonogram');
