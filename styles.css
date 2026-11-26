@@ -10809,6 +10809,301 @@ button,
 }
 
 /* ==========================================================================
+   Sambutan Ketua Umum — penyempurnaan akhir
+   Potret menjadi fokus, naskah dibuat lebih lega dan tidak selebar halaman.
+   Semua aturan di bawah sengaja datang paling akhir agar lapisan desain lama
+   tidak lagi menambah garis ganda atau tanda kutip yang menutupi judul.
+   ========================================================================== */
+
+.greeting-section {
+  position: relative;
+  display: block;
+  padding: clamp(48px, 6vw, 76px) max(5vw, 20px);
+  border-bottom: 1px solid #dce8f1;
+  background:
+    radial-gradient(78% 120% at 4% 0%, #ffffff 0%, rgb(255 255 255 / 0%) 58%),
+    linear-gradient(180deg, #f7fafc 0%, #edf4fa 100%);
+  scroll-margin-top: 92px;
+  overflow: hidden;
+}
+
+.greeting-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, .72fr) minmax(0, 1.28fr);
+  align-items: center;
+  gap: clamp(28px, 4.5vw, 64px);
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+#sambutan {
+  scroll-margin-top: 92px;
+}
+
+/* Grid sekarang punya kotak nyata; jangan sampai aturan transparansi lama
+   menahannya tidak terlihat saat pengguna meminta gerak dikurangi. */
+.greeting-animated .greeting-grid {
+  opacity: 1;
+}
+
+.greeting-copy {
+  position: relative;
+  max-width: 640px;
+  border-left: 0;
+  padding-left: 0;
+}
+
+/* Tanda kutip raksasa tidak dipakai: ruangnya lebih berguna untuk naskah. */
+.greeting-copy::before {
+  content: none;
+}
+
+.greeting-copy > * {
+  position: relative;
+  z-index: 1;
+}
+
+.greeting-copy .eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+  color: #1763a6;
+  font-size: .74rem;
+  font-weight: 800;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+
+.greeting-copy .eyebrow::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 22px;
+  height: 3px;
+  border-radius: 999px;
+  background: #1763a6;
+}
+
+.greeting-copy h2 {
+  margin: 0;
+  color: #0d2c48;
+  font-size: clamp(1.75rem, 2.8vw, 2.45rem);
+  font-weight: 850;
+  line-height: 1.12;
+  letter-spacing: -.025em;
+  text-wrap: balance;
+}
+
+/* Satu garis aksen saja; garis bawaan judul dimatikan. */
+.greeting-copy h2::after {
+  content: none;
+}
+
+.chair-rule {
+  display: block;
+  width: 44px;
+  height: 3px;
+  margin: 14px 0 12px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #1763a6, #7fd4ff);
+}
+
+.greeting-copy .role {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  margin: 0 0 18px;
+  padding: 4px 11px;
+  border: 1px solid #d3e3ef;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 78%);
+  color: #3e5c75;
+  font-size: .72rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.greeting-text {
+  max-width: 62ch;
+  margin: 0;
+  color: #40556b;
+  font-size: clamp(.98rem, 1.15vw, 1.06rem);
+  line-height: 1.82;
+  text-wrap: pretty;
+}
+
+.greeting-photo {
+  position: relative;
+  display: grid;
+  width: min(100%, 318px);
+  min-height: 0;
+  margin-inline: auto;
+  padding: 10px;
+  border-radius: 26px;
+  place-items: center;
+  background: linear-gradient(155deg, #1763a6, #0b2138 58%, #103b60);
+  box-shadow: 0 24px 54px rgb(11 33 52 / 20%), 0 8px 20px rgb(11 33 52 / 10%);
+}
+
+/* Cincin tipis sebagai aksen: hanya garis 2px di tepi kartu, bukan kabut
+   cahaya yang menutupi latar. */
+.greeting-ring {
+  position: absolute;
+  inset: -2px;
+  padding: 2px;
+  border-radius: 28px;
+  background: conic-gradient(from 205deg, rgb(127 212 255 / 0%) 0 52%, rgb(127 212 255 / 62%) 70%, rgb(255 255 255 / 40%) 82%, rgb(127 212 255 / 0%) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: none;
+  pointer-events: none;
+}
+
+.greeting-photo img,
+.greeting-monogram {
+  position: relative;
+  width: 100%;
+  max-height: none;
+  aspect-ratio: 4 / 5;
+  border: 0;
+  border-radius: 18px;
+}
+
+.greeting-photo img {
+  display: block;
+  object-fit: cover;
+  object-position: center 16%;
+  background: #0b2138;
+  /* Bingkai sudah punya bayangannya sendiri; bayangan lama pada foto
+     meninggalkan lingkaran pucat di bawah potret. */
+  box-shadow: none;
+  animation: greetingSentosa 22s ease-in-out infinite alternate;
+}
+
+/* Kilau dan garis dalam tetap tipis supaya potret tidak terasa seperti poster. */
+.greeting-photo::after {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border-radius: 19px;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 18%);
+  pointer-events: none;
+}
+
+.greeting-photo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  background: linear-gradient(115deg, transparent 34%, rgb(255 255 255 / 22%) 48%, transparent 62%);
+  transform: translateX(-130%);
+  pointer-events: none;
+}
+
+@media (max-width: 1024px) {
+  .greeting-grid {
+    grid-template-columns: minmax(200px, .78fr) minmax(0, 1.22fr);
+    gap: clamp(26px, 4vw, 40px);
+  }
+
+  .greeting-photo {
+    width: min(100%, 270px);
+  }
+}
+
+@media (max-width: 680px) {
+  .greeting-section {
+    padding: 28px 18px 36px;
+  }
+
+  .greeting-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+    max-width: 520px;
+  }
+
+  .greeting-photo {
+    width: min(208px, 56vw);
+    padding: 8px;
+    border-radius: 22px;
+  }
+
+  .greeting-ring {
+    inset: -2px;
+    border-radius: 24px;
+  }
+
+  .greeting-photo img,
+  .greeting-monogram {
+    border-radius: 15px;
+  }
+
+  .greeting-photo::after {
+    inset: 6px;
+    border-radius: 16px;
+  }
+
+  .greeting-copy {
+    max-width: none;
+  }
+
+  .greeting-copy .eyebrow {
+    gap: 8px;
+    margin-bottom: 12px;
+    font-size: .69rem;
+    letter-spacing: .14em;
+  }
+
+  .greeting-copy .eyebrow::before {
+    width: 16px;
+  }
+
+  .greeting-copy h2 {
+    font-size: clamp(1.55rem, 7vw, 1.9rem);
+  }
+
+  .chair-rule {
+    width: 38px;
+    margin: 11px 0 10px;
+  }
+
+  .greeting-copy .role {
+    margin-bottom: 14px;
+    font-size: .68rem;
+  }
+
+  .greeting-text {
+    font-size: .98rem;
+    line-height: 1.78;
+  }
+}
+
+@media (max-width: 380px) {
+  .greeting-section {
+    padding-inline: 16px;
+  }
+
+  .greeting-photo {
+    width: min(190px, 58vw);
+  }
+
+  .greeting-copy h2 {
+    font-size: 1.5rem;
+  }
+
+  .greeting-text {
+    font-size: .95rem;
+    line-height: 1.75;
+  }
+}
+
+/* ==========================================================================
    Feed Kader — polesan wajah aplikasi sosial (Threads/X)
    Satu alur baca dari atas ke bawah: kepala ringkas, tab menempel, komposer
    selebar kolom, lalu kartu tanpa kotak pembungkus ganda.
