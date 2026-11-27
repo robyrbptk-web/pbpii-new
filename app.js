@@ -767,7 +767,8 @@ async function init() {
           value = 'MEMBENTUK PELAJAR, MENYIAPKAN PEMIMPIN MASA DEPAN.';
         }
       }
-      if (value) $(selector).textContent = value;
+      const target = $(selector);
+      if (value && target) target.textContent = value;
     });
     const siteName = String(settings.siteName || '').trim();
     // Judul halaman publik bukan milik aplikasi: AppLayout sudah menamai
