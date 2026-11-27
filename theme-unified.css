@@ -615,6 +615,168 @@ body.sit-console .gate {
   }
 }
 
+/* ------------------------------------------------------------- seluler */
+
+@media (max-width: 680px), (pointer: coarse) {
+  body:not(.sit-console)
+    input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]):not(.pii-hp):not(.hp),
+  body:not(.sit-console) select,
+  body:not(.sit-console) textarea {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
+  body.feed-page .feed-composer textarea,
+  body.feed-page .feed-cari input {
+    font-size: 16px;
+  }
+
+  body:not(.sit-console) input[type="file"] {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
+  body:not(.sit-console) .choice {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .feed-rail-open,
+  .feed-start-write,
+  .feed-side-close,
+  .feed-preview button,
+  .feed-kinds button,
+  .feed-composer-tools button,
+  .app-header .pbpii-notif,
+  .app-header .account-slot,
+  .app-taut,
+  .btn,
+  .chip,
+  .wp-tabs button,
+  .cerita-jeda,
+  .cerita-suara,
+  .cerita-tutup,
+  .cerita-kembali,
+  .cerita-menu {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .feed-rail-open,
+  .feed-start-write,
+  .feed-side-close,
+  .feed-preview button,
+  .app-header .pbpii-notif,
+  .cerita-jeda,
+  .cerita-suara,
+  .cerita-tutup,
+  .cerita-kembali,
+  .cerita-menu {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (max-width: 680px) {
+  .site-header {
+    padding-top: max(8px, env(safe-area-inset-top));
+    padding-right: max(18px, env(safe-area-inset-right));
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    padding-left: max(18px, env(safe-area-inset-left));
+  }
+
+  .menu-toggle {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .site-header nav a {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+  }
+
+  .site-header nav.open {
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+  }
+
+  .hero,
+  .acara-hero,
+  .ibadah-hero {
+    padding-right: max(20px, env(safe-area-inset-right));
+    padding-left: max(20px, env(safe-area-inset-left));
+  }
+
+  body > .wrap,
+  .feed-shell,
+  .feed-board,
+  .feed-col,
+  .feed-thread,
+  .panel,
+  .item {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  body > .wrap .card,
+  .panel,
+  .item,
+  .feed-card {
+    overflow-wrap: anywhere;
+  }
+
+  .form-grid,
+  .grid2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .panel,
+  .stat,
+  .item,
+  .card {
+    border-radius: 16px;
+  }
+
+  .feed-side {
+    padding-bottom: max(18px, env(safe-area-inset-bottom));
+  }
+
+  .modal-card,
+  .kader-dialog .modal-card {
+    max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 850px) {
+  .layout aside {
+    border-right: 0;
+    border-top: 1px solid var(--ui-line);
+    background: rgb(255 255 255 / 97%);
+  }
+}
+
+@media (max-width: 720px) {
+  body.sit-console .inp,
+  body.sit-console .city-pick select {
+    font-size: 16px;
+    min-height: 44px;
+    padding: 8px 10px;
+  }
+
+  body.sit-console button {
+    min-height: 44px;
+  }
+
+  body.sit-console .geobar {
+    height: auto;
+    min-height: 44px;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

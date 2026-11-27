@@ -1145,6 +1145,64 @@ button.auth-submit-ghost:hover {
   to { background-position: 200% 0; }
 }
 
+/* -------------------------------------------------- sentuhan & layar pendek */
+
+/* iOS tidak boleh memperbesar halaman saat isian disentuh, dan jari butuh
+   target minimal 44 px walaupun jendelanya pendek. */
+@media (pointer: coarse) {
+  .auth-input,
+  .auth-pass-wrap .auth-input {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
+  .auth-pass-wrap .auth-input {
+    padding-right: 84px;
+  }
+
+  button.auth-submit,
+  button.auth-submit-ghost,
+  .auth-toggle,
+  .auth-back {
+    min-height: 44px;
+  }
+
+  .auth-captcha {
+    zoom: 1;
+    min-height: 44px;
+  }
+}
+
+@media (max-height: 620px), (max-width: 600px) and (max-height: 720px) {
+  body {
+    place-items: start center;
+  }
+
+  .auth-input,
+  .auth-pass-wrap .auth-input {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
+  button.auth-submit,
+  button.auth-submit-ghost,
+  .auth-toggle {
+    min-height: 44px;
+  }
+}
+
+@media (max-height: 480px) {
+  .auth-input,
+  .auth-pass-wrap .auth-input {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
+  .auth-captcha {
+    zoom: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
