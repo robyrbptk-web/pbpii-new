@@ -154,6 +154,24 @@
       });
     }
 
+    // Aturan "Jenis berkas yang diterima" ikut ditegakkan di sisi peserta,
+    // bukan hanya sebagai atribut accept pada input file.
+    function terimaBerkas(field, file) {
+      const accept = String(field.accept || '').trim();
+      if (!accept) return true;
+      const name = String(file.name || '').toLowerCase();
+      const mime = String(file.type || '').toLowerCase();
+      const ext = name.indexOf('.') >= 0 ? '.' + name.split('.').pop() : '';
+      return accept.split(',').map((item) => item.trim().toLowerCase()).filter(Boolean).some((token) => {
+        if (token === '*/*') return true;
+        if (token.charAt(0) === '.') {
+          return ext === token || (token === '.jpg' && ext === '.jpeg') || (token === '.jpeg' && ext === '.jpg');
+        }
+        if (token.slice(-2) === '/*') return mime.indexOf(token.slice(0, -1)) === 0;
+        return mime === token;
+      });
+    }
+
     async function unggahLampiran(field, file) {
       const batas = Math.min(3, Math.max(1, Number(field.maxSizeMb) || 3)) * 1024 * 1024;
       if (file.size > batas) {
@@ -246,6 +264,11 @@
             }
             answers[field.id] = '';
           } else {
+            if (!terimaBerkas(field, file)) {
+              showFormMessage('Jenis berkas "' + field.label + '" harus ' + field.accept + '.');
+              control.focus();
+              return null;
+            }
             const batas = Math.min(3, Math.max(1, Number(field.maxSizeMb) || 3)) * 1024 * 1024;
             if (file.size > batas) {
               showFormMessage('Berkas "' + field.label + '" melebihi batas ' + Math.round(batas / 1024 / 1024) + ' MB.');

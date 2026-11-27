@@ -58,7 +58,7 @@
       const required = field.required ? '<span aria-hidden="true"> *</span>' : '';
       const batasMb = Math.min(3, Math.max(1, Number(field.maxSizeMb) || 3));
       const hint = field.type === 'file'
-        ? `<p class="hint">${field.help ? esc(field.help) + ' ' : ''}Unggah berkas maksimal ${batasMb} MB.</p>`
+        ? `<p class="hint">${field.help ? esc(field.help) + ' ' : ''}Unggah berkas ${field.accept ? '(' + esc(String(field.accept).replace(/,/g, ', ')) + ')' : ''} maksimal ${batasMb} MB.</p>`
         : field.help ? `<p class="hint">${esc(field.help)}</p>` : '';
       const disabled = options.disabled ? ' disabled' : '';
       const common = `data-field-id="${esc(field.id)}" data-field-type="${esc(field.type)}"`;
@@ -119,7 +119,16 @@
           ? `<div class="field"><label class="lbl">Batas karakter</label><input type="number" min="1" max="${field.type === 'paragraph' ? 4000 : 300}" data-prop="maxLength" value="${Number(field.maxLength) || 120}"></div>`
           : '';
         const fileProps = field.type === 'file'
-          ? `<div class="field full"><label class="lbl">Jenis berkas yang diterima</label><input data-prop="accept" maxlength="300" placeholder=".pdf,.jpg,.png,.doc,.docx" value="${esc(field.accept || '')}"></div>
+          ? `<div class="field full"><label class="lbl">Jenis berkas yang diterima</label>
+               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:7px">
+                 <button class="btn ghost" type="button" data-accept-preset=".jpg,.jpeg,.png" style="padding:6px 9px;min-height:32px;font-size:12px">Foto JPG/PNG</button>
+                 <button class="btn ghost" type="button" data-accept-preset=".pdf" style="padding:6px 9px;min-height:32px;font-size:12px">PDF</button>
+                 <button class="btn ghost" type="button" data-accept-preset=".pdf,.jpg,.jpeg,.png" style="padding:6px 9px;min-height:32px;font-size:12px">Foto + PDF</button>
+                 <button class="btn ghost" type="button" data-accept-preset=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.txt,.csv,.zip" style="padding:6px 9px;min-height:32px;font-size:12px">Semua</button>
+               </div>
+               <input data-prop="accept" maxlength="300" placeholder=".pdf,.jpg,.png" value="${esc(field.accept || '')}">
+               <p class="hint">Boleh diketik sendiri. Pisahkan dengan koma, misalnya <code>.jpg,.jpeg,.png</code>.</p>
+             </div>
              <div class="field"><label class="lbl">Ukuran maksimal</label><select data-prop="maxSizeMb">${[1, 2, 3].map((size) => `<option value="${size}"${(Number(field.maxSizeMb) || 3) === size ? ' selected' : ''}>${size} MB</option>`).join('')}</select></div>`
           : '';
         const locked = field.id === 'name';
@@ -177,6 +186,18 @@
         }
         paint();
       } else paintPreview();
+    });
+
+    list.addEventListener('click', (event) => {
+      const preset = event.target.closest('[data-accept-preset]');
+      if (!preset) return;
+      const card = preset.closest('[data-index]');
+      if (!card) return;
+      const field = items[Number(card.dataset.index)];
+      field.accept = preset.dataset.acceptPreset;
+      const input = card.querySelector('[data-prop="accept"]');
+      if (input) input.value = field.accept;
+      paintPreview();
     });
 
     host.addEventListener('click', (event) => {

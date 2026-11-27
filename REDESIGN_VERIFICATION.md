@@ -16,19 +16,23 @@ Tanggal: 27 November 2026
 |---|---|
 | `npm run bikin:inti` | `server/inti.cjs`: 9013 baris, 348 fungsi, 3 pola diperiksa |
 | `npm run check:gas` | LULUS, 790/790 kasus |
-| `node scripts/ceksb.mjs` | `ok:true`, `spreadsheetId:"supabase"`, `masalah:[]`, versi `2026-11-27.1` |
+| `POST /api/pii {action:"health"}` | `ok:true`, `spreadsheetId:"supabase"`, `masalah:[]`, versi `2026-11-27.1` |
 | `npm run check:backend` | Versi backend sama dengan repo (`2026-11-27.1`) |
 | E2E backend langsung | `saveActivity` → `publicForm` → `uploadFormFile` → `publicRegister` → `adminData`/`public` → `formFile` → relay lampiran → Ruang Situasi: LULUS |
 | Dasbor admin → Acara | Editor memuat kategori `Kaderisasi`, jenjang `BATRA`, koordinat `-6.2088, 106.8456`, field formulir termasuk `file`; daftar acara menampilkan kategori, jenjang, titik peta, `FORM DIBUKA`, dan tautan formulir |
 | Formulir peserta (browser) | Unggah `bukti-browser.txt` dan submit berhasil, kode registrasi `PII-1E6479EC`, tanpa error konsol |
 | Feed `acara.html` (browser) | 2 acara tampil, tautan `formulir.html?id=...`, tautan `Lihat di peta` mengarah ke `/situasi.html#kegiatan&lat=-6.20880&lon=106.84560`, tanpa error konsol |
 | PII Situation Room (browser) | Hash `#kegiatan&lat=-6.2088&lon=106.8456`: lapisan `Kegiatan PII` menampilkan 2 titik dengan jenjang `BATRA`, tanpa error konsol |
-| Data uji | 2 acara, 2 formulir, 2 peserta, 5 baris `berkas`, 5 objek Storage `formulir`, dan 1 sesi uji sudah dihapus; bucket `formulir` kembali kosong |
+| Data uji lama | 2 acara, 2 formulir, 2 peserta, 5 baris `berkas`, 5 objek Storage `formulir`, dan 1 sesi uji sudah dihapus; bucket `formulir` kembali kosong |
+| Event/formulir demo baru | Acara `Uji Coba Formulir Kaderisasi — Unggah JPG/PNG/PDF` (`8744da7e-d980-4670-9f4e-55b2ee98119d`) dan formulir `6feaa8a9-5514-4873-a4cc-fd41e62b3e21` dipertahankan di `/formulir.html?id=6feaa8a9-5514-4873-a4cc-fd41e62b3e21`. Kategori `Kaderisasi`, jenjang `BATRA`, koordinat `-6.2088, 106.8456`, 9 field dengan tiga unggahan: `.jpg,.jpeg`, `.png`, `.pdf`, masing-masing 3 MB |
+| Editor formulir | Dasbor admin → Acara → Ubah menampilkan 4 preset jenis berkas (`Foto JPG/PNG`, `PDF`, `Foto + PDF`, `Semua`) plus input `accept` bebas. Klik `Foto + PDF` mengubah nilai menjadi `.pdf,.jpg,.jpeg,.png` dan hint pratinjau mengikuti; perubahan dibatalkan tanpa menyimpan |
+| Validasi unggahan peserta | `terimaBerkas()` menerima `.jpg`/`.jpeg`, `.png`, dan `.pdf` sesuai aturan field, menolak ekstensi/MIME yang tidak cocok, dan membatasi 3 MB. Submit browser nyata untuk ketiga jenis berkas berhasil (kode `PII-08EE782B`) tanpa error konsol |
+| Data demo setelah verifikasi | 1 pendaftaran uji, 3 lampiran, 3 baris `berkas`, dan sesi admin sementara sudah dihapus; peserta tersisa 0, objek Storage `formulir` 0, sesi uji 0. Acara/formulir demo sengaja dibiarkan agar bisa dicoba |
 | Turnstile | Konfigurasi produksi dipulihkan di Supabase (`settings`: `turnstileSecret`, `turnstileSiteKey`); API lokal kembali menjawab `kind=turnstile` |
 | Halaman masuk (`login.html`, `sso.html`) | Probe iframe 320/360/390/768/1024/1440 px: `scrollWidth == clientWidth`, kartu 265–440 px terpusat, input ≥42 px, tombol Masuk terlihat tanpa gulir pada layout portrait; landscape 375 px masih perlu gulir ±20 px |
 
 ## Catatan
 
-- Turnstile sengaja hanya dipasang pada submit pendaftaran akhir agar token tidak terpakai dua kali saat upload lampiran. Submit dengan Turnstile produksi tidak dapat diuji dari lingkungan ini karena Node tidak dapat menjangkau `challenges.cloudflare.com`; logika captcha sudah tercakup di `check:gas` dan konfigurasi produksi sudah dipulihkan.
+- Turnstile sengaja hanya dipasang pada submit pendaftaran akhir agar token tidak terpakai dua kali saat upload lampiran. Submit dengan Turnstile produksi tidak dapat diuji dari lingkungan ini karena Node tidak dapat menjangkau `challenges.cloudflare.com`; logika captcha sudah tercakup di `check:gas`. Untuk menguji lampiran, pengaturan Turnstile Supabase dinonaktifkan sementara lalu dipulihkan persis (diverifikasi: `kind=turnstile`).
 - Verifikasi lebar 320/360/390 px untuk halaman masuk sudah dilakukan lewat probe iframe same-origin (media query mengikuti lebar iframe); tool browser tidak mendukung resize viewport asli dan Playwright/Puppeteer tidak tersedia. Halaman lain masih perlu pengecekan manual pada perangkat/browser nyata.
 - Kredensial Supabase dan kunci Turnstile tidak disimpan di repository; keduanya berasal dari environment/secret manager.
