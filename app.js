@@ -17,6 +17,67 @@ function formatLines(value = '') {
   return escapeHTML(value).replace(/\n/g, '<br>');
 }
 
+/** Naskah sambutan memakai paragraf, bukan satu blok <br> bertumpuk. */
+function formatGreeting(value = '') {
+  return String(value).trim().split(/\n{2,}/)
+    .map((paragraph) => `<p>${formatLines(paragraph)}</p>`)
+    .join('');
+}
+
+/**
+ * Potong sambutan panjang pada batas kata terdekat. Versi lengkap tetap
+ * disimpan supaya tombol "Baca selengkapnya" bisa membukanya kembali tanpa
+ * memuat ulang data.
+ */
+function ringkasSambutan(value = '', batas = 160) {
+  const penuh = String(value || '').trim();
+  const rata = penuh.replace(/\s+/g, ' ').trim();
+  if (rata.length <= batas) return { pendek: penuh, penuh, terpotong: false };
+
+  let potong = rata.slice(0, batas);
+  const spasi = potong.lastIndexOf(' ');
+  if (spasi > batas * 0.6) potong = potong.slice(0, spasi);
+  potong = potong.replace(/[\s,;:.–—]+$/, '');
+  return { pendek: `${potong}…`, penuh, terpotong: true };
+}
+
+function pasangTombolSambutan() {
+  const kotak = $('#chairmanGreeting');
+  const tombol = $('#greetingMore');
+  if (!kotak || !tombol || tombol.dataset.siap === '1') return;
+  tombol.dataset.siap = '1';
+
+  tombol.addEventListener('click', () => {
+    const terbuka = kotak.dataset.terbuka === 'true';
+    const buka = !terbuka;
+    kotak.innerHTML = formatGreeting(buka ? kotak.dataset.penuh || '' : kotak.dataset.ringkas || '');
+    kotak.dataset.terbuka = String(buka);
+    tombol.setAttribute('aria-expanded', String(buka));
+    tombol.classList.toggle('is-open', buka);
+    const label = tombol.querySelector('.greeting-more-label');
+    if (label) label.textContent = buka ? 'Tutup sambutan' : 'Baca selengkapnya';
+  });
+}
+
+function aturSambutanTeks(isian = '') {
+  const kotak = $('#chairmanGreeting');
+  const tombol = $('#greetingMore');
+  if (!kotak || !tombol) return;
+  pasangTombolSambutan();
+
+  const { pendek, penuh, terpotong } = ringkasSambutan(isian);
+  kotak.dataset.penuh = penuh;
+  kotak.dataset.ringkas = pendek;
+  kotak.dataset.terbuka = 'false';
+  kotak.innerHTML = formatGreeting(terpotong ? pendek : penuh);
+
+  tombol.hidden = !terpotong;
+  tombol.setAttribute('aria-expanded', 'false');
+  tombol.classList.remove('is-open');
+  const label = tombol.querySelector('.greeting-more-label');
+  if (label) label.textContent = 'Baca selengkapnya';
+}
+
 /**
  * Bentuk URL Drive yang dicoba berurutan. lh3.googleusercontent.com/d/<id> dan
  * drive.google.com/thumbnail sekarang 404 untuk berkas "siapa pun dengan tautan",
@@ -782,7 +843,7 @@ async function init() {
     if (settings.chairmanGreetingVisible === 'false') {
       $('#sambutan').classList.add('hidden');
     } else {
-      $('#chairmanGreeting').innerHTML = formatLines(settings.chairmanGreeting || '');
+      aturSambutanTeks(settings.chairmanGreeting || '');
     }
 
     const chairPhoto = $('#chairPhoto');

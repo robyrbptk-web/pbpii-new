@@ -578,6 +578,129 @@ body.sit-console .gate {
   animation: ui-rise 620ms var(--ui-ease) both;
 }
 
+/* ------------------------------------------------------ sambutan ketua umum */
+
+body:not(.aplikasi) .greeting-section {
+  background:
+    radial-gradient(62% 95% at 6% 0%, rgb(255 255 255 / 96%) 0%, rgb(255 255 255 / 0%) 64%),
+    radial-gradient(52% 80% at 100% 100%, rgb(126 201 244 / 22%) 0%, rgb(126 201 244 / 0%) 70%),
+    linear-gradient(145deg, #f8fbfe 0%, #edf5fb 100%);
+}
+
+body:not(.aplikasi) .greeting-grid {
+  max-width: 1120px;
+}
+
+body:not(.aplikasi) .greeting-copy {
+  padding: clamp(22px, 3vw, 34px);
+  border: 1px solid rgb(214 231 244 / 92%);
+  border-radius: var(--ui-radius);
+  background: linear-gradient(160deg, rgb(255 255 255 / 97%) 0%, rgb(248 251 254 / 92%) 100%);
+  box-shadow: var(--ui-shadow-md), inset 0 1px 0 #fff;
+  overflow: hidden;
+}
+
+body:not(.aplikasi) .greeting-copy::after {
+  content: "“";
+  position: absolute;
+  top: -52px;
+  right: 14px;
+  color: rgb(23 109 168 / 7%);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 190px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+body:not(.aplikasi) .greeting-copy .eyebrow {
+  width: fit-content;
+  padding: 6px 11px;
+  border: 1px solid #d9eaf6;
+  border-radius: 999px;
+  background: #eef7fd;
+  color: var(--ui-blue);
+  font-size: .68rem;
+  letter-spacing: .14em;
+}
+
+body:not(.aplikasi) .greeting-copy .eyebrow::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ui-blue);
+  box-shadow: 0 0 0 4px rgb(23 109 168 / 12%);
+}
+
+body:not(.aplikasi) .greeting-copy h2 {
+  margin-top: 16px;
+  color: var(--ui-navy);
+  font-size: clamp(1.85rem, 3vw, 2.6rem);
+}
+
+body:not(.aplikasi) .greeting-text {
+  color: #3f5368;
+  font-size: clamp(.98rem, 1.1vw, 1.05rem);
+  line-height: 1.8;
+}
+
+body:not(.aplikasi) .greeting-text p {
+  margin: 0 0 .85em;
+}
+
+body:not(.aplikasi) .greeting-text p:last-child {
+  margin-bottom: 0;
+}
+
+body:not(.aplikasi) .greeting-more {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 9px;
+  margin-top: 18px;
+  padding: 0 15px 0 17px;
+  border: 1px solid #d3e5f2;
+  border-radius: 999px;
+  background: linear-gradient(120deg, #fff 0%, #f1f8fd 100%);
+  box-shadow: 0 8px 18px rgb(7 28 51 / 7%), inset 0 1px 0 #fff;
+  color: var(--ui-blue);
+  font: inherit;
+  font-size: .88rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+
+body:not(.aplikasi) .greeting-more[hidden] {
+  display: none !important;
+}
+
+body:not(.aplikasi) .greeting-more:hover {
+  border-color: #a9cfeb;
+  background: #fff;
+  box-shadow: 0 12px 24px rgb(7 28 51 / 11%);
+  transform: translateY(-1px);
+}
+
+body:not(.aplikasi) .greeting-more-icon {
+  display: inline-grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 50%;
+  background: #e6f2fb;
+  color: var(--ui-blue);
+  transition: transform 180ms ease;
+}
+
+body:not(.aplikasi) .greeting-more-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+body:not(.aplikasi) .greeting-more.is-open .greeting-more-icon {
+  transform: rotate(90deg);
+}
+
 /* ---------------------------------------------------------------- gerak */
 
 @keyframes ui-rise {
@@ -711,6 +834,36 @@ body.sit-console .gate {
     color: var(--ui-blue);
   }
 
+  body:not(.aplikasi) .greeting-photo {
+    width: min(190px, 52vw);
+  }
+
+  body:not(.aplikasi) .greeting-copy {
+    padding: 20px 18px;
+    border-radius: 18px;
+  }
+
+  body:not(.aplikasi) .greeting-copy::after {
+    top: -28px;
+    right: 8px;
+    font-size: 122px;
+  }
+
+  body:not(.aplikasi) .greeting-copy h2 {
+    margin-top: 12px;
+  }
+
+  body:not(.aplikasi) .greeting-text {
+    line-height: 1.75;
+  }
+
+  body:not(.aplikasi) .greeting-more {
+    width: 100%;
+    max-width: 260px;
+    justify-content: center;
+    margin-top: 14px;
+  }
+
   .hero,
   .acara-hero,
   .ibadah-hero {
@@ -756,6 +909,12 @@ body.sit-console .gate {
   .kader-dialog .modal-card {
     max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     overflow-y: auto;
+  }
+}
+
+@media (max-width: 380px) {
+  body:not(.aplikasi) .greeting-copy {
+    padding: 18px 16px;
   }
 }
 
