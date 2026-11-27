@@ -18,12 +18,21 @@
   --ui-soft: #f8fbfe;
   --ui-radius: 20px;
   --ui-ease: cubic-bezier(.22, .9, .32, 1);
+  --ui-surface: linear-gradient(180deg, #fff 0%, #fbfdff 100%);
   --ui-shadow-sm: 0 8px 24px rgb(7 28 51 / 6%);
   --ui-shadow-md: 0 18px 44px rgb(7 28 51 / 11%);
   --ui-shadow-lg: 0 28px 70px rgb(7 28 51 / 16%);
 }
 
 /* ------------------------------------------------------------- dasar umum */
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-feature-settings: "ss01" on, "cv11" on;
+}
 
 ::selection {
   background: rgb(126 201 244 / 30%);
@@ -39,6 +48,7 @@
 body:not(.aplikasi) .site-header {
   border-bottom-color: var(--ui-line);
   background: linear-gradient(180deg, #fff 0%, var(--ui-soft) 100%);
+  box-shadow: 0 10px 30px rgb(7 28 51 / 7%);
   backdrop-filter: saturate(135%) blur(10px);
 }
 
@@ -82,10 +92,23 @@ body:not(.aplikasi) .hero,
 .acara-hero,
 .ibadah-hero {
   background:
-    radial-gradient(1000px 560px at 86% -12%, rgb(126 201 244 / 28%), transparent 62%),
-    radial-gradient(760px 440px at -8% 112%, rgb(23 109 168 / 34%), transparent 60%),
-    linear-gradient(136deg, #06182d 0%, #0b3050 48%, #176da8 100%);
+    radial-gradient(720px 420px at 12% 6%, rgb(126 201 244 / 18%), transparent 58%),
+    radial-gradient(1000px 560px at 86% -12%, rgb(126 201 244 / 30%), transparent 62%),
+    radial-gradient(760px 440px at -8% 112%, rgb(23 109 168 / 36%), transparent 60%),
+    linear-gradient(136deg, #05162a 0%, #0b3050 48%, #1a7bbd 100%);
 }
+
+body:not(.aplikasi) .hero-copy > *,
+.acara-hero-copy > * {
+  animation: ui-rise 720ms var(--ui-ease) both;
+}
+
+body:not(.aplikasi) .hero-copy > *:nth-child(2),
+.acara-hero-copy > *:nth-child(2) { animation-delay: 70ms; }
+body:not(.aplikasi) .hero-copy > *:nth-child(3),
+.acara-hero-copy > *:nth-child(3) { animation-delay: 140ms; }
+body:not(.aplikasi) .hero-copy > *:nth-child(4),
+.acara-hero-copy > *:nth-child(4) { animation-delay: 210ms; }
 
 body:not(.aplikasi) .hero::before,
 .acara-hero::before,
@@ -135,9 +158,29 @@ body:not(.aplikasi) .hero .eyebrow::before,
   content: '';
 }
 
+.hero-image,
+.acara-hero-image,
+.ibadah-hero-image {
+  position: relative;
+}
+
+.hero-image::before,
+.acara-hero-image::before,
+.ibadah-hero-image::before {
+  position: absolute;
+  inset: 7% 5%;
+  border: 1px solid rgb(191 226 248 / 24%);
+  border-radius: 32px;
+  content: '';
+  pointer-events: none;
+  animation: ui-pulse 8s ease-in-out infinite;
+}
+
 .hero-image-photo,
 .acara-hero-image img,
 .ibadah-hero-image img {
+  border-color: rgb(255 255 255 / 52%);
+  box-shadow: 0 32px 80px rgb(3 20 38 / 42%), inset 0 1px 0 rgb(255 255 255 / 60%);
   animation: ui-float 9s ease-in-out infinite;
 }
 
@@ -156,8 +199,8 @@ body.aplikasi .app-card,
 .card {
   border: 1px solid var(--ui-line);
   border-radius: var(--ui-radius);
-  background: #fff;
-  box-shadow: var(--ui-shadow-sm);
+  background: var(--ui-surface);
+  box-shadow: inset 0 1px 0 #fff, var(--ui-shadow-sm);
   transition: transform 240ms var(--ui-ease), box-shadow 240ms var(--ui-ease), border-color 240ms var(--ui-ease);
 }
 
@@ -167,14 +210,41 @@ body:not(.aplikasi) .acara-card:hover,
 body.aplikasi .app-card:hover,
 .panel:hover {
   border-color: #bfdcf0;
-  box-shadow: var(--ui-shadow-md);
+  box-shadow: inset 0 1px 0 #fff, var(--ui-shadow-md);
   transform: translateY(-3px);
+}
+
+body:not(.aplikasi) .article-card,
+body:not(.aplikasi) .gallery-item,
+body:not(.aplikasi) .acara-card {
+  overflow: hidden;
+}
+
+body:not(.aplikasi) .article-card img,
+body:not(.aplikasi) .gallery-item img,
+body:not(.aplikasi) .acara-card img {
+  transition: transform 520ms var(--ui-ease);
+}
+
+body:not(.aplikasi) .article-card:hover img,
+body:not(.aplikasi) .gallery-item:hover img,
+body:not(.aplikasi) .acara-card:hover img {
+  transform: scale(1.045);
 }
 
 body:not(.aplikasi) .stats,
 .identity-band {
   border-color: var(--ui-line);
-  box-shadow: var(--ui-shadow-sm);
+  background: var(--ui-surface);
+  box-shadow: inset 0 1px 0 #fff, var(--ui-shadow-md);
+}
+
+body:not(.aplikasi) .stats strong,
+.stat strong {
+  background: linear-gradient(120deg, var(--ui-navy), var(--ui-blue));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
 /* --------------------------------------------------------------- tombol */
@@ -185,6 +255,8 @@ body:not(.aplikasi) .stats,
 .feed-send,
 button.primary,
 button[type="submit"] {
+  position: relative;
+  overflow: hidden;
   border: 0;
   border-radius: 12px;
   background: linear-gradient(115deg, var(--ui-navy), var(--ui-navy-2) 52%, var(--ui-blue));
@@ -193,6 +265,28 @@ button[type="submit"] {
   color: #fff;
   font-weight: 800;
   transition: background-position 400ms ease, transform 200ms ease, box-shadow 200ms ease;
+}
+
+.button-primary::after,
+.btn.primary::after,
+.feed-send::after,
+button.primary::after,
+button[type="submit"]::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 28%, rgb(255 255 255 / 30%) 48%, transparent 68%);
+  content: '';
+  pointer-events: none;
+  transform: translateX(-120%);
+  transition: transform 650ms var(--ui-ease);
+}
+
+.button-primary:hover::after,
+.btn.primary:hover::after,
+.feed-send:hover::after,
+button.primary:hover::after,
+button[type="submit"]:hover::after {
+  transform: translateX(120%);
 }
 
 .button-primary:hover,
@@ -216,7 +310,9 @@ button.primary:active {
 .btn.secondary {
   border-color: #cfe0ef;
   border-radius: 12px;
-  background: rgb(255 255 255 / 92%);
+  background: rgb(255 255 255 / 88%);
+  box-shadow: inset 0 1px 0 #fff;
+  backdrop-filter: blur(8px);
   transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease;
 }
 
@@ -249,7 +345,13 @@ select:focus,
 textarea:focus {
   border-color: var(--ui-blue);
   background-color: #fff;
-  box-shadow: 0 0 0 4px rgb(23 109 168 / 13%);
+  box-shadow: 0 0 0 4px rgb(23 109 168 / 13%), 0 6px 16px rgb(23 109 168 / 8%);
+  transform: translateY(-1px);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #94a5b6;
 }
 
 /* -------------------------------------------------------------- admin PB */
@@ -257,6 +359,7 @@ textarea:focus {
 .topbar {
   border-bottom-color: var(--ui-line);
   background: linear-gradient(180deg, #fff 0%, var(--ui-soft) 100%);
+  box-shadow: 0 10px 30px rgb(7 28 51 / 7%);
   backdrop-filter: saturate(135%) blur(10px);
 }
 
@@ -279,7 +382,7 @@ textarea:focus {
 .app-tab.active {
   border-color: #cfe3f4;
   background: linear-gradient(90deg, #e7f2fb, #f4faff);
-  box-shadow: inset 3px 0 0 var(--ui-blue);
+  box-shadow: inset 3px 0 0 var(--ui-blue), 0 6px 16px rgb(23 109 168 / 10%);
   color: var(--ui-blue);
 }
 
@@ -296,6 +399,21 @@ textarea:focus {
   font-size: clamp(1.6rem, 2.4vw, 2.1rem);
   font-weight: 850;
   letter-spacing: -.035em;
+}
+
+.panel h2 {
+  font-size: 1.12rem;
+  font-weight: 850;
+  letter-spacing: -.02em;
+}
+
+.item {
+  transition: background-color 180ms ease, transform 180ms ease;
+}
+
+.item:hover {
+  background: #f7fbff;
+  transform: translateX(2px);
 }
 
 .badge.info,
@@ -343,9 +461,19 @@ body > .wrap {
 }
 
 body > .wrap .card {
+  position: relative;
+  overflow: hidden;
   border-radius: 26px;
-  box-shadow: var(--ui-shadow-lg);
+  box-shadow: inset 0 1px 0 #fff, var(--ui-shadow-lg);
   animation: ui-rise 620ms var(--ui-ease) both;
+}
+
+body > .wrap .card::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: linear-gradient(90deg, var(--ui-navy), var(--ui-blue) 58%, var(--ui-cyan));
+  content: '';
 }
 
 body > .wrap .eyebrow {
@@ -406,7 +534,15 @@ body.feed-page .feed-card,
 body.feed-page .feed-side {
   border: 1px solid var(--ui-line);
   border-radius: var(--ui-radius);
-  box-shadow: var(--ui-shadow-sm);
+  background: var(--ui-surface);
+  box-shadow: inset 0 1px 0 #fff, var(--ui-shadow-sm);
+  transition: transform 240ms var(--ui-ease), box-shadow 240ms var(--ui-ease), border-color 240ms var(--ui-ease);
+}
+
+body.feed-page .feed-card:hover {
+  border-color: #bfdcf0;
+  box-shadow: inset 0 1px 0 #fff, var(--ui-shadow-md);
+  transform: translateY(-2px);
 }
 
 /* ---------------------------------------------------- PII Situation Room */
