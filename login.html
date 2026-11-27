@@ -44,6 +44,40 @@
     button[type=submit]:hover{background:linear-gradient(115deg,#0d2540,#125b8f)}
     input{border-radius:12px}
     @media(max-width:480px){body{padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}.card{padding:27px 21px;border-radius:16px;box-shadow:0 12px 36px #102b490d}.brand h1{font-size:18px}input{min-height:48px;border-radius:12px;font-size:16px}button[type=submit]{min-height:48px;border-radius:12px}}
+    /* Layar pendek: tombol Masuk harus tetap terlihat tanpa menggulir pada
+       ponsel kecil maupun jendela desktop yang tidak terlalu tinggi. */
+    @media(max-height:760px){
+      body{padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom))}
+      .card{padding:22px 26px 18px}
+      .brand{margin-bottom:14px}
+      .brand img{width:58px;height:58px;margin-bottom:8px;padding:7px;border-radius:17px}
+      .brand h1{font-size:15px}
+      .brand p{font-size:11px;margin-top:4px}
+      h2{font-size:21px;margin:5px 0}
+      .intro{font-size:12px;margin-bottom:14px;line-height:1.5}
+      label{font-size:12px;margin:11px 0 5px}
+      input{padding:10px 12px;min-height:44px}
+      button[type=submit]{margin-top:14px;padding:11px;min-height:44px}
+      .back{min-height:38px;margin-top:10px;font-size:12px}
+      .foot{margin-top:12px;font-size:11px}
+    }
+    @media(max-height:760px) and (max-width:480px){
+      .card{padding:18px 18px 14px}
+    }
+    /* Ponsel sangat pendek/landscape: yang dikompresi adalah teks dekoratif,
+       bukan kolom isian maupun verifikasi keamanan. */
+    @media(max-height:600px){
+      .card{padding:14px 16px 12px}
+      .brand{margin-bottom:8px}
+      .brand img{width:44px;height:44px;margin-bottom:5px;padding:5px;border-radius:13px}
+      .brand p,.intro,.foot{display:none}
+      .brand h1{font-size:13px}
+      h2{font-size:19px;margin:3px 0}
+      label{font-size:11px;margin:8px 0 4px}
+      input{padding:8px 11px;min-height:42px}
+      button[type=submit]{margin-top:10px;padding:9px;min-height:42px}
+      .back{min-height:34px;margin-top:6px}
+    }
   </style>
   <link rel="stylesheet" href="/design.css">
   <link rel="stylesheet" href="/captcha.css">

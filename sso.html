@@ -75,6 +75,25 @@
     @media (max-height:700px) and (max-width:460px){
       .sso-card{padding:18px 16px 14px}
     }
+    /* Ponsel sangat pendek/landscape: teks dekoratif dikompresi, kolom isian
+       dan verifikasi keamanan tetap tersedia. */
+    @media (max-height:600px){
+      body{padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom))}
+      .sso-wrap{gap:8px}
+      .sso-brand{margin:0}
+      .sso-brand img{width:44px;height:44px;padding:5px;border-radius:13px}
+      .sso-brand h1{font-size:13px;margin-top:5px}
+      .sso-brand p,.sso-card .intro,.sso-foot{display:none}
+      .sso-card{padding:14px 16px 12px;border-radius:18px}
+      .sso-card h2{font-size:19px;margin:3px 0}
+      .sso-field{margin-bottom:8px}
+      .sso-field label{font-size:11px;margin-bottom:4px}
+      .sso-field input{padding:8px 11px;min-height:42px;font-size:16px}
+      .sso-go{min-height:42px;padding:9px}
+      .sso-atau{margin:8px 0}
+      .sso-links{margin-top:8px}
+      .sso-admin{margin-top:0}
+    }
   </style>
   <link rel="stylesheet" href="/design.css">
   <link rel="stylesheet" href="/captcha.css">

@@ -25,9 +25,10 @@ Tanggal: 27 November 2026
 | PII Situation Room (browser) | Hash `#kegiatan&lat=-6.2088&lon=106.8456`: lapisan `Kegiatan PII` menampilkan 2 titik dengan jenjang `BATRA`, tanpa error konsol |
 | Data uji | 2 acara, 2 formulir, 2 peserta, 5 baris `berkas`, 5 objek Storage `formulir`, dan 1 sesi uji sudah dihapus; bucket `formulir` kembali kosong |
 | Turnstile | Konfigurasi produksi dipulihkan di Supabase (`settings`: `turnstileSecret`, `turnstileSiteKey`); API lokal kembali menjawab `kind=turnstile` |
+| Halaman masuk (`login.html`, `sso.html`) | Probe iframe 320/360/390/768/1024/1440 px: `scrollWidth == clientWidth`, kartu 265–440 px terpusat, input ≥42 px, tombol Masuk terlihat tanpa gulir pada layout portrait; landscape 375 px masih perlu gulir ±20 px |
 
 ## Catatan
 
 - Turnstile sengaja hanya dipasang pada submit pendaftaran akhir agar token tidak terpakai dua kali saat upload lampiran. Submit dengan Turnstile produksi tidak dapat diuji dari lingkungan ini karena Node tidak dapat menjangkau `challenges.cloudflare.com`; logika captcha sudah tercakup di `check:gas` dan konfigurasi produksi sudah dipulihkan.
-- Verifikasi lebar 320/360/390 px belum dapat dilakukan otomatis: tool browser yang tersedia tidak mendukung pengubahan viewport dan tidak ada Playwright/Puppeteer. CSS sudah memiliki breakpoint `@media (max-width: 360px)` dan `@media (max-width: 680px)` di `design.css`, tetapi tetap perlu pengecekan manual pada perangkat/browser nyata.
+- Verifikasi lebar 320/360/390 px untuk halaman masuk sudah dilakukan lewat probe iframe same-origin (media query mengikuti lebar iframe); tool browser tidak mendukung resize viewport asli dan Playwright/Puppeteer tidak tersedia. Halaman lain masih perlu pengecekan manual pada perangkat/browser nyata.
 - Kredensial Supabase dan kunci Turnstile tidak disimpan di repository; keduanya berasal dari environment/secret manager.
