@@ -49,7 +49,8 @@ body:not(.aplikasi) .site-header {
   border-bottom-color: var(--ui-line);
   background: linear-gradient(180deg, #fff 0%, var(--ui-soft) 100%);
   box-shadow: 0 10px 30px rgb(7 28 51 / 7%);
-  backdrop-filter: saturate(135%) blur(10px);
+  /* Tanpa backdrop-filter: filter pada header menjadikannya containing block,
+     sehingga bar navigasi fixed di ponsel naik ke atas dan menimpa logo. */
 }
 
 body:not(.aplikasi) .site-header nav a {
@@ -692,14 +693,22 @@ body.sit-console .gate {
     min-height: 44px;
   }
 
-  .site-header nav a {
-    display: flex;
-    min-height: 44px;
-    align-items: center;
-  }
-
   .site-header nav.open {
     padding-bottom: max(14px, env(safe-area-inset-bottom));
+  }
+
+  /* Bar bawah tetap seperti semula (empat menu utama + "Lainnya"), hanya
+     dipoles supaya menus dan keadaan aktifnya lebih jelas di layar kecil. */
+  body:not(.aplikasi) nav:not(.footer-auth) {
+    background: linear-gradient(180deg, #fff 0%, #f6fbff 100%);
+    box-shadow: 0 -10px 30px rgb(7 28 51 / 10%);
+  }
+
+  body:not(.aplikasi) nav:not(.footer-auth) a[aria-current='page'] {
+    border-radius: 14px;
+    background: linear-gradient(180deg, #e8f3fc, #f6fbff);
+    box-shadow: inset 0 0 0 1px #d5e7f5;
+    color: var(--ui-blue);
   }
 
   .hero,
