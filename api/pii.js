@@ -1,14 +1,15 @@
 /**
- * Vercel serverless proxy: keeps the Apps Script URL out of browser code and
- * avoids browser CORS issues.
+ * Vercel serverless proxy. Semua aksi dijalankan oleh backend Supabase melalui
+ * server/masuk.mjs; jalur Web App Apps Script sudah dinonaktifkan.
  *
  * Layer 1 of anti-spam. The function restarts cold on every deploy and runs on
- * any region, so this window is per instance and best-effort; Apps Script
- * keeps the durable counters in CacheService and the daily quotas in Sheets.
- * The proxy still does the things only it can do: cap request size, drop
- * abusive action/IP pairs fast, and forward the real client IP downstream.
+ * any region, so this window is per instance and best-effort; Supabase keeps
+ * the durable counters in the backend. The proxy still does the things only it
+ * can do: cap request size, drop abusive action/IP pairs fast, and forward the
+ * real client IP downstream.
  */
-export const DEFAULT_GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxTlciByFgttDG8CuKkAUWr2j4na-jS-ENq7S3gjiclX1Uw3cSu7Rj0d8VMALt-qh-J_w/exec';
+/** Dipertahankan hanya sebagai pengenal kompatibel; tidak pernah dipanggil. */
+export const DEFAULT_GAS_WEB_APP_URL = '';
 
 /** Reads are cheap; writes are where spam lives. `limit` requests per `windowMs`. */
 const RULES = {
@@ -21,7 +22,7 @@ const RULES = {
 };
 
 const READ_ACTIONS = new Set([
-  'health', 'public', 'whoami', 'eventThread', 'orgLookup', 'publicForm', 'chatStatus',
+  'health', 'public', 'whoami', 'eventThread', 'orgLookup', 'publicForm', 'formFile', 'chatStatus',
   'pustakaList', 'pustakaCari', 'pustakaBaca', 'pustakaKonteks', 'pustakaStatus', 'pustakaPdf', 'pustakaBlok',
   'pustakaAdminList',
   'feedList', 'feedThread', 'kaderProfil', 'kaderJaringan', 'kaderCari', 'ceritaList', 'ceritaDetail',
@@ -31,7 +32,7 @@ const READ_ACTIONS = new Set([
 
 const WRITE_ACTIONS = new Set([
   'login', 'orgLogin', 'orgRegister', 'publicRegister', 'kaderLogin', 'kaderEmailLogin',
-  'kaderRegister', 'eventLike', 'eventComment', 'uploadImage', 'orgUploadImage', 'orgUploadLetterImage',
+  'kaderRegister', 'eventLike', 'eventComment', 'uploadImage', 'uploadFormFile', 'orgUploadImage', 'orgUploadLetterImage',
   'feedUpload', 'feedPost', 'feedEdit', 'feedDelete', 'feedLike', 'feedComment', 'feedRepost', 'feedBookmark', 'feedFollow',
   'feedTakeDown', 'feedRestore', 'feedModerateComment', 'ceritaTurunkan',
   'kaderProfilSimpan', 'ceritaTeks', 'ceritaHapus', 'ceritaLihat', 'ceritaSuka', 'ceritaBalas',
@@ -50,20 +51,19 @@ const CAPTCHA_ACTIONS = new Set([
 /** Base64 media/PDF uploads are the only payloads allowed to be large. */
 const MAX_BODY_BYTES = 220_000;
 const MAX_UPLOAD_BYTES = 4_500_000;
-const UPLOAD_ACTIONS = new Set(['uploadImage', 'orgUploadImage', 'orgUploadPdf', 'orgUploadLetterImage', 'feedUpload', 'kaderUnggah', 'ceritaUnggah']);
+const UPLOAD_ACTIONS = new Set(['uploadImage', 'uploadFormFile', 'orgUploadImage', 'orgUploadPdf', 'orgUploadLetterImage', 'feedUpload', 'kaderUnggah', 'ceritaUnggah']);
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_DRIVE_RESPONSE_BYTES = 16 * 1024 * 1024;
 
 const hits = new Map();
 
 /**
- * Backend pilihan. 'gas' (bawaan) meneruskan ke Web App Apps Script;
- * 'supabase' menjalankan logika yang sama di dalam fungsi ini, lewat lapisan
- * server/masuk.mjs, dengan Supabase sebagai penyimpanan. Bentuk balasannya
- * identik karena keduanya adalah gas/Code.gs yang sama.
+ * Backend Supabase adalah satu-satunya jalur yang diizinkan. Variabel
+ * PBPII_BACKEND sengaja diabaikan supaya tidak ada deployment yang diam-diam
+ * jatuh kembali ke Web App Apps Script.
  */
 function pakaiSupabase() {
-  return String(process.env.PBPII_BACKEND || 'gas').toLowerCase() === 'supabase';
+  return true;
 }
 
 let inti = null;
@@ -79,19 +79,7 @@ async function aksiSupabase(badan) {
  * dengan sisa aplikasi — bukan lembar lama yang sudah tidak ditulis lagi.
  */
 export async function kirimAksi(badan, gasUrl, tenggatMs) {
-  if (pakaiSupabase()) return aksiSupabase(badan);
-  const upstream = await fetch(gasUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(badan),
-    signal: tenggatMs ? AbortSignal.timeout(tenggatMs) : undefined
-  });
-  const raw = await upstream.text();
-  try {
-    return JSON.parse(raw);
-  } catch {
-    throw new Error('Respons Apps Script bukan JSON. Periksa URL deployment dan izin Web App.');
-  }
+  return aksiSupabase(badan);
 }
 
 function imageMime(bytes) {
@@ -528,8 +516,47 @@ function allow(key, rule) {
   return { ok: true };
 }
 
+/** Lampiran formulir bersifat privat: hanya backend yang boleh mengambilnya. */
+async function serveFormFile(req, res) {
+  res.setHeader('Cache-Control', 'private, no-store');
+  const id = String(req.query?.berkas || '');
+  if (!/^[A-Za-z0-9_-]{10,128}$/.test(id)) {
+    return res.status(400).json({ ok: false, error: 'ID lampiran tidak valid.' });
+  }
+  const ip = clientIp(req);
+  const token = String(req.headers['x-pii-sesi'] || '').slice(0, 160);
+  const decision = allow('form-file|' + ip, RULES.read);
+  if (!decision.ok) {
+    res.setHeader('Retry-After', String(decision.retryAfter));
+    return res.status(429).json({ ok: false, error: 'Terlalu sering membuka lampiran. Coba lagi sebentar.' });
+  }
+
+  try {
+    const hasil = await kirimAksi({ action: 'formFile', id, token, ip });
+    if (!hasil?.ok) {
+      const pesan = String(hasil?.error || 'Lampiran tidak dapat diakses.');
+      const ditolak = /sesi|akses|milik|ditemukan/i.test(pesan);
+      return res.status(ditolak ? 403 : 502).json({ ok: false, error: pesan });
+    }
+    const data = hasil.data || {};
+    const bytes = Buffer.from(String(data.b64 || ''), 'base64');
+    if (!bytes.length) throw new Error('Lampiran kosong atau tidak dapat dibaca.');
+    const mime = /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i.test(String(data.mime || ''))
+      ? String(data.mime) : 'application/octet-stream';
+    const nama = String(data.name || 'lampiran').replace(/[^\w.-]+/g, '_').slice(0, 120) || 'lampiran';
+    res.setHeader('Content-Type', mime);
+    res.setHeader('Content-Length', String(bytes.length));
+    res.setHeader('Content-Disposition', 'attachment; filename="' + nama + '"');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    return res.end(bytes);
+  } catch (error) {
+    return res.status(502).json({ ok: false, error: error.message || 'Gagal membuka lampiran.' });
+  }
+}
+
 export default async function handler(req, res) {
   if (req.method === 'GET') {
+    if (req.query?.berkas) return serveFormFile(req, res);
     return req.query?.pdf ? serveDrivePdf(req, res) : serveDriveImage(req, res);
   }
   if (req.method !== 'POST') {
@@ -569,9 +596,11 @@ export default async function handler(req, res) {
     return res.status(413).json({
       ok: false,
       error: isUpload
-        ? action === 'orgUploadPdf'
-          ? 'Lampiran PDF terlalu besar untuk diunggah (maksimal 2,5 MB).'
-          : 'Berkas terlalu besar untuk diunggah (maksimal sekitar 3 MB).'
+        ? action === 'uploadFormFile'
+          ? 'Lampiran formulir terlalu besar (maksimal 3 MB).'
+          : action === 'orgUploadPdf'
+            ? 'Lampiran PDF terlalu besar untuk diunggah (maksimal 2,5 MB).'
+            : 'Berkas terlalu besar untuk diunggah (maksimal sekitar 3 MB).'
         : 'Permintaan terlalu besar untuk diproses.'
     });
   }

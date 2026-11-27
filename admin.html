@@ -203,6 +203,36 @@
     .upload-link{font-size:13px;color:#637184}
     .upload-link summary{cursor:pointer;padding:2px 0}
     .upload-link input{margin-top:6px}
+    .lbl{display:block;font-weight:750;font-size:12px;margin-bottom:7px}
+    .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+    .badge.cat{background:#e8f1fb;color:#1667a8}
+    .registration-box{margin-top:20px;padding-top:20px;border-top:1px solid var(--line)}
+    .registration-toggle{display:flex;align-items:flex-start;gap:9px;margin:0 0 14px;font-weight:750;color:#0c2948;cursor:pointer}
+    .registration-toggle input,.choice input{width:18px;height:18px;min-height:0;flex:0 0 auto;margin:2px 0 0;accent-color:var(--green)}
+    .builder-list{display:grid;gap:12px}
+    .builder-field{border:1px solid var(--line);border-radius:12px;padding:14px;background:#fbfcfd}
+    .builder-field-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
+    .builder-field-head>div:first-child{display:grid;gap:6px;min-width:0}
+    .builder-field-head strong{overflow-wrap:anywhere}
+    .builder-order{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+    .builder-order .btn{padding:7px 9px;min-height:36px}
+    .builder-required{display:flex;align-items:flex-end;padding-bottom:10px}
+    .choice{display:flex;align-items:flex-start;gap:9px;cursor:pointer}
+    .builder-add{display:flex;gap:8px;margin-top:12px}
+    .builder-add select{flex:1}
+    .builder-preview{margin-top:14px;border:1px dashed #c4d3c9;border-radius:11px;background:#f7faf7;padding:12px 14px}
+    .builder-preview summary{cursor:pointer;font-weight:750;color:#0c2948}
+    .builder-preview-body{padding-top:16px;pointer-events:none}
+    .builder-preview-body .field{margin-bottom:13px}
+    .choice-list{display:grid;gap:9px}
+    .form-info{padding:12px 14px;border-left:3px solid #176da8;background:#eef6fb;border-radius:8px;margin-bottom:14px}
+    .form-info .hint{white-space:pre-wrap}
+    .ghost{background:transparent;color:#4d5e50}
+    .ghost:hover{background:#eef4ee}
+    .coordinate-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end}
+    .coordinate-grid .btn{height:43px;white-space:nowrap}
+    .form-link-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:5px}
+    .form-link-row a{font-size:12px;font-weight:750;color:#0d6aa8}
     .drop-touch{display:none}
     @media(hover:none) and (pointer:coarse){
       .drop-pointer{display:none}
@@ -224,6 +254,14 @@
       .upload-status{min-height:26px}
       .upload-link summary{display:flex;align-items:center;min-height:44px}
       .checkline{min-height:44px}
+      .grid2{grid-template-columns:minmax(0,1fr)}
+      .builder-field{padding:12px 10px}
+      .builder-field-head{display:grid}
+      .builder-order{justify-content:flex-start}
+      .builder-add{align-items:stretch;flex-direction:column}
+      .builder-add .btn{min-height:44px}
+      .coordinate-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+      .coordinate-grid .btn{grid-column:1/-1}
     }
       .topbar{box-shadow:0 5px 22px rgb(16 43 73 / 5%)}
       .panel,.stat{border-color:#e1e9e3;box-shadow:0 10px 30px rgb(16 43 73 / 5%)}
@@ -277,32 +315,40 @@
       }
   </style>
   <link rel="stylesheet" href="/design.css">
+  <link rel="stylesheet" href="/redesign.css">
   </head>
 <body>
   <header class="topbar">
     <a class="brand" href="/">
       <img src="/assets/logo-pii.webp" alt="Logo PII" onerror="this.onerror=null;this.src='assets/logo-pii.png'">
-      <span>PB PII <small>PENGELOLAAN WEBSITE</small></span>
+      <span>PB PII</span>
     </a>
     <div class="top-actions">
       <span class="user-chip"><span class="user-avatar" id="userAvatar" aria-hidden="true">A</span><span class="user-name" id="userName"></span></span>
-      <a class="btn secondary" href="/" target="_blank" rel="noopener">Lihat website ↗</a>
-      <button class="btn secondary" id="logoutButton" type="button">Keluar</button>
+      <a class="btn-secondary" href="/" target="_blank" rel="noopener">Website</a>
+      <button class="btn-secondary" id="logoutButton" type="button">Keluar</button>
     </div>
   </header>
 
   <div class="layout">
-    <aside>
-      <div class="side-label">MENU UTAMA</div>
-      <button class="tab active" data-page="overview"><span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="1.8"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="1.8"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="1.8"/><rect x="13" y="13" width="7.5" height="7.5" rx="1.8"/></svg></span><span>Ringkasan</span></button>
-      <button class="tab" data-page="articles"><span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 4.5h8.5L18 8v11.5H6z"/><path d="M14.5 4.5V8H18M9 12h6M9 15.5h4"/></svg></span><span>Artikel</span></button>
-      <button class="tab" data-page="acara"><span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.2"/><path d="M3.5 9.5h17M8 3.5v3M16 3.5v3"/><path d="M8 13h2.5M13.5 13H16M8 16.5h2.5M13.5 16.5H16"/></svg></span><span>Acara</span></button>
-      <button class="tab" data-page="lembaga"><span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.5 20V6.5h9V20M13.5 20V10H20v10M7 9.5h1.5M7 13h1.5M7 16.5h1.5M16 13h1.5M16 16.5h1.5"/></svg></span><span>Lembaga</span></button>
-      <button class="tab" data-page="settings"><span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/></svg></span><span>Pengaturan</span></button>
-      <button class="tab" data-page="gallery"><span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4.5" width="16" height="15" rx="2"/><circle cx="9" cy="9.5" r="1.5"/><path d="m5 17 4.4-4.5 3.1 3 2.5-2.5 4 4"/></svg></span><span>Galeri</span></button>
-      <button class="tab" data-page="pustaka" type="button"><span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 5.5h5.5A2.5 2.5 0 0 1 12 8v11a2 2 0 0 0-2-2H5zM19 5.5h-5.5A2.5 2.5 0 0 0 12 8v11a2 2 0 0 1 2-2h5z"/></svg></span><span>Pustaka</span></button>
-      <button class="tab" data-page="resmi"><span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5 20 7v6c0 4.2-3.2 6.7-8 8.5-4.8-1.8-8-4.3-8-8.5V7z"/><path d="m9 12 2 2 4-4"/></svg></span><span>Data resmi</span></button>
-      <div class="side-bottom"></div>
+    <aside class="app-side" aria-label="Navigasi aplikasi">
+      <div class="app-brand" style="padding:var(--space-5) 0; margin-bottom:var(--space-6); border-bottom:1px solid var(--border-medium);">
+        <span>PB PII</span>
+        <small>Dasbor</small>
+      </div>
+      <nav aria-label="Navigasi aplikasi" style="margin-bottom:var(--space-6);">
+        <button class="app-tab active" data-page="overview" tabindex="0" role="menuitem"><span class="app-tab-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="1.8"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="1.8"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="1.8"/><rect x="13" y="13" width="7.5" height="7.5" rx="1.8"/></svg></span><span>Ringkasan</span></button>
+        <button class="app-tab" data-page="articles" tabindex="0" role="menuitem"><span class="app-tab-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5h8.5L18 8v11.5H6z"/><path d="M14.5 4.5V8H18M9 12h6M9 15.5h4"/></svg></span><span>Artikel</span></button>
+        <button class="app-tab" data-page="acara" tabindex="0" role="menuitem"><span class="app-tab-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.2"/><path d="M3.5 9.5h17M8 3.5v3M16 3.5v3"/><path d="M8 13h2.5M13.5 13H16M8 16.5h2.5M13.5 16.5H16"/></svg></span><span>Acara</span></button>
+      </nav>
+      <nav aria-label="Navigasi aplikasi" style="margin-top:var(--space-4);">
+        <button class="app-tab" data-page="lembaga" tabindex="0" role="menuitem"><span class="app-tab-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 20V6.5h9V20M13.5 20V10H20v10M7 9.5h1.5M7 13h1.5M7 16.5h1.5M16 13h1.5M16 16.5h1.5"/></svg></span><span>Lembaga</span></button>
+        <button class="app-tab" data-page="settings" tabindex="0" role="menuitem"><span class="app-tab-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/></svg></span><span>Pengaturan</span></button>
+        <button class="app-tab" data-page="gallery" tabindex="0" role="menuitem"><span class="app-tab-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4.5" width="16" height="15" rx="2"/><circle cx="9" cy="9.5" r="1.5"/><path d="m5 17 4.4-4.5 3.1 3 2.5-2.5 4 4"/></svg></span><span>Galeri</span></button>
+        <button class="app-tab" data-page="pustaka" tabindex="0" role="menuitem"><span class="app-tab-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h5.5A2.5 2.5 0 0 1 12 8v11a2 2 0 0 0-2-2H5zM19 5.5h-5.5A2.5 2.5 0 0 0 12 8v11a2 2 0 0 1 2-2h5z"/></svg></span><span>Pustaka</span></button>
+        <button class="app-tab" data-page="resmi" tabindex="0" role="menuitem"><span class="app-tab-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 20 7v6c0 4.2-3.2 6.7-8 8.5-4.8-1.8-8-4.3-8-8.5V7z"/><path d="m9 12 2 2 4-4"/></svg></span><span>Data resmi</span></button>
+      </nav>
+      <div class="side-bottom" style="margin-top:var(--space-6);"></div>
     </aside>
 
     <main>
@@ -429,13 +475,31 @@
             <input type="hidden" id="acaraId">
             <div class="form-grid">
               <div class="field full"><label for="acaraTitle">Judul acara *</label><input id="acaraTitle" required maxlength="180" placeholder="Nama kegiatan yang jelas"></div>
-              <div class="field"><label for="acaraCategory">Kategori</label><input id="acaraCategory" maxlength="60" placeholder="Kegiatan"></div>
+              <div class="field"><label for="acaraCategory">Kategori</label>
+                <select id="acaraCategory">
+                  <option>Kegiatan</option><option>Kaderisasi</option><option>Pendidikan</option>
+                  <option>Sosial</option><option>Dakwah</option><option>Organisasi</option>
+                  <option>Kesekretariatan</option><option>Lainnya</option>
+                </select>
+              </div>
+              <div class="field"><label for="acaraJenjang">Jenjang kaderisasi</label><select id="acaraJenjang"></select>
+                <div class="hint">Pilihan mengikuti pengaturan PB PII. Kategori Kaderisasi tetap masuk peta walau jenjang dikosongkan.</div>
+              </div>
               <div class="field"><label for="acaraOrg">Pemilik acara</label><select id="acaraOrg"></select></div>
               <div class="field"><label for="acaraDate">Tanggal mulai *</label><input id="acaraDate" type="date" required></div>
               <div class="field"><label for="acaraEndDate">Tanggal selesai</label><input id="acaraEndDate" type="date"></div>
               <div class="field"><label for="acaraStart">Waktu mulai</label><input id="acaraStart" type="time"></div>
               <div class="field"><label for="acaraEnd">Waktu selesai</label><input id="acaraEnd" type="time"></div>
               <div class="field full"><label for="acaraLocation">Lokasi</label><input id="acaraLocation" maxlength="160" placeholder="Kota atau tempat kegiatan"></div>
+              <div class="field full">
+                <label>Titik kegiatan di peta</label>
+                <div class="coordinate-grid">
+                  <div><label for="acaraLat">Lintang</label><input id="acaraLat" inputmode="decimal" placeholder="Contoh: -6.2088" maxlength="24"></div>
+                  <div><label for="acaraLon">Bujur</label><input id="acaraLon" inputmode="decimal" placeholder="Contoh: 106.8456" maxlength="24"></div>
+                  <button class="btn secondary" id="acaraSitBuka" type="button">Lihat di Ruang Situasi</button>
+                </div>
+                <div class="hint">Isi lintang dan bujur bersamaan. Titik ini otomatis tampil pada lapisan Kegiatan PII di Feed dan PII Situation Room.</div>
+              </div>
               <div class="field full"><label for="acaraCover">Sampul acara</label>
                 <div class="uploader" data-upload-for="acaraCover">
                   <label class="upload-drop">
@@ -449,10 +513,26 @@
                 <details class="upload-link"><summary>Pakai link gambar (opsional)</summary><input id="acaraCover" type="url" placeholder="https://..."></details>
               </div>
               <div class="field full"><label for="acaraDescription">Deskripsi</label><textarea id="acaraDescription" rows="5" maxlength="8000" placeholder="Jelaskan tujuan, peserta, dan rangkaian kegiatan."></textarea></div>
+              <div class="field full"><label for="acaraAdditionalInfo">Informasi tambahan untuk peserta</label><textarea id="acaraAdditionalInfo" rows="3" maxlength="4000" placeholder="Perlengkapan, kontak panitia, atau tata tertib."></textarea></div>
               <div class="field"><label for="acaraStatus">Status</label><select id="acaraStatus"><option value="published">Terbitkan</option><option value="draft">Draft</option></select></div>
               <div class="field"><label for="acaraQuota">Kuota peserta</label><input id="acaraQuota" type="number" min="0" max="1000000" placeholder="0 = tanpa kuota"></div>
               <div class="field"><label for="acaraParticipants">Realisasi peserta</label><input id="acaraParticipants" type="number" min="0" max="1000000" placeholder="0"></div>
               <div class="field"><label for="acaraDeadline">Batas pendaftaran</label><input id="acaraDeadline" type="datetime-local"></div>
+            </div>
+            <div class="registration-box">
+              <label class="registration-toggle"><input id="acaraRegistrationEnabled" type="checkbox" checked><span>Buka pendaftaran dengan formulir kustom untuk acara ini</span></label>
+              <div id="acaraRegistrationFields">
+                <input type="hidden" id="acaraFormId">
+                <div class="grid2">
+                  <div class="field full"><label class="lbl" for="acaraFormTitle">Judul formulir *</label><input id="acaraFormTitle" maxlength="180" placeholder="Pendaftaran peserta"></div>
+                  <div class="field full"><label class="lbl" for="acaraFormDescription">Keterangan formulir</label><textarea id="acaraFormDescription" rows="3" maxlength="4000" placeholder="Syarat peserta dan petunjuk pendaftaran."></textarea></div>
+                  <div class="field"><label class="lbl" for="acaraFormStatus">Status formulir</label><select id="acaraFormStatus"><option value="open">Dibuka</option><option value="closed">Ditutup</option></select></div>
+                </div>
+                <h3>Susunan formulir</h3>
+                <p class="intro">Tambah field teks, dropdown, pilihan, tanggal, persetujuan, dan unggah berkas. Pratinjau peserta tersedia di bawah.</p>
+                <div id="adminActivityFormBuilder"></div>
+                <div class="form-link-row"><span id="acaraFormLinkText" class="hint">Tautan formulir tersedia setelah acara disimpan.</span><a id="acaraFormLink" href="#" target="_blank" rel="noopener" hidden>Buka formulir ↗</a></div>
+              </div>
             </div>
             <div class="btn-row">
               <button class="btn primary" type="submit" id="saveActivityAdmin">Simpan acara</button>
@@ -654,6 +734,7 @@
   </div>
 
   <script src="/editor.js"></script>
+  <script src="/form-builder.js"></script>
   <script>
     const API_ENDPOINT = '/api/pii';
     let state = {settings:{}, articles:[], gallery:[], orgs:[], activities:[]};
@@ -955,7 +1036,7 @@
     function showPage(name) {
       document.querySelectorAll('main > section').forEach(el => el.classList.add('hidden'));
       $('page-' + name).classList.remove('hidden');
-      document.querySelectorAll('.tab[data-page]').forEach(el =>
+      document.querySelectorAll('.app-tab[data-page]').forEach(el =>
         el.classList.toggle('active', el.dataset.page === name)
       );
       if (name === 'lembaga') loadOrgs();
@@ -964,7 +1045,7 @@
       window.scrollTo({top:0, behavior:'smooth'});
     }
 
-    document.querySelectorAll('.tab[data-page]').forEach(button =>
+    document.querySelectorAll('.app-tab[data-page]').forEach(button =>
       button.addEventListener('click', () => showPage(button.dataset.page))
     );
 
@@ -1046,6 +1127,29 @@
 
     /* --------------------------------------------------------------- acara */
 
+    const adminActivityBuilder = window.PBPIIFormBuilder.mount({ host: $('adminActivityFormBuilder') });
+
+    function titikAcara(a) {
+      const lat = Number(a && a.latitude);
+      const lon = Number(a && a.longitude);
+      if (a && a.latitude !== '' && a.latitude != null && a.longitude !== '' && a.longitude != null
+        && Number.isFinite(lat) && Number.isFinite(lon)
+        && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+        return { lat, lon };
+      }
+      return null;
+    }
+
+    function tautanSituasi(titik) {
+      return titik
+        ? '/situasi.html#kegiatan&lat=' + titik.lat.toFixed(5) + '&lon=' + titik.lon.toFixed(5)
+        : '';
+    }
+
+    function formulirAcara(a) {
+      return (state.forms || []).find(form => form && String(form.activityId) === String(a && a.id)) || null;
+    }
+
     function renderActivityItems() {
       const rows = (state.activities || []).filter(a => a && a.id);
       $('acaraCount').textContent = rows.length;
@@ -1059,11 +1163,23 @@
         const thumb = cover
           ? '<img src="' + escapeHTML(cover) + '" alt="" loading="lazy" style="width:64px;height:52px;object-fit:cover;border-radius:8px;flex:0 0 auto">'
           : '';
-        return '<div class="item">' + thumb +
+        const linked = formulirAcara(a);
+        const titik = titikAcara(a);
+        const rincian = [
+          escapeHTML(a.orgName || a.orgId || 'PB PII'),
+          escapeHTML(String(a.date || '')),
+          escapeHTML(a.category || 'Kegiatan')
+        ];
+        if (a.jenjangKaderisasi) rincian.push('jenjang ' + escapeHTML(a.jenjangKaderisasi));
+        if (titik) rincian.push('<a href="' + escapeHTML(tautanSituasi(titik)) + '" target="_blank" rel="noopener">titik peta ↗</a>');
+        if (linked) {
+          rincian.push('<span class="badge info">' + (String(linked.status) === 'open' ? 'FORM DIBUKA' : 'FORM DITUTUP') + '</span>');
+          rincian.push('<a href="/formulir.html?id=' + encodeURIComponent(linked.id) + '" target="_blank" rel="noopener">formulir ↗</a>');
+        }
+        return '<div class="item" data-status="' + status + '">' + thumb +
           '<div class="item-main"><h3>' + escapeHTML(a.title || 'Acara') + '</h3><p class="meta-line">' +
-          '<span>' + escapeHTML(a.orgName || a.orgId || 'PB PII') + '</span><span>-</span>' +
-          '<span>' + escapeHTML(String(a.date || '')) + '</span>' +
-          '<span class="badge ' + status + '">' + (status === 'published' ? 'TERBIT' : 'DRAFT') + '</span></p></div>' +
+          rincian.join('<span>·</span>') +
+          '</p></div>' +
           '<div class="item-actions">' +
           '<button class="btn secondary" data-edit-activity="' + escapeHTML(a.id) + '">Ubah</button>' +
           '<button class="btn danger" data-delete-activity="' + escapeHTML(a.id) + '">Hapus</button></div></div>';
@@ -1080,11 +1196,62 @@
       ).join('') || '<option value="pb-pii">PB PII</option>';
     }
 
+    function isiPilihanJenjang() {
+      const pilih = $('acaraJenjang');
+      if (!pilih) return;
+      const terpilih = pilih.value;
+      const daftar = String(state.settings.kaderJenjang || 'BATRA|INTRA|ADVAN')
+        .split(/[|,\n]/).map(item => item.trim()).filter(Boolean);
+      pilih.innerHTML = '<option value="">Tanpa jenjang</option>' + daftar.map(item =>
+        '<option value="' + escapeHTML(item) + '">' + escapeHTML(item) + '</option>'
+      ).join('');
+      pilih.value = daftar.indexOf(terpilih) >= 0 ? terpilih : '';
+    }
+
+    function pilihKategori(value) {
+      const select = $('acaraCategory');
+      const wanted = String(value || '').trim();
+      if (!wanted) {
+        select.value = 'Kegiatan';
+        return;
+      }
+      if (!Array.from(select.options).some(option => option.value === wanted)) {
+        select.add(new Option(wanted, wanted));
+      }
+      select.value = wanted;
+    }
+
+    function sinkronFormAcara() {
+      const aktif = $('acaraRegistrationEnabled').checked;
+      $('acaraRegistrationFields').classList.toggle('hidden', !aktif);
+      $('acaraFormTitle').required = aktif;
+    }
+
+    function perbaruiTautanForm() {
+      const id = $('acaraFormId').value.trim();
+      const link = $('acaraFormLink');
+      link.hidden = !id;
+      link.href = id ? '/formulir.html?id=' + encodeURIComponent(id) : '#';
+      $('acaraFormLinkText').textContent = id
+        ? 'Formulir tersimpan. Peserta dapat mendaftar lewat tautan ini.'
+        : 'Tautan formulir tersedia setelah acara disimpan.';
+    }
+
     function resetActivityForm() {
       $('activityAdminForm').reset();
       $('acaraId').value = '';
-      $('acaraCategory').value = 'Kegiatan';
+      pilihKategori('Kegiatan');
       $('acaraStatus').value = 'published';
+      $('acaraFormId').value = '';
+      $('acaraFormTitle').value = '';
+      $('acaraFormTitle').dataset.touched = 'false';
+      $('acaraFormDescription').value = '';
+      $('acaraFormStatus').value = 'open';
+      $('acaraRegistrationEnabled').checked = true;
+      adminActivityBuilder.setFields(window.PBPIIFormBuilder.defaults());
+      sinkronFormAcara();
+      perbaruiTautanForm();
+      isiPilihanJenjang();
       $('activityAdminTitle').textContent = 'Acara baru';
       isiPilihanOrg();
       $('acaraOrg').value = 'pb-pii';
@@ -1095,20 +1262,36 @@
     }
 
     function isiActivityForm(a) {
+      const linked = formulirAcara(a);
       $('acaraId').value = a.id || '';
       $('acaraTitle').value = a.title || '';
-      $('acaraCategory').value = a.category || '';
+      pilihKategori(a.category);
+      isiPilihanJenjang();
+      $('acaraJenjang').value = a.jenjangKaderisasi || '';
       $('acaraDate').value = a.date || '';
       $('acaraEndDate').value = a.endDate || '';
       $('acaraStart').value = a.startTime || '';
       $('acaraEnd').value = a.endTime || '';
       $('acaraLocation').value = a.location || '';
+      $('acaraLat').value = a.latitude == null ? '' : a.latitude;
+      $('acaraLon').value = a.longitude == null ? '' : a.longitude;
       $('acaraCover').value = a.coverImage || '';
       $('acaraDescription').value = a.description || '';
+      $('acaraAdditionalInfo').value = a.additionalInfo || '';
       $('acaraStatus').value = a.status === 'published' ? 'published' : 'draft';
       $('acaraQuota').value = a.quota == null ? '' : a.quota;
       $('acaraParticipants').value = a.participants == null ? '' : a.participants;
       $('acaraDeadline').value = a.registrationDeadline || '';
+      $('acaraFormId').value = linked ? linked.id : '';
+      $('acaraFormTitle').value = linked ? (linked.title || 'Pendaftaran ' + (a.title || '')) : 'Pendaftaran ' + (a.title || '');
+      $('acaraFormTitle').dataset.touched = linked ? 'true' : 'false';
+      $('acaraFormDescription').value = linked ? (linked.description || '') : '';
+      $('acaraFormStatus').value = linked && linked.status === 'closed' ? 'closed' : 'open';
+      $('acaraRegistrationEnabled').checked = Boolean(linked);
+      adminActivityBuilder.setFields(linked && linked.fields && linked.fields.length
+        ? linked.fields : window.PBPIIFormBuilder.defaults());
+      sinkronFormAcara();
+      perbaruiTautanForm();
       isiPilihanOrg();
       $('acaraOrg').value = a.orgId || 'pb-pii';
       $('acaraOrg').disabled = true;
@@ -1121,10 +1304,31 @@
     $('newActivityAdmin').addEventListener('click', resetActivityForm);
     $('cancelActivityAdmin').addEventListener('click', () => $('activityAdminEditor').classList.add('hidden'));
     $('refreshAcara').addEventListener('click', () => loadData(true));
+    $('acaraRegistrationEnabled').addEventListener('change', sinkronFormAcara);
+    $('acaraFormTitle').addEventListener('input', () => { $('acaraFormTitle').dataset.touched = 'true'; });
+    $('acaraTitle').addEventListener('input', () => {
+      if ($('acaraFormTitle').dataset.touched === 'true') return;
+      $('acaraFormTitle').value = $('acaraTitle').value.trim()
+        ? 'Pendaftaran ' + $('acaraTitle').value.trim() : '';
+    });
+    $('acaraSitBuka').addEventListener('click', () => {
+      const titik = titikAcara({ latitude: $('acaraLat').value.trim(), longitude: $('acaraLon').value.trim() });
+      const tautan = tautanSituasi(titik);
+      if (!tautan) return notify('Isi lintang dan bujur yang valid dulu.', 'err');
+      window.open(tautan, '_blank', 'noopener');
+    });
 
     $('activityAdminForm').addEventListener('submit', async event => {
       event.preventDefault();
       const id = $('acaraId').value.trim();
+      const pendaftaran = $('acaraRegistrationEnabled').checked;
+      if (pendaftaran) {
+        const galat = adminActivityBuilder.validate();
+        if (galat) return notify(galat, 'err');
+        if (!$('acaraFormTitle').value.trim()) {
+          return notify('Judul formulir wajib diisi bila pendaftaran dibuka.', 'err');
+        }
+      }
       const activity = {
         id: id || undefined,
         title: $('acaraTitle').value.trim(),
@@ -1134,19 +1338,32 @@
         startTime: $('acaraStart').value,
         endTime: $('acaraEnd').value,
         location: $('acaraLocation').value.trim(),
+        jenjangKaderisasi: $('acaraJenjang').value,
+        latitude: $('acaraLat').value.trim(),
+        longitude: $('acaraLon').value.trim(),
         coverImage: $('acaraCover').value.trim(),
         description: $('acaraDescription').value,
+        additionalInfo: $('acaraAdditionalInfo').value,
         status: $('acaraStatus').value,
         quota: $('acaraQuota').value,
         participants: $('acaraParticipants').value,
-        registrationDeadline: $('acaraDeadline').value
+        registrationDeadline: $('acaraDeadline').value,
+        form: {
+          enabled: pendaftaran,
+          id: $('acaraFormId').value.trim(),
+          title: $('acaraFormTitle').value.trim(),
+          description: $('acaraFormDescription').value,
+          status: $('acaraFormStatus').value,
+          fields: adminActivityBuilder.getFields()
+        }
       };
       const tombol = $('saveActivityAdmin');
       tombol.disabled = true;
       try {
-        await api('saveActivity', { orgId: $('acaraOrg').value, activity });
-        notify(id ? 'Acara diperbarui.' : 'Acara berhasil diterbitkan.');
-        $('activityAdminEditor').classList.add('hidden');
+        const hasil = await api('saveActivity', { orgId: $('acaraOrg').value, activity });
+        if (hasil && hasil.formId) $('acaraFormId').value = hasil.formId;
+        perbaruiTautanForm();
+        notify(id ? 'Acara dan formulir diperbarui.' : 'Acara berhasil diterbitkan.');
         await loadData();
       } catch (e) {
         notify(e.message, 'err');
@@ -1184,11 +1401,13 @@
         state.gallery = state.gallery || [];
         state.orgs = state.orgs || [];
         state.activities = state.activities || [];
+        state.forms = state.forms || [];
         updateStats();
         renderArticleItems();
         renderGalleryItems();
         renderActivityItems();
         isiPilihanOrg();
+        isiPilihanJenjang();
         fillSettings(state.settings);
         if (showNotice) notify('Data berhasil dimuat ulang.');
       } catch (e) {

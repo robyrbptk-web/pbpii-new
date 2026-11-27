@@ -15,7 +15,7 @@
  * 4. Deploy sebagai Web App, execute as Me, access Anyone.
  * 5. Cek versi yang sedang melayani lewat doGet atau action "health".
  */
-const BACKEND_VERSION = '2026-11-25.3';
+const BACKEND_VERSION = '2026-11-27.1';
 
 const APP = {
   SHEET_ARTICLES: 'Articles',
@@ -85,6 +85,7 @@ const APP = {
   PROP_AI_MODEL: 'AI_MODEL',
   PROP_MEDIA_FOLDER: 'MEDIA_FOLDER_ID',
   PROP_LETTER_FOLDER: 'LETTER_FOLDER_ID',
+  PROP_FORM_FOLDER: 'FORM_FOLDER_ID',
   PROP_PUSAKA_FOLDER: 'PUSAKA_FOLDER_ID',
   PROP_PUSAKA_IMPOR: 'PUSAKA_IMPOR_KEY',
   PB_ORG_ID: 'pb-pii',
@@ -1016,6 +1017,10 @@ function doPost(event) {
       data = ssoLogin_(body);
     } else if (action === 'publicForm') {
       data = publicForm_(body.id);
+    } else if (action === 'uploadFormFile') {
+      data = uploadFormFile_(body);
+    } else if (action === 'formFile') {
+      data = formFile_(body);
     } else if (action === 'publicRegister') {
       data = publicRegister_(body);
     } else if (action.indexOf('org') === 0) {
@@ -1054,6 +1059,10 @@ function adminAction_(action, body) {
       return uploadImage_(body);
     case 'deleteGalleryItem':
       return deleteRowById_(APP.SHEET_GALLERY, body.id);
+    case 'saveActivity':
+      return adminSaveActivity_(body);
+    case 'deleteActivity':
+      return adminDeleteActivity_(body);
     case 'adminOrgs':
       return adminOrgs_();
     case 'adminVerifyOrg':
@@ -1705,6 +1714,10 @@ function keaktifanSettings_() {
 }
 
 function adminData_() {
+  const orgs = rows_(APP.SHEET_ORGS);
+  const orgById = {};
+  orgs.forEach(function (org) { orgById[String(org.id)] = org; });
+
   return {
     settings: adminSettings_(),
     articles: rows_(APP.SHEET_ARTICLES).sort(function (a, b) {
@@ -1712,6 +1725,20 @@ function adminData_() {
     }),
     gallery: rows_(APP.SHEET_GALLERY).sort(function (a, b) {
       return (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0);
+    }),
+    // Admin perlu melihat kegiatan dari semua lembaga untuk memilih pemilik
+    // saat menerbitkan acara. Bentuk barisnya sama dengan sheet Activities.
+    orgs: orgs.map(slimOrg_),
+    // Formulir ikut dikirim supaya editor acara admin bisa memuat ulang field
+    // yang sudah disimpan tanpa mengosongkannya saat acara diubah.
+    forms: rows_(APP.SHEET_FORMS).map(formView_),
+    activities: rows_(APP.SHEET_ACTIVITIES).map(function (activity) {
+      const org = orgById[String(activity.orgId)] || {};
+      return Object.assign({}, activity, {
+        orgName: cleanText_(org.name) || String(activity.orgId || '')
+      });
+    }).sort(function (a, b) {
+      return String(b.date).localeCompare(String(a.date));
     })
   };
 }
@@ -2260,8 +2287,10 @@ function slugify_(value) {
 
 const MEDIA_FOLDER_NAME = 'PB PII Media';
 const LETTER_FOLDER_NAME = 'PB PII Surat';
+const FORM_FOLDER_NAME = 'PB PII Formulir';
 const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
 const MAX_PDF_UPLOAD_BYTES = 2.5 * 1024 * 1024;
+const MAX_FORM_FILE_BYTES = 3 * 1024 * 1024;
 
 /** Folder privat untuk lampiran surat; berkas tidak pernah dibagikan lewat tautan publik. */
 function letterFolder_() {
@@ -2282,6 +2311,31 @@ function letterFolder_() {
     const folder = found.hasNext() ? found.next() : DriveApp.createFolder(LETTER_FOLDER_NAME);
     folder.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.VIEW);
     properties.setProperty(APP.PROP_LETTER_FOLDER, folder.getId());
+    return folder;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Folder privat untuk lampiran jawaban formulir peserta. */
+function formFolder_() {
+  const properties = PropertiesService.getScriptProperties();
+  const stored = properties.getProperty(APP.PROP_FORM_FOLDER);
+  if (stored) {
+    try {
+      return DriveApp.getFolderById(stored);
+    } catch (error) {
+      // Folder dihapus manual dari Drive: dibuat ulang di bawah.
+    }
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const found = DriveApp.getFoldersByName(FORM_FOLDER_NAME);
+    const folder = found.hasNext() ? found.next() : DriveApp.createFolder(FORM_FOLDER_NAME);
+    folder.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.VIEW);
+    properties.setProperty(APP.PROP_FORM_FOLDER, folder.getId());
     return folder;
   } finally {
     lock.releaseLock();
@@ -2392,6 +2446,102 @@ function uploadImage_(body) {
     fileId: file.getId(),
     bytes: bytes.length,
     mime: mime
+  };
+}
+
+/** Jenis lampiran dibaca dari tanda tangan byte dan ekstensi, bukan dari label browser. */
+function lampiranKind_(bytes, name) {
+  const gambar = imageKind_(bytes);
+  if (gambar) return gambar;
+  const awal = String.fromCharCode.apply(null, bytes.slice(0, 5).map(function (byte) { return byte & 0xff; }));
+  if (awal === '%PDF-') return 'application/pdf';
+
+  const ekstensi = String(name || '').toLowerCase().split('.').pop();
+  const dikenal = {
+    pdf: 'application/pdf', doc: 'application/msword',
+    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    xls: 'application/vnd.ms-excel',
+    xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    txt: 'text/plain', csv: 'text/csv', zip: 'application/zip'
+  };
+  if (!dikenal[ekstensi]) throw new Error('Jenis berkas tidak didukung. Gunakan PDF, gambar, Dokumen, Excel, teks, CSV, atau ZIP.');
+  if (['docx', 'xlsx', 'zip'].indexOf(ekstensi) >= 0
+    && !(bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04)) {
+    throw new Error('Isi berkas tidak sesuai dengan ekstensinya.');
+  }
+  return dikenal[ekstensi];
+}
+
+/**
+ * Lampiran jawaban formulir disimpan di folder privat. Berkas tidak pernah
+ * diberi tautan publik; backend yang membacanya kembali untuk pengurus.
+ */
+function uploadFormFile_(body) {
+  // Verifikasi utama terjadi saat pendaftaran dikirim; unggahan hanya menyimpan
+  // berkas sementara dan dibatasi laju serta ukuran di sini.
+  throttle_('form-file', clientIp_(body));
+
+  const raw = String(body.data || '').replace(/^data:[^,]*;base64,/i, '').replace(/\s/g, '');
+  if (!raw) throw new Error('Tidak ada berkas yang diunggah.');
+  let bytes;
+  try {
+    bytes = Utilities.base64Decode(raw);
+  } catch (error) {
+    throw new Error('Data berkas tidak terbaca sebagai base64.');
+  }
+  if (!bytes.length) throw new Error('Berkas kosong.');
+  if (bytes.length > MAX_FORM_FILE_BYTES) {
+    throw new Error('Ukuran berkas melebihi 3 MB. Kecilkan terlebih dahulu.');
+  }
+
+  const name = cleanText_(body.name).slice(0, 180) || 'lampiran';
+  const mime = lampiranKind_(bytes, name);
+  const file = formFolder_().createFile(Utilities.newBlob(bytes, mime, name));
+  file.setDescription('lampiran-formulir');
+  const tersimpan = file.getBlob().getBytes();
+  if (tersimpan.length !== bytes.length) {
+    throw new Error('Berkas gagal diverifikasi setelah disimpan. Unggah ulang.');
+  }
+
+  return {
+    fileId: file.getId(),
+    name: file.getName(),
+    mime: mime,
+    bytes: bytes.length
+  };
+}
+
+/** Baca lampiran formulir untuk pengurus yang berhak, lalu relay sebagai base64. */
+function formFile_(body) {
+  const id = cleanText_(body.id).slice(0, 128);
+  if (!/^[A-Za-z0-9_-]{10,128}$/.test(id)) throw new Error('ID lampiran tidak valid.');
+
+  let pemilik = '';
+  if (sessionSubject_(String(body.token || ''), 'admin')) {
+    pemilik = 'admin';
+  } else {
+    const org = requireOrg_(body.token);
+    pemilik = org.id;
+  }
+
+  const berada = rows_(APP.SHEET_PARTICIPANTS).some(function (row) {
+    if (pemilik !== 'admin' && String(row.orgId) !== pemilik) return false;
+    return String(row.answers || '').indexOf(id) >= 0;
+  });
+  if (!berada) throw new Error('Lampiran tidak ditemukan atau bukan milik lembaga Anda.');
+
+  let file;
+  try {
+    file = DriveApp.getFileById(id);
+  } catch (error) {
+    throw new Error('Lampiran sudah tidak tersedia.');
+  }
+  return {
+    fileId: id,
+    name: file.getName(),
+    mime: file.getMimeType(),
+    bytes: file.getSize(),
+    b64: Utilities.base64Encode(file.getBlob().getBytes())
   };
 }
 
@@ -2893,7 +3043,7 @@ function orgProfile_(org, body) {
   return orgSelf_(orgById_(rows_(APP.SHEET_ORGS), org.id));
 }
 
-const FORM_FIELD_TYPES = ['short', 'paragraph', 'email', 'phone', 'number', 'radio', 'checkbox', 'select', 'date', 'consent', 'info'];
+const FORM_FIELD_TYPES = ['short', 'paragraph', 'email', 'phone', 'number', 'radio', 'checkbox', 'select', 'date', 'file', 'consent', 'info'];
 const PARTICIPANT_STATUSES = ['pending', 'accepted', 'rejected', 'attended', 'absent'];
 
 function defaultFormFields_() {
@@ -2926,6 +3076,7 @@ function normalizeFormFields_(input) {
     if (type === 'text') type = 'short';
     if (type === 'textarea') type = 'paragraph';
     if (type === 'dropdown') type = 'select';
+    if (['upload', 'attachment', 'document'].indexOf(type) >= 0) type = 'file';
     if (FORM_FIELD_TYPES.indexOf(type) < 0) throw new Error('Jenis field "' + type + '" belum didukung.');
     const label = cleanText_(source.label).slice(0, 160) || (type === 'info' ? 'Informasi' : '');
     if (!label) throw new Error('Label field nomor ' + (index + 1) + ' wajib diisi.');
@@ -2945,6 +3096,17 @@ function normalizeFormFields_(input) {
     const maxLength = defaultMax
       ? Math.min(defaultMax, Math.max(1, Number.isFinite(requestedMax) && requestedMax > 0 ? Math.round(requestedMax) : defaultMax))
       : 0;
+
+    let accept = '';
+    let maxSizeMb = 0;
+    if (type === 'file') {
+      accept = String(source.accept || '').trim().slice(0, 300);
+      if (/[<>"']/.test(accept)) throw new Error('Jenis berkas pada field "' + label + '" tidak valid.');
+      const requestedSize = Number(source.maxSizeMb);
+      maxSizeMb = Number.isFinite(requestedSize) && requestedSize > 0
+        ? Math.min(3, Math.max(1, Math.round(requestedSize)))
+        : 3;
+    }
     return {
       id: id,
       type: type,
@@ -2952,7 +3114,9 @@ function normalizeFormFields_(input) {
       help: String(source.help || '').trim().slice(0, type === 'info' ? 4000 : 500),
       required: type !== 'info' && source.required === true,
       options: options,
-      maxLength: maxLength
+      maxLength: maxLength,
+      accept: accept,
+      maxSizeMb: maxSizeMb
     };
   });
 
@@ -3050,6 +3214,37 @@ function normalizeRegistrationAnswers_(form, body) {
         return field.options.indexOf(item) >= 0;
       }).filter(function (item, index, all) { return all.indexOf(item) === index; });
       if (Array.isArray(raw) && value.length !== raw.length) throw new Error('Pilihan pada field "' + field.label + '" tidak valid.');
+    } else if (field.type === 'file') {
+      const berkas = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+      const fileId = cleanText_(berkas.fileId).slice(0, 128);
+      if (!fileId) {
+        value = '';
+      } else {
+        if (!/^[A-Za-z0-9_-]{10,128}$/.test(fileId)) {
+          throw new Error('Berkas pada field "' + field.label + '" tidak dikenali.');
+        }
+        let uploaded;
+        try {
+          uploaded = DriveApp.getFileById(fileId);
+        } catch (error) {
+          throw new Error('Berkas pada field "' + field.label + '" tidak ditemukan.');
+        }
+        const bytes = Number(berkas.bytes);
+        const batas = Math.min(3, Math.max(1, Number(field.maxSizeMb) || 3)) * 1024 * 1024;
+        if (!Number.isFinite(bytes) || bytes <= 0 || bytes > batas) {
+          throw new Error('Ukuran berkas pada field "' + field.label + '" tidak valid.');
+        }
+        const savedBytes = uploaded.getSize();
+        if (Number(savedBytes) !== bytes) {
+          throw new Error('Berkas pada field "' + field.label + '" gagal diverifikasi. Unggah ulang.');
+        }
+        value = {
+          fileId: fileId,
+          name: cleanText_(berkas.name).slice(0, 180) || uploaded.getName(),
+          mime: String(berkas.mime || uploaded.getMimeType() || 'application/octet-stream').slice(0, 120),
+          bytes: bytes
+        };
+      }
     } else if (field.type === 'consent') {
       value = raw === true || raw === 'true' || raw === 'yes' || raw === 1;
     } else if (field.type === 'number') {
@@ -3076,7 +3271,10 @@ function normalizeRegistrationAnswers_(form, body) {
       }
     }
 
-    const empty = field.type === 'checkbox' ? !value.length : field.type === 'consent' ? value !== true : value === '';
+    const empty = field.type === 'checkbox' ? !value.length
+      : field.type === 'consent' ? value !== true
+        : field.type === 'file' ? !value || !value.fileId
+          : value === '';
     if (field.required && empty) throw new Error('Field "' + field.label + '" wajib diisi.');
     values[field.id] = value;
   });
@@ -3162,6 +3360,15 @@ function orgSaveActivity_(org, activity) {
   }
   if (!activityDeadlineValid_(deadline)) throw new Error('Batas pendaftaran tidak valid.');
   const peta = petaKaderisasiBidang_(activity, date);
+  // Kategori Kaderisasi harus langsung masuk ke peta dan dasbor kader. Bila
+  // jenjang tidak diisi panitia, pakai jenjang baku PII agar titiknya tetap
+  // bisa dikelompokkan, bukan diberi label "PII" generik.
+  const kategori = cleanText_(activity.category).slice(0, 60) || 'Kegiatan';
+  if (/^kaderisasi$/i.test(kategori) && !peta.jenjangKaderisasi) {
+    const pilihan = kaderJenjangPilihan_();
+    const awal = cleanText_(pilihan[0]).slice(0, 40);
+    if (awal) peta.jenjangKaderisasi = awal;
+  }
 
   const participants = Number(activity.participants);
   const quota = Number(activity.quota);
@@ -3659,6 +3866,35 @@ function adminSavePbAccount_(body) {
   orgSetCell_(APP.SHEET_ORGS, pb.id, 'status', 'verified');
   orgSetCell_(APP.SHEET_ORGS, pb.id, 'updatedAt', new Date().toISOString());
   return { email: email, status: 'verified' };
+}
+
+/**
+ * Admin PB PII menerbitkan acara. Bila `activity.id` sudah ada, pemilik lama
+ * dipakai kembali supaya admin dapat memperbaiki acara lembaga mana pun tanpa
+ * memindahkan kepemilikannya. Acara baru tanpa `orgId` menjadi milik PB.
+ */
+function adminSaveActivity_(body) {
+  const activity = body.activity || {};
+  const orgs = rows_(APP.SHEET_ORGS);
+  let orgId = String(body.orgId || '').trim();
+
+  if (activity.id) {
+    const existing = findRow_(APP.SHEET_ACTIVITIES, String(activity.id));
+    if (existing) orgId = String(existing.orgId || orgId);
+  }
+  if (!orgId) orgId = APP.PB_ORG_ID;
+
+  const org = orgById_(orgs, orgId);
+  if (!org) throw new Error('Lembaga pemilik acara tidak ditemukan.');
+  return orgSaveActivity_(org, activity);
+}
+
+function adminDeleteActivity_(body) {
+  const id = String(body.id || '').trim();
+  const existing = findRow_(APP.SHEET_ACTIVITIES, id);
+  if (!existing) throw new Error('Acara tidak ditemukan.');
+  sheet_(APP.SHEET_ACTIVITIES).deleteRow(existing._row);
+  return { deleted: true, id: id };
 }
 
 function publicForm_(id) {
@@ -7854,7 +8090,11 @@ function ceritaSingkirkan_(sekarang) {
   const kader = {};
   rows_(APP.SHEET_KADERS).forEach(function (row) { kader[String(row.id)] = true; });
   baris.forEach(function (row) {
-    const mati = timeOf_(row.kedaluarsa) <= sekarang || !kader[String(row.kaderId)];
+    // Story admin/lembaga tidak punya baris di sheet Kaders. Jangan dibuang
+    // hanya karena id-nya tidak ditemukan di sana; batas 24 jam tetap berlaku.
+    const kunci = String(row.actorKey || '');
+    const staf = kunci.indexOf('a:') === 0 || kunci.indexOf('o:') === 0;
+    const mati = timeOf_(row.kedaluarsa) <= sekarang || (!staf && !kader[String(row.kaderId)]);
     if (!mati) return;
     if (String(row.mime || '') !== 'text/plain') buangBerkasDrive_(String(row.url || ''));
     try {
@@ -7873,11 +8113,30 @@ function ceritaKelompok_(actorKey, sekarang) {
   const pengarang = feedPengarangIndex_();
   const kelompok = {};
   const daftar = [];
+  let orgIndex = null;
+
+  /** Identitas admin/lembaga tidak ada di sheet Kaders; susun dari actorKey. */
+  function penulisStaf_(id, kunci) {
+    if (kunci.indexOf('a:') === 0) {
+      return { name: 'Admin PB PII', picture: '', username: '' };
+    }
+    if (kunci.indexOf('o:') !== 0) return null;
+    if (!orgIndex) {
+      orgIndex = {};
+      rows_(APP.SHEET_ORGS).forEach(function (org) { orgIndex[String(org.id)] = org; });
+    }
+    const org = orgIndex[id];
+    return {
+      name: cleanText_(org && org.name) || 'Pengurus PII',
+      picture: '', username: ''
+    };
+  }
 
   baris.forEach(function (row) {
     if (!ceritaHidup_(row, sekarang)) return;
     const id = String(row.kaderId || '');
-    const penulis = pengarang[id];
+    const kunci = String(row.actorKey || '');
+    const penulis = pengarang[id] || penulisStaf_(id, kunci);
     if (!id || !penulis) return;
 
     let grup = kelompok[id];
@@ -7887,7 +8146,7 @@ function ceritaKelompok_(actorKey, sekarang) {
         nama: penulis.name,
         username: penulis.username,
         avatar: penulis.picture,
-        sendiri: Boolean(actorKey) && actorKey === 'k:' + id,
+        sendiri: Boolean(actorKey) && (actorKey === 'k:' + id || actorKey === kunci),
         terbaru: 0,
         cerita: []
       };
@@ -7920,11 +8179,12 @@ function ceritaKelompok_(actorKey, sekarang) {
 
 function ceritaHak_(actorKey, grup, token) {
   const milik = (grup || []).filter(function (item) { return item.sendiri; })[0];
-  // Kunci cerita adalah profil kader, jadi akun pengurus atau admin tidak diberi
-  // tombol yang pasti ditolak ceritaUnggah_.
+  // Kader, admin, dan akun lembaga sama-sama boleh menulis story. Kunci
+  // penyimpanannya tetap actorKey masing-masing, jadi tidak saling menimpa.
   const kader = actorKey.indexOf('k:') === 0;
+  const staf = actorKey.indexOf('a:') === 0 || actorKey.indexOf('o:') === 0;
   const peran = peranModeratorToken_(token);
-  const siap = kader && ceritaBaris_() !== null;
+  const siap = (kader || staf) && ceritaBaris_() !== null;
   return {
     // Kompatibel dengan panggilan lama: tombol umum tetap menyala untuk kader.
     unggah: siap,
@@ -7955,7 +8215,11 @@ function ceritaDaftar_(body) {
  */
 function ceritaTeks_(body) {
   const actor = actorOf_(body.token);
-  if (actor.kind !== 'kader') throw new Error('Story teks hanya untuk akun kader.');
+  // Admin dan akun lembaga juga boleh bercerita: keduanya sudah punya identitas
+  // sah di sistem, dan story adalah kanal informasi resmi organisasi.
+  if (['kader', 'admin', 'org'].indexOf(actor.kind) < 0) {
+    throw new Error('Story teks hanya untuk akun kader, admin, atau lembaga.');
+  }
   throttle_('cerita-teks', actor.key);
 
   const teks = cleanText_(body.teks).slice(0, APP.CERITA_TEKS_MAX);
@@ -8014,7 +8278,9 @@ function ceritaTeks_(body) {
  */
 function ceritaUnggah_(body) {
   const actor = actorOf_(body.token);
-  if (actor.kind !== 'kader') throw new Error('Cerita hanya dapat diunggah akun kader.');
+  if (['kader', 'admin', 'org'].indexOf(actor.kind) < 0) {
+    throw new Error('Cerita hanya dapat diunggah akun kader, admin, atau lembaga.');
+  }
   throttle_('cerita-unggah', actor.key);
 
   const sekarang = Date.now();
@@ -8744,4 +9010,4 @@ function notifLembaga_(orgId, kabar, id) {
   return notifKirim_('o:' + String(orgId || ''), kabar, id);
 }
 
-module.exports = { doPost, doGet, health_, BACKEND_VERSION, jumlahFungsi: 342 };
+module.exports = { doPost, doGet, health_, BACKEND_VERSION, jumlahFungsi: 348 };

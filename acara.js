@@ -637,9 +637,11 @@
       : '';
 
     const upcoming = state.events.filter((event) => event.upcoming).length;
-    countEl.textContent = upcoming
-      ? `${upcoming} agenda mendatang`
-      : `${state.events.length} dokumentasi kegiatan`;
+    if (countEl) {
+      countEl.textContent = upcoming
+        ? `${upcoming} agenda mendatang`
+        : `${state.events.length} dokumentasi kegiatan`;
+    }
   }
 
   hiddenEl?.addEventListener('click', (event) => {
@@ -672,8 +674,8 @@
   function applyKeaktifan(defaultMin) {
     if (!Number.isFinite(defaultMin)) return;
     state.defaultMin = defaultMin;
-    standardEl.textContent = `Standar keaktifan: minimal ${defaultMin} kegiatan/bulan`;
-    defaultEl.textContent = `Standar bawaan website saat ini ${defaultMin} kegiatan per bulan. Pengurus Besar, wilayah, daerah, atau komisariat dapat menyetel angka lain untuk lembaga di bawahnya lewat tab Jejaring.`;
+    if (standardEl) standardEl.textContent = `Standar keaktifan: minimal ${defaultMin} kegiatan/bulan`;
+    if (defaultEl) defaultEl.textContent = `Standar bawaan website saat ini ${defaultMin} kegiatan per bulan. Pengurus Besar, wilayah, daerah, atau komisariat dapat menyetel angka lain untuk lembaga di bawahnya lewat tab Jejaring.`;
   }
 
   async function load() {
@@ -691,11 +693,11 @@
     } catch (error) {
       if (!cached) {
         listEl.innerHTML = `<div class="empty-state"><h3>Koneksi belum tersambung</h3><p>${escapeHTML(error.message)} Periksa jaringan lalu muat ulang halaman.</p></div>`;
-        countEl.textContent = 'Muat ulang untuk melihat agenda';
+        if (countEl) countEl.textContent = 'Muat ulang untuk melihat agenda';
       } else {
         state.stale = true;
         paint();
-        countEl.textContent = 'Menampilkan salinan terakhir';
+        if (countEl) countEl.textContent = 'Menampilkan salinan terakhir';
       }
       return;
     }
@@ -714,7 +716,7 @@
       }
     }
     if (!state.events.length) {
-      countEl.textContent = 'Belum ada agenda terbit';
+      if (countEl) countEl.textContent = 'Belum ada agenda terbit';
     }
   }
 

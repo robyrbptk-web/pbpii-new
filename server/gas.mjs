@@ -291,13 +291,14 @@ function dbUrl(metode, url, kepala, badan, opsi) {
 const EMBERAS_NAMA = {
   'PB PII Media': 'media',
   'PB PII Surat': 'surat',
+  'PB PII Formulir': 'formulir',
   'PB PII Pustaka': 'pustaka',
 };
 
 function emberasDari(idAtauNama) {
   const teks = String(idAtauNama || '').trim();
   if (EMBERAS_NAMA[teks]) return EMBERAS_NAMA[teks];
-  if (['media', 'surat', 'pustaka'].includes(teks)) return teks;
+  if (['media', 'surat', 'formulir', 'pustaka'].includes(teks)) return teks;
   return null;
 }
 

@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="/appshell.css">
   <script src="/appshell.js" data-halaman="ibadah"></script>
   <link rel="stylesheet" href="/design.css">
+  <link rel="stylesheet" href="/redesign.css">
   </head>
 <body class="ibadah-page">
   <header class="site-header">
@@ -57,6 +58,21 @@
   </div>
 
   <main class="ibadah-app">
+    <section class="ibadah-hero" id="sholat-hero">
+      <div class="ibadah-hero-copy">
+        <p class="eyebrow">RUANG IBADAH</p>
+        <h1>Jadwal Sholat, Kiblat, Al-Qur'an, dan Tasbih</h1>
+        <p>Data waktu sholat mengikuti Kementerian Agama RI untuk 517 kabupaten/kota. Kompas kiblat, pembaca Al-Qur'an 114 surat, hitung zakat, dan masjid terdekat — semuanya di satu halaman.</p>
+        <div class="ibadah-hero-actions">
+          <button class="button button-primary" id="qiblaLocate" type="button">Perhalus kompas GPS</button>
+          <a class="button button-ghost" href="#quran">Baca Al-Qur'an</a>
+        </div>
+      </div>
+      <div class="ibadah-hero-image" aria-hidden="true">
+        <img src="/assets/hero-ibadah.jpg" alt="Ruang ibadah PB PII" loading="lazy">
+      </div>
+    </section>
+
     <div class="ib-app-tabs" role="tablist" aria-label="Fitur ruang ibadah">
       <a class="ib-tile is-active" id="ibTabPrayer" href="#sholat" role="tab" aria-controls="sholat" aria-selected="true" tabindex="0">
         <span class="ib-tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><path d="M12 7.4V12l3.2 2.2"/></svg></span>

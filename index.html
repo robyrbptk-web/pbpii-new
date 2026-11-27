@@ -18,8 +18,10 @@
   <link rel="stylesheet" href="/appshell.css">
   <script src="/appshell.js" data-halaman="beranda"></script>
   <link rel="stylesheet" href="/design.css">
+  <link rel="stylesheet" href="/redesign.css">
   </head>
 <body>
+
   <header class="site-header">
     <a class="brand" href="./" aria-label="PB PII — Pengurus Besar Pelajar Islam Indonesia">
       <img src="/assets/logo-pii.webp" alt="Logo Pelajar Islam Indonesia" onerror="this.onerror=null;this.src='assets/logo-pii.png'">
@@ -45,13 +47,12 @@
       <p class="nav-sheet-title">Menu lengkap PB PII</p>
       <div class="nav-sheet-grid">
         <a href="/situasi.html" data-requires="kader"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s6.4-5.3 6.4-10a6.4 6.4 0 1 0-12.8 0c0 4.7 6.4 10 6.4 10z"/><circle cx="12" cy="10.3" r="2.3"/></svg><span>PII Situation Room</span></a>
-        <a href="#ekosistem"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.6"/><circle cx="5" cy="7" r="1.8"/><circle cx="19" cy="7" r="1.8"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/><path d="M6.5 8.4 10 10.7M17.5 8.4 14 10.7M8.3 16.6 10.6 13.4M15.7 16.6 13.4 13.4"/></svg><span>Ekosistem digital</span></a>
         <a href="pustaka.html" data-requires="kader"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h5.5A2.5 2.5 0 0 1 12 8v11a2 2 0 0 0-2-2H5zM19 5.5h-5.5A2.5 2.5 0 0 0 12 8v11a2 2 0 0 1 2-2h5z"/></svg><span>Pustaka organisasi</span></a>
         <a href="feed.html" data-requires="kader"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.6 5.5h14.8v13H4.6z"/><path d="M7.4 9h9M7.4 12.2h9M7.4 15.4h5.4"/></svg><span>Feed kader</span></a>
         <a href="#galeri"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4.5" width="16" height="15" rx="2"/><circle cx="9" cy="9.5" r="1.5"/><path d="m5 17 4.4-4.5 3.1 3 2.5-2.5 4 4"/></svg><span>Galeri kegiatan</span></a>
         <a href="#tentang"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.3a2.5 2.5 0 1 1 4.25 1.8c-1.1 1.05-1.85 1.35-1.85 2.9M12 17.3h.01"/></svg><span>Tentang PII</span></a>
         <a href="#sambutan"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.25"/><path d="M5.5 19c.5-3.1 2.7-5 6.5-5s6 1.9 6.5 5"/></svg><span>Sambutan Ketua Umum</span></a>
-        <a href="#berita"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.75h14v14.5H5zM8 8h8M8 11.5h8M8 15h5"/></svg><span>Artikel &amp; berita</span></a>
+        <a href="#berita"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.75h14v14.5H5zM8 8h8M8 11.5h8M8 15h5"/></svg><span>Artikel & berita</span></a>
         <a href="login.html" data-requires="pengurus"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg><span>Admin PB PII</span></a>
       </div>
     </div>
@@ -135,24 +136,13 @@
         <p class="eyebrow">PELAJAR ISLAM INDONESIA · BERDIRI 4 MEI 1947</p>
         <h1 id="heroTitle">MEMBENTUK PELAJAR, MENYIAPKAN PEMIMPIN MASA DEPAN.</h1>
         <p id="heroText">Pelajar Islam Indonesia berdiri pada 4 Mei 1947. Tujuan PII ialah kesempurnaan pendidikan dan kebudayaan yang sesuai dengan Islam bagi seluruh rakyat Indonesia dan umat manusia.</p>
-        <small class="source-note">Rujukan: Buku Panduan Kelembagaan (PII), hlm. 1–3; Ebook Ta’dib PII, hlm. 8–9.</small>
         <div class="hero-actions">
-          <a class="button button-light" href="#berita">Ikuti kabar PII <span>↗</span></a>
+          <a class="button button-primary" href="#berita">Ikuti kabar PII</a>
           <a class="button button-ghost" href="/situasi.html" data-requires="kader">PII Situation Room</a>
-          <a class="button button-ghost" href="#tentang">Kenali PII</a>
         </div>
       </div>
-      <div class="hero-mark" aria-hidden="true">
-        <span class="hero-orbit hero-orbit-one"></span>
-        <span class="hero-orbit hero-orbit-two"></span>
-        <span class="hero-path"></span>
-        <span class="hero-node hero-node-a"><b>1947</b><small>Yogyakarta</small></span>
-        <span class="hero-node hero-node-b"><b>PII</b><small>Pelajar Islam Indonesia</small></span>
-        <span class="hero-node hero-node-c"><b>Level Up</b><small>Ilmu · Amal · Kepemimpinan</small></span>
-        <div class="hero-emblem">
-          <img src="/assets/logo-pii.webp" alt="" onerror="this.onerror=null;this.src='assets/logo-pii.png'">
-        </div>
-        <span class="hero-stamp">PB PII / DIGITAL ECOSYSTEM</span>
+      <div class="hero-image">
+        <img src="/assets/ketua-umum-2026.jpg" alt="Ketua Umum PB PII" decoding="async" class="hero-image-photo">
       </div>
     </section>
 
@@ -172,7 +162,7 @@
         <a class="text-link" href="lembaga.html" data-requires="pengurus">Lihat kelembagaan PII ↗</a>
       </div>
       <div class="identity-band" aria-label="Visi, misi, dan nilai PII">
-        <div><small>01 / VISI</small><b>Pendidikan &amp; kebudayaan yang sesuai Islam</b></div>
+        <div><small>01 / VISI</small><b>Pendidikan & kebudayaan yang sesuai Islam</b></div>
         <div><small>02 / MISI</small><b>Kaderisasi sistemik, komprehensif, dan teruji</b></div>
         <div><small>03 / NILAI</small><b>Karakter, intelektualitas, dan kepemimpinan</b></div>
       </div>
@@ -235,12 +225,12 @@
           </a>
           <a class="eco-row" href="/acara.html">
             <span class="eco-num">04</span>
-            <span class="eco-copy"><b>Agenda &amp; kegiatan</b><small>LBT, LIT, LAT, kajian, dan aksi sosial dari PB sampai PK.</small></span>
+            <span class="eco-copy"><b>Agenda & kegiatan</b><small>LBT, LIT, LAT, kajian, dan aksi sosial dari PB sampai PK.</small></span>
             <span class="eco-arrow" aria-hidden="true">↗</span>
           </a>
           <a class="eco-row" href="#berita">
             <span class="eco-num">05</span>
-            <span class="eco-copy"><b>Artikel &amp; publikasi</b><small>Suara, opini, dan dokumentasi pergerakan pelajar Islam.</small></span>
+            <span class="eco-copy"><b>Artikel & publikasi</b><small>Suara, opini, dan dokumentasi pergerakan pelajar Islam.</small></span>
             <span class="eco-arrow" aria-hidden="true">↗</span>
           </a>
           <a class="eco-row" href="/pustaka.html">
@@ -259,7 +249,7 @@
           <h2>Jadwal Sholat Hari Ini</h2>
           <p><span data-teaser-city>Kota Jakarta</span> · waktu setempat menurut Kementerian Agama RI.</p>
         </div>
-        <a class="text-link" href="ibadah.html">Al-Qur'an, kiblat &amp; adzan ↗</a>
+        <a class="text-link" href="ibadah.html">Al-Qur'an, kiblat & adzan ↗</a>
       </div>
       <div class="teaser-card" data-ibadah-widget>
         <div class="teaser-next">
@@ -277,11 +267,11 @@
     <section id="acara" class="section">
       <div class="section-heading">
         <div>
-          <p class="eyebrow">ACARA &amp; KEGIATAN</p>
+          <p class="eyebrow">ACARA & KEGIATAN</p>
           <h2>Agenda Pengurus PII</h2>
           <p>Leadership Basic Training (LBT), LIT, LAT, ta'lim, kajian, dan aksi sosial yang diterbitkan pengurus PB, PW, PD, dan PK — pendaftarannya tersambung langsung ke formulir panitia.</p>
         </div>
-        <a class="text-link" href="acara.html">Semua agenda &amp; cara daftar ↗</a>
+        <a class="text-link" href="acara.html">Semua agenda & cara daftar ↗</a>
       </div>
       <div id="events" class="acara-list"><p class="muted">Memuat agenda…</p></div>
     </section>
@@ -306,10 +296,10 @@
       <div>
         <p id="aboutText">Buku Panduan Kelembagaan (PII) mencatat bahwa Pelajar Islam Indonesia lahir pada 4 Mei 1947 dan merupakan organisasi pelajar Islam tertua di Indonesia. Ebook Ta’dib PII merumuskan tujuan PII sebagai kesempurnaan pendidikan dan kebudayaan yang sesuai dengan Islam bagi seluruh rakyat Indonesia dan umat manusia.</p>
         <small class="source-note">Rujukan: Buku Panduan Kelembagaan (PII), hlm. 1–3; Ebook Ta’dib PII, hlm. 8–9.</small>
-        <p class="office-address">Sekretariat Nasional: Jl. Menteng Raya No. 58, Kebon Sirih, Menteng, Jakarta Pusat. <a class="text-link" href="https://www.google.com/maps/search/?api=1&amp;query=-6.1844917,106.8344897" target="_blank" rel="noopener noreferrer">Lihat lokasi ↗</a></p>
+        <p class="office-address">Sekretariat Nasional: Jl. Menteng Raya No. 58, Kebon Sirih, Menteng, Jakarta Pusat. <a class="text-link" href="https://www.google.com/maps/search/?api=1&query=-6.1844917,106.8344897" target="_blank" rel="noopener noreferrer">Lihat lokasi ↗</a></p>
         <ul class="about-links">
           <li><a class="text-link" href="#gerakan">Arah gerakan PB PII ↗</a></li>
-          <li><a class="text-link" href="#berita">Kabar &amp; gagasan pelajar ↗</a></li>
+          <li><a class="text-link" href="#berita">Kabar & gagasan pelajar ↗</a></li>
           <li><a class="text-link" href="/situasi.html" data-requires="kader">Sekretariat PB PII di PII Situation Room ↗</a></li>
         </ul>
       </div>
@@ -332,7 +322,7 @@
       <img src="/assets/logo-pii.webp" alt="Logo PII" onerror="this.onerror=null;this.src='assets/logo-pii.png'">
       <span><b id="footerSiteName">PB PII</b><small id="footerTagline">Pelajar Islam Indonesia · #PIILevelUp</small></span>
     </a>
-    <p id="footerText">Pengurus Besar — Pelajar Islam Indonesia · Jl. Menteng Raya No. 58, Jakarta Pusat</p>
+    <p>Pengurus Besar — Pelajar Islam Indonesia · Jl. Menteng Raya No. 58, Jakarta Pusat</p>
     <div class="footer-links" id="footerLinks"></div>
     <nav class="footer-auth" aria-label="Masuk pengelola">
       <a href="sso.html" class="admin-link" data-requires="pengurus">Lembaga</a>

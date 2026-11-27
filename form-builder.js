@@ -9,6 +9,7 @@
     ['checkbox', 'Pilihan ganda'],
     ['select', 'Dropdown'],
     ['date', 'Tanggal'],
+    ['file', 'Unggah berkas'],
     ['consent', 'Persetujuan'],
     ['info', 'Informasi tanpa input']
   ];
@@ -40,6 +41,11 @@
       options: ['radio', 'checkbox', 'select'].includes(type) ? ['Pilihan 1', 'Pilihan 2'] : [],
       maxLength: type === 'paragraph' ? 4000 : type === 'short' ? 300 : type === 'email' ? 160 : type === 'phone' ? 40 : 0
     };
+    if (type === 'file') {
+      field.label = 'Berkas pendukung';
+      field.accept = '.pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.txt,.csv,.zip';
+      field.maxSizeMb = 3;
+    }
     if (type === 'consent') field.label = 'Saya menyetujui ketentuan kegiatan';
     if (type === 'info') field.help = 'Tulis informasi untuk calon peserta.';
     return field;
@@ -50,7 +56,10 @@
     return fields.map((field, index) => {
       const inputId = `${prefix}-${field.id}-${index}`;
       const required = field.required ? '<span aria-hidden="true"> *</span>' : '';
-      const hint = field.help ? `<p class="hint">${esc(field.help)}</p>` : '';
+      const batasMb = Math.min(3, Math.max(1, Number(field.maxSizeMb) || 3));
+      const hint = field.type === 'file'
+        ? `<p class="hint">${field.help ? esc(field.help) + ' ' : ''}Unggah berkas maksimal ${batasMb} MB.</p>`
+        : field.help ? `<p class="hint">${esc(field.help)}</p>` : '';
       const disabled = options.disabled ? ' disabled' : '';
       const common = `data-field-id="${esc(field.id)}" data-field-type="${esc(field.type)}"`;
       let control = '';
@@ -64,6 +73,10 @@
         }).join('')}</div>`;
       } else if (field.type === 'select') {
         control = `<select id="${esc(inputId)}" ${common}${field.required ? ' required' : ''}${disabled}><option value="">Pilih jawaban</option>${field.options.map((option) => `<option value="${esc(option)}">${esc(option)}</option>`).join('')}</select>`;
+      } else if (field.type === 'file') {
+        const accept = field.accept ? ` accept="${esc(field.accept)}"` : '';
+        const batas = Math.min(3, Math.max(1, Number(field.maxSizeMb) || 3));
+        control = `<input id="${esc(inputId)}" type="file" ${common}${accept} data-max-size-mb="${batas}"${field.required ? ' required' : ''}${disabled}>`;
       } else if (field.type === 'consent') {
         return `<div class="field consent-field"><label class="choice" for="${esc(inputId)}"><input id="${esc(inputId)}" type="checkbox" ${common}${field.required ? ' required' : ''}${disabled}><span>${esc(field.label)}${required}</span></label>${hint}</div>`;
       } else {
@@ -105,6 +118,10 @@
         const length = ['short', 'paragraph', 'email', 'phone'].includes(field.type)
           ? `<div class="field"><label class="lbl">Batas karakter</label><input type="number" min="1" max="${field.type === 'paragraph' ? 4000 : 300}" data-prop="maxLength" value="${Number(field.maxLength) || 120}"></div>`
           : '';
+        const fileProps = field.type === 'file'
+          ? `<div class="field full"><label class="lbl">Jenis berkas yang diterima</label><input data-prop="accept" maxlength="300" placeholder=".pdf,.jpg,.png,.doc,.docx" value="${esc(field.accept || '')}"></div>
+             <div class="field"><label class="lbl">Ukuran maksimal</label><select data-prop="maxSizeMb">${[1, 2, 3].map((size) => `<option value="${size}"${(Number(field.maxSizeMb) || 3) === size ? ' selected' : ''}>${size} MB</option>`).join('')}</select></div>`
+          : '';
         const locked = field.id === 'name';
         return `<article class="builder-field" data-index="${index}">
           <div class="builder-field-head"><div><span class="badge cat">${esc(typeLabel(field.type))}</span><strong>${esc(field.label || 'Tanpa label')}</strong></div>
@@ -117,6 +134,7 @@
             <div class="field builder-required"><label class="choice"><input type="checkbox" data-prop="required"${field.required ? ' checked' : ''}${locked || field.type === 'info' ? ' disabled' : ''}><span>Wajib diisi peserta</span></label></div>
             <div class="field full"><label class="lbl">${field.type === 'info' ? 'Isi informasi' : 'Petunjuk (opsional)'}</label><textarea data-prop="help" rows="2" maxlength="${field.type === 'info' ? 4000 : 500}">${esc(field.help || '')}</textarea></div>
             ${options}
+            ${fileProps}
           </div>
         </article>`;
       }).join('');
@@ -131,6 +149,7 @@
       const prop = input.dataset.prop;
       if (prop === 'options') field.options = input.value.split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
       else if (prop === 'maxLength') field.maxLength = Math.max(1, Number(input.value) || 120);
+      else if (prop === 'maxSizeMb') field.maxSizeMb = Math.min(10, Math.max(1, Number(input.value) || 3));
       else field[prop] = input.value;
       const title = card.querySelector('.builder-field-head strong');
       if (title && prop === 'label') title.textContent = input.value || 'Tanpa label';
@@ -150,6 +169,12 @@
           field.options = ['Pilihan 1', 'Pilihan 2'];
         }
         if (field.type === 'info') field.required = false;
+        if (field.type === 'file' && previousType !== 'file') {
+          field.accept = '.pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.txt,.csv,.zip';
+          field.maxSizeMb = 3;
+          field.maxLength = 0;
+          field.options = [];
+        }
         paint();
       } else paintPreview();
     });
@@ -189,6 +214,15 @@
           if (!String(field.label || '').trim()) return 'Setiap field harus memiliki label.';
           if (['radio', 'checkbox', 'select'].includes(field.type) && !field.options.length) {
             return `Field “${field.label}” harus memiliki pilihan jawaban.`;
+          }
+          if (field.type === 'file') {
+            const size = Number(field.maxSizeMb);
+            if (!Number.isFinite(size) || size < 1 || size > 3) {
+              return `Ukuran maksimal pada field “${field.label}” harus antara 1 dan 3 MB.`;
+            }
+            if (String(field.accept || '').length > 300 || /[<>"']/.test(String(field.accept || ''))) {
+              return `Jenis berkas pada field “${field.label}” tidak valid.`;
+            }
           }
         }
         return '';
