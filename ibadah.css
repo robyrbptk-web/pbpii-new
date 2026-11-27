@@ -651,7 +651,7 @@
 
 .cs-cardinal text {
   fill: #d7e9f7;
-  font-family: Inter, 'Segoe UI', sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
   font-size: 13px;
   font-weight: 800;
   text-anchor: middle;
@@ -1225,7 +1225,7 @@
   border-radius: 50%;
   background: #fffdf7;
   color: #8a6c25;
-  font-family: Inter, 'Segoe UI', sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
   font-size: .74rem;
   font-weight: 700;
   vertical-align: middle;

@@ -574,6 +574,11 @@ function paintChip() {
       });
       slot.querySelector('[data-account-out]')?.addEventListener('click', signOut);
     });
+
+    /* Penanda untuk CSS: chip akun sudah terpasang, jadi tautan "Masuk"
+       statis di navigasi tidak perlu lagi tampil di layar lebar. */
+    const adaChip = Array.from(slots).some((slot) => slot.querySelector('.account-button, .account-name'));
+    document.body.classList.toggle('akun-siap', adaChip);
   }
   function applyGating() {
     const kader = account.role === 'kader';

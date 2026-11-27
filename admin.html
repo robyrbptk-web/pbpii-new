@@ -16,7 +16,7 @@
   <style>
     :root{--green:#087a36;--dark:#075c2b;--ink:#17251c;--muted:#6b786e;--line:#e3e9e4;--soft:#f5f8f5;--red:#c52c35}
     *{box-sizing:border-box}
-    body{margin:0;background:var(--soft);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;line-height:1.55}
+    body{margin:0;background:var(--soft);color:var(--ink);font-family:'Plus Jakarta Sans',system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;line-height:1.55}
     button,input,textarea,select{font:inherit}
     a{text-decoration:none;color:inherit}
     .topbar{height:72px;background:rgb(255 255 255 / 96%);border-bottom:1px solid #dfe7e2;box-shadow:0 4px 18px #102b4908;display:flex;align-items:center;justify-content:space-between;padding:0 30px;gap:16px;position:sticky;top:0;z-index:10;backdrop-filter:blur(14px)}
@@ -296,6 +296,7 @@
       <div class="side-label">MENU UTAMA</div>
       <button class="tab active" data-page="overview"><span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="1.8"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="1.8"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="1.8"/><rect x="13" y="13" width="7.5" height="7.5" rx="1.8"/></svg></span><span>Ringkasan</span></button>
       <button class="tab" data-page="articles"><span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 4.5h8.5L18 8v11.5H6z"/><path d="M14.5 4.5V8H18M9 12h6M9 15.5h4"/></svg></span><span>Artikel</span></button>
+      <button class="tab" data-page="acara"><span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.2"/><path d="M3.5 9.5h17M8 3.5v3M16 3.5v3"/><path d="M8 13h2.5M13.5 13H16M8 16.5h2.5M13.5 16.5H16"/></svg></span><span>Acara</span></button>
       <button class="tab" data-page="lembaga"><span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.5 20V6.5h9V20M13.5 20V10H20v10M7 9.5h1.5M7 13h1.5M7 16.5h1.5M16 13h1.5M16 16.5h1.5"/></svg></span><span>Lembaga</span></button>
       <button class="tab" data-page="settings"><span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/></svg></span><span>Pengaturan</span></button>
       <button class="tab" data-page="gallery"><span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4.5" width="16" height="15" rx="2"/><circle cx="9" cy="9.5" r="1.5"/><path d="m5 17 4.4-4.5 3.1 3 2.5-2.5 4 4"/></svg></span><span>Galeri</span></button>
@@ -412,6 +413,57 @@
             </div>
           </div>
           <div class="item-list" id="articleList"><div class="empty">Memuat data…</div></div>
+        </div>
+      </section>
+
+      <section id="page-acara" class="hidden">
+        <div class="page-head">
+          <div><h1>Acara</h1><p>Terbitkan kegiatan PB PII atau bantu memperbaiki acara lembaga.</p></div>
+          <button class="btn primary" id="newActivityAdmin" type="button">+ Acara baru</button>
+        </div>
+
+        <div class="panel hidden" id="activityAdminEditor">
+          <h2 id="activityAdminTitle">Acara baru</h2>
+          <p class="panel-intro">Acara berstatus draft tidak tampil di halaman publik sampai diterbitkan.</p>
+          <form id="activityAdminForm">
+            <input type="hidden" id="acaraId">
+            <div class="form-grid">
+              <div class="field full"><label for="acaraTitle">Judul acara *</label><input id="acaraTitle" required maxlength="180" placeholder="Nama kegiatan yang jelas"></div>
+              <div class="field"><label for="acaraCategory">Kategori</label><input id="acaraCategory" maxlength="60" placeholder="Kegiatan"></div>
+              <div class="field"><label for="acaraOrg">Pemilik acara</label><select id="acaraOrg"></select></div>
+              <div class="field"><label for="acaraDate">Tanggal mulai *</label><input id="acaraDate" type="date" required></div>
+              <div class="field"><label for="acaraEndDate">Tanggal selesai</label><input id="acaraEndDate" type="date"></div>
+              <div class="field"><label for="acaraStart">Waktu mulai</label><input id="acaraStart" type="time"></div>
+              <div class="field"><label for="acaraEnd">Waktu selesai</label><input id="acaraEnd" type="time"></div>
+              <div class="field full"><label for="acaraLocation">Lokasi</label><input id="acaraLocation" maxlength="160" placeholder="Kota atau tempat kegiatan"></div>
+              <div class="field full"><label for="acaraCover">Sampul acara</label>
+                <div class="uploader" data-upload-for="acaraCover">
+                  <label class="upload-drop">
+                    <input type="file" accept="image/*" hidden>
+                    <span class="drop-pointer">Seret foto ke sini atau klik untuk memilih - otomatis diperkecil lalu tersimpan sendiri</span>
+                    <span class="drop-touch">Ketuk untuk memilih dari galeri atau kamera - foto diperkecil dan disimpan sendiri</span>
+                  </label>
+                  <img class="upload-preview" alt="" hidden>
+                  <p class="upload-status" role="status"></p>
+                </div>
+                <details class="upload-link"><summary>Pakai link gambar (opsional)</summary><input id="acaraCover" type="url" placeholder="https://..."></details>
+              </div>
+              <div class="field full"><label for="acaraDescription">Deskripsi</label><textarea id="acaraDescription" rows="5" maxlength="8000" placeholder="Jelaskan tujuan, peserta, dan rangkaian kegiatan."></textarea></div>
+              <div class="field"><label for="acaraStatus">Status</label><select id="acaraStatus"><option value="published">Terbitkan</option><option value="draft">Draft</option></select></div>
+              <div class="field"><label for="acaraQuota">Kuota peserta</label><input id="acaraQuota" type="number" min="0" max="1000000" placeholder="0 = tanpa kuota"></div>
+              <div class="field"><label for="acaraParticipants">Realisasi peserta</label><input id="acaraParticipants" type="number" min="0" max="1000000" placeholder="0"></div>
+              <div class="field"><label for="acaraDeadline">Batas pendaftaran</label><input id="acaraDeadline" type="datetime-local"></div>
+            </div>
+            <div class="btn-row">
+              <button class="btn primary" type="submit" id="saveActivityAdmin">Simpan acara</button>
+              <button class="btn secondary" type="button" id="cancelActivityAdmin">Batal</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="panel">
+          <div class="list-head"><h2>Daftar acara <span class="badge" id="acaraCount">0</span></h2><button class="btn secondary" id="refreshAcara" type="button">Muat ulang</button></div>
+          <div class="item-list" id="acaraList"><div class="empty">Memuat data...</div></div>
         </div>
       </section>
 
@@ -604,7 +656,7 @@
   <script src="/editor.js"></script>
   <script>
     const API_ENDPOINT = '/api/pii';
-    let state = {settings:{}, articles:[], gallery:[]};
+    let state = {settings:{}, articles:[], gallery:[], orgs:[], activities:[]};
     let busy = false;
 
     const $ = id => document.getElementById(id);
@@ -819,7 +871,9 @@
             target.value = storedUrl;
             preview.src = previewUrl;
             preview.hidden = false;
-            const formName = target.id === 'chairmanPhoto' ? 'pengaturan' : target.id === 'articleCover' ? 'artikel' : 'galeri';
+            const formName = target.id === 'chairmanPhoto' ? 'pengaturan'
+              : target.id === 'articleCover' ? 'artikel'
+                : target.id === 'acaraCover' ? 'acara' : 'galeri';
             status.textContent = 'Foto tersimpan (' + Math.round(prepared.bytes / 1024) + ' KB). Tekan Simpan ' + formName + ' untuk menampilkannya.';
             notify('Foto berhasil diunggah.');
           } catch (error) {
@@ -846,7 +900,7 @@
         }));
         drop.addEventListener('drop', event => run(event.dataTransfer && event.dataTransfer.files[0]));
       });
-      ['articleCover', 'chairmanPhoto', 'galleryUrl'].forEach(refreshUploader);
+      ['articleCover', 'chairmanPhoto', 'galleryUrl', 'acaraCover'].forEach(refreshUploader);
     }
 
     bindUploaders();
@@ -990,15 +1044,151 @@
       }).join('') || '<div class="empty">Belum ada foto galeri.</div>';
     }
 
+    /* --------------------------------------------------------------- acara */
+
+    function renderActivityItems() {
+      const rows = (state.activities || []).filter(a => a && a.id);
+      $('acaraCount').textContent = rows.length;
+      if (!rows.length) {
+        $('acaraList').innerHTML = '<div class="empty">Belum ada acara. Klik "Acara baru" untuk menerbitkan.</div>';
+        return;
+      }
+      $('acaraList').innerHTML = rows.map(a => {
+        const status = String(a.status || 'draft') === 'published' ? 'published' : 'draft';
+        const cover = imageSrc(a.coverImage);
+        const thumb = cover
+          ? '<img src="' + escapeHTML(cover) + '" alt="" loading="lazy" style="width:64px;height:52px;object-fit:cover;border-radius:8px;flex:0 0 auto">'
+          : '';
+        return '<div class="item">' + thumb +
+          '<div class="item-main"><h3>' + escapeHTML(a.title || 'Acara') + '</h3><p class="meta-line">' +
+          '<span>' + escapeHTML(a.orgName || a.orgId || 'PB PII') + '</span><span>-</span>' +
+          '<span>' + escapeHTML(String(a.date || '')) + '</span>' +
+          '<span class="badge ' + status + '">' + (status === 'published' ? 'TERBIT' : 'DRAFT') + '</span></p></div>' +
+          '<div class="item-actions">' +
+          '<button class="btn secondary" data-edit-activity="' + escapeHTML(a.id) + '">Ubah</button>' +
+          '<button class="btn danger" data-delete-activity="' + escapeHTML(a.id) + '">Hapus</button></div></div>';
+      }).join('');
+    }
+
+    function isiPilihanOrg() {
+      const pilih = $('acaraOrg');
+      if (!pilih) return;
+      const orgs = (state.orgs || []).filter(o => String(o.status) === 'verified');
+      pilih.innerHTML = orgs.map(o =>
+        '<option value="' + escapeHTML(o.id) + '">' + escapeHTML(o.name || o.id) +
+        (o.jenjang ? ' (' + escapeHTML(o.jenjang) + ')' : '') + '</option>'
+      ).join('') || '<option value="pb-pii">PB PII</option>';
+    }
+
+    function resetActivityForm() {
+      $('activityAdminForm').reset();
+      $('acaraId').value = '';
+      $('acaraCategory').value = 'Kegiatan';
+      $('acaraStatus').value = 'published';
+      $('activityAdminTitle').textContent = 'Acara baru';
+      isiPilihanOrg();
+      $('acaraOrg').value = 'pb-pii';
+      $('acaraOrg').disabled = false;
+      refreshUploader('acaraCover');
+      $('activityAdminEditor').classList.remove('hidden');
+      $('acaraTitle').focus();
+    }
+
+    function isiActivityForm(a) {
+      $('acaraId').value = a.id || '';
+      $('acaraTitle').value = a.title || '';
+      $('acaraCategory').value = a.category || '';
+      $('acaraDate').value = a.date || '';
+      $('acaraEndDate').value = a.endDate || '';
+      $('acaraStart').value = a.startTime || '';
+      $('acaraEnd').value = a.endTime || '';
+      $('acaraLocation').value = a.location || '';
+      $('acaraCover').value = a.coverImage || '';
+      $('acaraDescription').value = a.description || '';
+      $('acaraStatus').value = a.status === 'published' ? 'published' : 'draft';
+      $('acaraQuota').value = a.quota == null ? '' : a.quota;
+      $('acaraParticipants').value = a.participants == null ? '' : a.participants;
+      $('acaraDeadline').value = a.registrationDeadline || '';
+      isiPilihanOrg();
+      $('acaraOrg').value = a.orgId || 'pb-pii';
+      $('acaraOrg').disabled = true;
+      $('activityAdminTitle').textContent = 'Ubah acara';
+      refreshUploader('acaraCover');
+      $('activityAdminEditor').classList.remove('hidden');
+      $('acaraTitle').focus();
+    }
+
+    $('newActivityAdmin').addEventListener('click', resetActivityForm);
+    $('cancelActivityAdmin').addEventListener('click', () => $('activityAdminEditor').classList.add('hidden'));
+    $('refreshAcara').addEventListener('click', () => loadData(true));
+
+    $('activityAdminForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      const id = $('acaraId').value.trim();
+      const activity = {
+        id: id || undefined,
+        title: $('acaraTitle').value.trim(),
+        category: $('acaraCategory').value.trim(),
+        date: $('acaraDate').value,
+        endDate: $('acaraEndDate').value,
+        startTime: $('acaraStart').value,
+        endTime: $('acaraEnd').value,
+        location: $('acaraLocation').value.trim(),
+        coverImage: $('acaraCover').value.trim(),
+        description: $('acaraDescription').value,
+        status: $('acaraStatus').value,
+        quota: $('acaraQuota').value,
+        participants: $('acaraParticipants').value,
+        registrationDeadline: $('acaraDeadline').value
+      };
+      const tombol = $('saveActivityAdmin');
+      tombol.disabled = true;
+      try {
+        await api('saveActivity', { orgId: $('acaraOrg').value, activity });
+        notify(id ? 'Acara diperbarui.' : 'Acara berhasil diterbitkan.');
+        $('activityAdminEditor').classList.add('hidden');
+        await loadData();
+      } catch (e) {
+        notify(e.message, 'err');
+      } finally {
+        tombol.disabled = false;
+      }
+    });
+
+    $('acaraList').addEventListener('click', async event => {
+      const edit = event.target.closest('[data-edit-activity]');
+      const del = event.target.closest('[data-delete-activity]');
+      if (edit) {
+        const item = (state.activities || []).find(a => String(a.id) === edit.dataset.editActivity);
+        if (item) isiActivityForm(item);
+        return;
+      }
+      if (!del) return;
+      const item = (state.activities || []).find(a => String(a.id) === del.dataset.deleteActivity);
+      if (!item) return;
+      if (!window.confirm('Hapus acara "' + String(item.title || '') + '"?')) return;
+      try {
+        await api('deleteActivity', { id: item.id });
+        notify('Acara dihapus.');
+        await loadData();
+      } catch (e) {
+        notify(e.message, 'err');
+      }
+    });
+
     async function loadData(showNotice=false) {
       try {
         state = await api('adminData');
         state.settings = state.settings || {};
         state.articles = state.articles || [];
         state.gallery = state.gallery || [];
+        state.orgs = state.orgs || [];
+        state.activities = state.activities || [];
         updateStats();
         renderArticleItems();
         renderGalleryItems();
+        renderActivityItems();
+        isiPilihanOrg();
         fillSettings(state.settings);
         if (showNotice) notify('Data berhasil dimuat ulang.');
       } catch (e) {

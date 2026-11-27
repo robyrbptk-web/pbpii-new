@@ -14,6 +14,7 @@
   const API = () => (window.PBPII_CONFIG && window.PBPII_CONFIG.apiEndpoint) || '/api/pii';
   const KUNCI_TOKEN = { kader: 'pbpii_kader_token', admin: 'pbpii_admin_token', lembaga: 'pbpii_org_token' };
   const KUNCI_SUARA = 'pbpii_notif_suara';
+  const KUNCI_BROWSER = 'pbpii_notif_browser';
   const JEDA_TAMPIL = 15000;
   const JEDA_SEMBUNYI = 60000;
   const BATAS = 30;
@@ -276,6 +277,109 @@
     return true;
   }
 
+  /* --------------------------------------------------- notifikasi peramban */
+
+  /**
+   * Notifikasi sistem tanpa server tambahan: selama aplikasi PB PII terbuka
+   * (termasuk di tab latar), kabar baru dari `notifList` diteruskan ke
+   * Notification API / service worker. Ini tidak menggantikan Web Push yang
+   * butuh langganan di backend, tetapi memberi notifikasi layar kunci yang
+   * tetap berguna tanpa mengubah API atau tabel.
+   */
+  function dukungBrowser() {
+    return typeof window !== 'undefined' && 'Notification' in window;
+  }
+
+  function izinBrowser() {
+    return dukungBrowser() ? Notification.permission : 'denied';
+  }
+
+  function prefBrowser() {
+    try {
+      const nilai = localStorage.getItem(KUNCI_BROWSER);
+      if (nilai === '0') return false;
+      if (nilai === '1') return true;
+    } catch (_) { /* mode privat */ }
+    return izinBrowser() === 'granted';
+  }
+
+  function simpanPrefBrowser(aktif) {
+    try { localStorage.setItem(KUNCI_BROWSER, aktif ? '1' : '0'); } catch (_) { /* mode privat */ }
+  }
+
+  function infoIzin() {
+    if (!dukungBrowser()) return { teks: 'Peramban belum mendukung notifikasi', mati: true };
+    if (izinBrowser() === 'denied') return { teks: 'Notifikasi diblokir peramban', mati: true };
+    if (izinBrowser() === 'granted' && prefBrowser()) return { teks: 'Notifikasi aktif', mati: false };
+    return { teks: 'Aktifkan notifikasi', mati: false };
+  }
+
+  function perbaruiIzin(tombol) {
+    if (!tombol) return;
+    const info = infoIzin();
+    tombol.textContent = info.teks;
+    tombol.disabled = info.mati;
+    tombol.classList.toggle('is-on', izinBrowser() === 'granted' && prefBrowser());
+    tombol.title = info.mati
+      ? 'Ubah izin notifikasi lewat pengaturan situs di peramban.'
+      : 'Notifikasi sistem untuk kabar baru saat aplikasi terbuka di latar belakang.';
+  }
+
+  function segarkanIzin() {
+    if (panelTampilan) perbaruiIzin(panelTampilan.izin);
+    tampilanHalaman.forEach((tampilan) => perbaruiIzin(tampilan.izin));
+  }
+
+  async function aturIzinBrowser() {
+    if (!dukungBrowser()) return;
+    if (izinBrowser() === 'granted') {
+      simpanPrefBrowser(!prefBrowser());
+      segarkanIzin();
+      return;
+    }
+    if (izinBrowser() === 'denied') return;
+    try {
+      const hasil = await Notification.requestPermission();
+      simpanPrefBrowser(hasil === 'granted');
+    } catch (_) {
+      simpanPrefBrowser(false);
+    }
+    segarkanIzin();
+  }
+
+  function beriTahu(daftar) {
+    if (!dukungBrowser() || izinBrowser() !== 'granted' || !prefBrowser()) return;
+    // Jangan menimpa panel yang sedang dibaca; notifikasi layar hanya untuk
+    // tab yang tidak sedang dilihat.
+    if (!document.hidden && document.hasFocus()) return;
+    daftar.slice(0, 2).forEach((item) => {
+      const judul = String(item.judul || 'Kabar baru PB PII').slice(0, 120);
+      const opsi = {
+        body: String(item.isi || item.actorName || 'Ada kabar baru di PB PII.').slice(0, 180),
+        icon: '/assets/icon-192.png',
+        badge: '/assets/icon-192.png',
+        tag: 'pbpii-' + String(item.id || judul),
+        data: { url: tujuan(item) }
+      };
+      try {
+        if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+          navigator.serviceWorker.ready.then((reg) => {
+            if (reg && reg.showNotification) reg.showNotification(judul, opsi).catch(() => {});
+          }).catch(() => {});
+          return;
+        }
+      } catch (_) { /* jatuh ke Notification biasa */ }
+      try {
+        const n = new Notification(judul, opsi);
+        n.onclick = () => {
+          window.focus();
+          window.location.assign(opsi.data.url);
+          n.close();
+        };
+      } catch (_) { /* peramban menolak tanpa gesture */ }
+    });
+  }
+
   const suara = {
     info: pengaturanSuara,
     atur(perubahan) { return simpanSuara(perubahan); },
@@ -443,7 +547,16 @@
       event.stopPropagation();
       void tandaiSemua();
     });
-    kepala.append(elemen('b', 'pbpii-notif-judul', 'Notifikasi'), semua);
+    const izin = elemen('button', 'pbpii-notif-izin');
+    izin.type = 'button';
+    izin.addEventListener('click', (event) => {
+      event.stopPropagation();
+      void aturIzinBrowser();
+    });
+    perbaruiIzin(izin);
+    const aksi = elemen('span', 'pbpii-notif-aksi');
+    aksi.append(semua, izin);
+    kepala.append(elemen('b', 'pbpii-notif-judul', 'Notifikasi'), aksi);
     const daftarHost = elemen('div', 'pbpii-notif-daftar');
     const muatTombol = elemen('button', 'pbpii-notif-muat', 'Muat lebih banyak');
     muatTombol.type = 'button';
@@ -453,11 +566,12 @@
       void muatLebih();
     });
     node.append(kepala, daftarHost, muatTombol);
-    return { node, semua, daftarHost, muatTombol };
+    return { node, semua, daftarHost, muatTombol, izin };
   }
 
   function segarkanTampilan(tampilan) {
     if (!tampilan) return;
+    perbaruiIzin(tampilan.izin);
     tampilan.semua.hidden = belum <= 0 || !isi.some((item) => !item.dibaca);
     daftarItem(tampilan.daftarHost);
     tampilan.muatTombol.hidden = !punyaLebih;
@@ -507,12 +621,18 @@
       'box-shadow:0 20px 50px rgba(16,43,73,.18);text-align:left;animation:pbpiiPanelIn .18s ease both}',
       '@keyframes pbpiiPanelIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}',
       '.pbpii-notif-panel{display:grid;grid-template-rows:auto minmax(0,1fr) auto;max-height:inherit;padding:6px}',
-      '.pbpii-notif-kepala{display:flex;align-items:center;justify-content:space-between;gap:8px;',
+      '.pbpii-notif-kepala{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 8px;',
       'padding:8px 8px 10px;border-bottom:1px solid #edf1f6}',
+      '.pbpii-notif-aksi{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:4px}',
       '.pbpii-notif-judul{color:#16324c;font-size:14px;font-weight:800;letter-spacing:-.01em}',
       '.pbpii-notif-semua{border:0;background:none;color:#1d6fa8;font-size:12px;font-weight:700;',
       'cursor:pointer;padding:5px 8px;border-radius:8px}',
       '.pbpii-notif-semua:hover{background:#eef3f9}',
+      '.pbpii-notif-izin{border:1px solid #dbe5ef;background:#f5f8fb;color:#1d6fa8;',
+      'font-size:11px;font-weight:750;padding:5px 8px;border-radius:8px;cursor:pointer}',
+      '.pbpii-notif-izin:hover{background:#eaf2f8}',
+      '.pbpii-notif-izin.is-on{background:#eaf5ee;border-color:#c7e3d2;color:#14763f}',
+      '.pbpii-notif-izin:disabled{opacity:.62;cursor:not-allowed}',
       '.pbpii-notif-daftar{min-height:0;overflow-y:auto;overscroll-behavior:contain;',
       'scrollbar-width:thin;padding:2px 0}',
       '.pbpii-grup{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px;margin:8px 6px 2px;',
@@ -707,7 +827,9 @@
       return;
     }
     if (dariSiaran || !masuk.length) return;
-    masuk.slice(0, 2).forEach((item) => suara.putar(String(item.id)));
+    const baru = masuk.slice(0, 2);
+    baru.forEach((item) => suara.putar(String(item.id)));
+    beriTahu(baru);
   }
 
   function kunciTombol(keadaan) {
@@ -869,6 +991,7 @@
 
   function mulai() {
     pasang();
+    segarkanIzin();
     void muat();
     jadwalkan();
     document.addEventListener('visibilitychange', () => {
@@ -906,7 +1029,10 @@
     }
   }
 
-  window.PBPIINotifikasi = { tautan, halaman, muat, suara };
+  window.PBPIINotifikasi = {
+    tautan, halaman, muat, suara,
+    izin: { info: infoIzin, atur: aturIzinBrowser, dukung: dukungBrowser }
+  };
   // Beri tahu appshell yang mungkin lebih dulu tiba dari whoami, supaya
   // halaman penuh bisa beralih dari implementasi cadangan ke perender ini.
   window.dispatchEvent(new Event('pbpii-notif-siap'));

@@ -3,7 +3,7 @@
  * network; this worker only keeps the shell so the installed app opens
  * instantly and survives a lost connection.
  */
-const CACHE_NAME = 'pbpii-shell-v100';
+const CACHE_NAME = 'pbpii-shell-v101';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -72,6 +72,8 @@ const APP_SHELL = [
   '/assets/quran-surah.json',
   '/assets/ibadah-kota.json',
   '/assets/logo-pii.webp',
+  '/assets/fonts/plus-jakarta-sans-latin.woff2',
+  '/assets/fonts/plus-jakarta-sans-latin-ext.woff2',
   '/assets/ketua-umum-2026.jpg',
   '/assets/icon-192.png',
   '/assets/icon-512.png',
@@ -106,6 +108,46 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('message', (event) => {
   if (event.data === 'skip-waiting') self.skipWaiting();
+});
+
+/* Notifikasi sistem: klik mengarahkan ke kabar yang dimaksud. Handler ini
+   dipakai notifikasi lokal dari notifikasi.js dan siap untuk Web Push nanti. */
+self.addEventListener('notificationclick', (event) => {
+  const notif = event.notification;
+  notif.close();
+  const target = String((notif.data && notif.data.url) || '/app/notifikasi');
+  event.waitUntil((async () => {
+    const daftar = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const sama = daftar.find((client) => {
+      try { return new URL(client.url).origin === self.location.origin; } catch (error) { return false; }
+    });
+    if (sama) {
+      await sama.focus();
+      if ('navigate' in sama) {
+        try { await sama.navigate(target); } catch (error) { /* biarkan tab apa adanya */ }
+      }
+      return;
+    }
+    await self.clients.openWindow(target);
+  })());
+});
+
+/* Payload Web Push (bila backend nanti mengirimnya). Tanpa payload, tampilkan
+   ajakan membuka kotak kabar supaya notifikasi tetap bermakna. */
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch (error) {
+    data = { body: event.data ? event.data.text() : '' };
+  }
+  const judul = String(data.title || 'PB PII');
+  event.waitUntil(self.registration.showNotification(judul, {
+    body: String(data.body || 'Ada kabar baru di PB PII.'),
+    icon: '/assets/icon-192.png',
+    badge: '/assets/icon-192.png',
+    data: { url: String(data.url || '/app/notifikasi') }
+  }));
 });
 
 /** Network-first, falling back to the cached copy. */

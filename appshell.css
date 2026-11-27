@@ -6,6 +6,26 @@
  * (navy/biru/hijau PII, logo PII), bukan hero, navbar publik, atau footer.
  * kelas `aplikasi` di <body> dipasang appshell.js hanya bila sesi valid.
  */
+/* Plus Jakarta Sans — appshell.css dimuat semua halaman aplikasi, termasuk
+   Tanya PII yang tidak memuat styles.css/design.css. */
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url('/assets/fonts/plus-jakarta-sans-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url('/assets/fonts/plus-jakarta-sans-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
 :root {
   --app-head: 56px;
   --app-bar: 64px;
@@ -1156,3 +1176,241 @@ body.aplikasi nav.app-bar > a.is-active::after {
     transform: none;
   }
 }
+
+/* ==========================================================================
+   Penyempurnaan visual aplikasi — lapisan akhir
+   Menajamkan hierarki kop, rel navigasi, sapaan, dan kartu ringkasan tanpa
+   mengubah markup, route, maupun logika izin. Semua warna tetap memakai
+   token biru-navy PII yang sudah ada.
+   ========================================================================== */
+
+/* --- kop aplikasi --- */
+.app-header {
+  border-bottom-color: #e6edf4;
+  box-shadow: 0 6px 20px rgba(14, 43, 73, .045);
+}
+
+.app-brand img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+
+.app-brand b {
+  font-size: 15px;
+  letter-spacing: -.3px;
+}
+
+.app-brand small {
+  color: #6d7f90;
+  letter-spacing: .06em;
+}
+
+.app-header .account-slot {
+  border: 1px solid #e8eff5;
+  background: #f8fbfd;
+}
+
+.app-header .pbpii-notif {
+  border: 1px solid #e8eff5;
+  background: #f8fbfd;
+}
+
+/* --- rel navigasi --- */
+.app-side {
+  border-color: #e4ecf3;
+  box-shadow: 0 10px 30px rgba(14, 43, 73, .05);
+}
+
+.app-sisi-grup + .app-sisi-grup {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #eef3f8;
+}
+
+.app-sisi-label {
+  padding: 9px 12px 6px;
+  color: #8798a8;
+  font-size: 9.5px;
+  letter-spacing: .14em;
+}
+
+.app-taut {
+  min-height: 41px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.app-taut svg {
+  width: 20px;
+  height: 20px;
+  flex-basis: 20px;
+  opacity: .82;
+}
+
+.app-taut:hover {
+  background: #f2f7fb;
+}
+
+.app-taut.is-active {
+  background: linear-gradient(90deg, #e7f1f9 0%, #f3f8fc 100%);
+  color: #0b4a79;
+  font-weight: 750;
+}
+
+.app-taut.is-active svg {
+  color: var(--app-blue);
+  opacity: 1;
+  stroke-width: 1.9;
+}
+
+.app-taut.is-active::before {
+  left: -10px;
+  width: 3px;
+  height: 21px;
+}
+
+/* --- sapaan --- */
+.app-sapa {
+  position: relative;
+  overflow: hidden;
+  padding: 20px 22px;
+  border: 0;
+  border-radius: 18px;
+  background:
+    radial-gradient(120% 150% at 100% 0%, rgba(43, 127, 181, .55) 0%, rgba(43, 127, 181, 0%) 58%),
+    linear-gradient(118deg, #0d2a47 0%, #16527f 58%, #2a83bd 100%);
+  box-shadow: 0 16px 36px rgba(13, 42, 71, .2);
+}
+
+.app-sapa::after {
+  content: "";
+  position: absolute;
+  top: -96px;
+  right: -74px;
+  width: 250px;
+  height: 250px;
+  border: 1px solid rgba(255, 255, 255, .18);
+  border-radius: 50%;
+  box-shadow: 0 0 0 36px rgba(255, 255, 255, .05);
+  pointer-events: none;
+}
+
+.app-sapa > div {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
+.app-sapa b {
+  font-size: 19px;
+  line-height: 1.25;
+  letter-spacing: -.35px;
+}
+
+.app-sapa p {
+  margin-top: 5px;
+  color: #cfe3f4;
+  font-size: 12px;
+}
+
+.app-sapa i {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 9px;
+  padding: 3px 10px;
+  border: 1px solid rgba(255, 255, 255, .28);
+  border-radius: 999px;
+  color: #e2f0fb;
+  font-size: 9.5px;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+
+/* --- kartu ringkasan --- */
+.app-card {
+  padding: 16px 18px;
+  border-color: #e6edf4;
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(14, 43, 73, .05);
+}
+
+/* Satu kartu diberi bidang biru pucat supaya halaman tidak terasa seperti
+   deretan kotak yang sama; urutannya tetap dari data, bukan dekorasi. */
+.app-wrap > .app-card:nth-of-type(2) {
+  background: linear-gradient(180deg, #fbfdff 0%, #f4f9fd 100%);
+}
+
+.app-card-head {
+  margin-bottom: 10px;
+}
+
+.app-card-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14.5px;
+  letter-spacing: -.15px;
+}
+
+.app-card-head h2::before {
+  content: "";
+  width: 4px;
+  height: 14px;
+  flex: 0 0 4px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--app-blue), #7fc4ee);
+}
+
+.app-card-head a {
+  font-size: 11.5px;
+}
+
+a.app-baris {
+  margin: 0 -8px;
+  padding: 11px 8px;
+  border-radius: 10px;
+  border-top-color: #eef3f7;
+  transition: background-color var(--app-laju) var(--app-ease);
+}
+
+a.app-baris:hover {
+  background: #f4f9fd;
+}
+
+a.app-baris:active {
+  background: #eaf3fa;
+}
+
+.app-tanggal {
+  background: linear-gradient(180deg, #edf5fb, #e3eef7);
+  box-shadow: inset 0 0 0 1px rgba(23, 109, 168, .1);
+}
+
+.app-tanggal small {
+  color: #5c7b93;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+/* Di layar lebar, sapaan dan kredit tetap membentang penuh sementara kartu
+   mengalir dua kolom — sudah diatur tata letak, di sini hanya jarak vertikal. */
+@media (min-width: 1000px) {
+  .app-wrap {
+    gap: 18px;
+  }
+
+  .app-sapa {
+    padding: 22px 26px;
+  }
+
+  .app-sapa b {
+    font-size: 21px;
+  }
+}
+

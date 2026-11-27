@@ -1049,6 +1049,10 @@ function adminAction_(action, body) {
       return uploadImage_(body);
     case 'deleteGalleryItem':
       return deleteRowById_(APP.SHEET_GALLERY, body.id);
+    case 'saveActivity':
+      return adminSaveActivity_(body);
+    case 'deleteActivity':
+      return adminDeleteActivity_(body);
     case 'adminOrgs':
       return adminOrgs_();
     case 'adminVerifyOrg':
@@ -1700,6 +1704,10 @@ function keaktifanSettings_() {
 }
 
 function adminData_() {
+  const orgs = rows_(APP.SHEET_ORGS);
+  const orgById = {};
+  orgs.forEach(function (org) { orgById[String(org.id)] = org; });
+
   return {
     settings: adminSettings_(),
     articles: rows_(APP.SHEET_ARTICLES).sort(function (a, b) {
@@ -1707,6 +1715,17 @@ function adminData_() {
     }),
     gallery: rows_(APP.SHEET_GALLERY).sort(function (a, b) {
       return (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0);
+    }),
+    // Admin perlu melihat kegiatan dari semua lembaga untuk memilih pemilik
+    // saat menerbitkan acara. Bentuk barisnya sama dengan sheet Activities.
+    orgs: orgs.map(slimOrg_),
+    activities: rows_(APP.SHEET_ACTIVITIES).map(function (activity) {
+      const org = orgById[String(activity.orgId)] || {};
+      return Object.assign({}, activity, {
+        orgName: cleanText_(org.name) || String(activity.orgId || '')
+      });
+    }).sort(function (a, b) {
+      return String(b.date).localeCompare(String(a.date));
     })
   };
 }
@@ -3654,6 +3673,35 @@ function adminSavePbAccount_(body) {
   orgSetCell_(APP.SHEET_ORGS, pb.id, 'status', 'verified');
   orgSetCell_(APP.SHEET_ORGS, pb.id, 'updatedAt', new Date().toISOString());
   return { email: email, status: 'verified' };
+}
+
+/**
+ * Admin PB PII menerbitkan acara. Bila `activity.id` sudah ada, pemilik lama
+ * dipakai kembali supaya admin dapat memperbaiki acara lembaga mana pun tanpa
+ * memindahkan kepemilikannya. Acara baru tanpa `orgId` menjadi milik PB.
+ */
+function adminSaveActivity_(body) {
+  const activity = body.activity || {};
+  const orgs = rows_(APP.SHEET_ORGS);
+  let orgId = String(body.orgId || '').trim();
+
+  if (activity.id) {
+    const existing = findRow_(APP.SHEET_ACTIVITIES, String(activity.id));
+    if (existing) orgId = String(existing.orgId || orgId);
+  }
+  if (!orgId) orgId = APP.PB_ORG_ID;
+
+  const org = orgById_(orgs, orgId);
+  if (!org) throw new Error('Lembaga pemilik acara tidak ditemukan.');
+  return orgSaveActivity_(org, activity);
+}
+
+function adminDeleteActivity_(body) {
+  const id = String(body.id || '').trim();
+  const existing = findRow_(APP.SHEET_ACTIVITIES, id);
+  if (!existing) throw new Error('Acara tidak ditemukan.');
+  sheet_(APP.SHEET_ACTIVITIES).deleteRow(existing._row);
+  return { deleted: true, id: id };
 }
 
 function publicForm_(id) {
@@ -7850,7 +7898,11 @@ function ceritaSingkirkan_(sekarang) {
   const kader = {};
   rows_(APP.SHEET_KADERS).forEach(function (row) { kader[String(row.id)] = true; });
   baris.forEach(function (row) {
-    const mati = timeOf_(row.kedaluarsa) <= sekarang || !kader[String(row.kaderId)];
+    // Story admin/lembaga tidak punya baris di sheet Kaders. Jangan dibuang
+    // hanya karena id-nya tidak ditemukan di sana; batas 24 jam tetap berlaku.
+    const kunci = String(row.actorKey || '');
+    const staf = kunci.indexOf('a:') === 0 || kunci.indexOf('o:') === 0;
+    const mati = timeOf_(row.kedaluarsa) <= sekarang || (!staf && !kader[String(row.kaderId)]);
     if (!mati) return;
     if (String(row.mime || '') !== 'text/plain') buangBerkasDrive_(String(row.url || ''));
     try {
@@ -7869,11 +7921,30 @@ function ceritaKelompok_(actorKey, sekarang) {
   const pengarang = feedPengarangIndex_();
   const kelompok = {};
   const daftar = [];
+  let orgIndex = null;
+
+  /** Identitas admin/lembaga tidak ada di sheet Kaders; susun dari actorKey. */
+  function penulisStaf_(id, kunci) {
+    if (kunci.indexOf('a:') === 0) {
+      return { name: 'Admin PB PII', picture: '', username: '' };
+    }
+    if (kunci.indexOf('o:') !== 0) return null;
+    if (!orgIndex) {
+      orgIndex = {};
+      rows_(APP.SHEET_ORGS).forEach(function (org) { orgIndex[String(org.id)] = org; });
+    }
+    const org = orgIndex[id];
+    return {
+      name: cleanText_(org && org.name) || 'Pengurus PII',
+      picture: '', username: ''
+    };
+  }
 
   baris.forEach(function (row) {
     if (!ceritaHidup_(row, sekarang)) return;
     const id = String(row.kaderId || '');
-    const penulis = pengarang[id];
+    const kunci = String(row.actorKey || '');
+    const penulis = pengarang[id] || penulisStaf_(id, kunci);
     if (!id || !penulis) return;
 
     let grup = kelompok[id];
@@ -7883,7 +7954,7 @@ function ceritaKelompok_(actorKey, sekarang) {
         nama: penulis.name,
         username: penulis.username,
         avatar: penulis.picture,
-        sendiri: Boolean(actorKey) && actorKey === 'k:' + id,
+        sendiri: Boolean(actorKey) && (actorKey === 'k:' + id || actorKey === kunci),
         terbaru: 0,
         cerita: []
       };
@@ -7916,11 +7987,12 @@ function ceritaKelompok_(actorKey, sekarang) {
 
 function ceritaHak_(actorKey, grup, token) {
   const milik = (grup || []).filter(function (item) { return item.sendiri; })[0];
-  // Kunci cerita adalah profil kader, jadi akun pengurus atau admin tidak diberi
-  // tombol yang pasti ditolak ceritaUnggah_.
+  // Kader, admin, dan akun lembaga sama-sama boleh menulis story. Kunci
+  // penyimpanannya tetap actorKey masing-masing, jadi tidak saling menimpa.
   const kader = actorKey.indexOf('k:') === 0;
+  const staf = actorKey.indexOf('a:') === 0 || actorKey.indexOf('o:') === 0;
   const peran = peranModeratorToken_(token);
-  const siap = kader && ceritaBaris_() !== null;
+  const siap = (kader || staf) && ceritaBaris_() !== null;
   return {
     // Kompatibel dengan panggilan lama: tombol umum tetap menyala untuk kader.
     unggah: siap,
@@ -7951,7 +8023,11 @@ function ceritaDaftar_(body) {
  */
 function ceritaTeks_(body) {
   const actor = actorOf_(body.token);
-  if (actor.kind !== 'kader') throw new Error('Story teks hanya untuk akun kader.');
+  // Admin dan akun lembaga juga boleh bercerita: keduanya sudah punya identitas
+  // sah di sistem, dan story adalah kanal informasi resmi organisasi.
+  if (['kader', 'admin', 'org'].indexOf(actor.kind) < 0) {
+    throw new Error('Story teks hanya untuk akun kader, admin, atau lembaga.');
+  }
   throttle_('cerita-teks', actor.key);
 
   const teks = cleanText_(body.teks).slice(0, APP.CERITA_TEKS_MAX);
@@ -8010,7 +8086,9 @@ function ceritaTeks_(body) {
  */
 function ceritaUnggah_(body) {
   const actor = actorOf_(body.token);
-  if (actor.kind !== 'kader') throw new Error('Cerita hanya dapat diunggah akun kader.');
+  if (['kader', 'admin', 'org'].indexOf(actor.kind) < 0) {
+    throw new Error('Cerita hanya dapat diunggah akun kader, admin, atau lembaga.');
+  }
   throttle_('cerita-unggah', actor.key);
 
   const sekarang = Date.now();

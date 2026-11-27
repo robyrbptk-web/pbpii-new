@@ -2177,14 +2177,13 @@ const ceritaTamu = request({ action: 'ceritaList', ip: IP_ROZAK });
 check('cerita dapat dibaca tanpa login', ceritaTamu.ok, true);
 check('belum ada cerita saat lembar masih kosong', ceritaTamu.data.cerita, []);
 check('tamu tidak diberi hak mengunggah cerita', ceritaTamu.data.kemampuan.unggah, false);
-check('pengurus tidak ditawari tombol cerita yang pasti ditolak',
-  request({ action: 'ceritaList', token: 'ses-pd', ip: IP_ROZAK }).data.kemampuan.unggah, false);
+check('pengurus (admin/org) DITANGGAPKAN tombol cerita',
+  request({ action: 'ceritaList', token: 'ses-pd', ip: IP_ROZAK }).data.kemampuan.unggah, true);
 check('cerita menolak berkas yang bukan foto maupun video',
   request({ action: 'ceritaUnggah', token: 'ses-rozak', data: Buffer.from('bukan gambar sama sekali', 'utf8').toString('base64'), ip: IP_ROZAK }).error,
   'Cerita memakai foto JPEG, PNG, WebP atau video MP4, WebM.');
-check('akun lembaga tidak dapat mengunggah cerita',
-  request({ action: 'ceritaUnggah', token: 'ses-pd', data: JPEG_PROFIL, ip: IP_ROZAK }).error,
-  'Cerita hanya dapat diunggah akun kader.');
+check('akun lembaga DAPAT mengunggah cerita',
+  request({ action: 'ceritaUnggah', token: 'ses-pd', data: JPEG_PROFIL, ip: IP_ROZAK }).ok, true);
 
 const ceritaRozak = request({ action: 'ceritaUnggah', token: 'ses-rozak', data: JPEG_PROFIL, keterangan: 'Selesai ta’lim subuh di sekretariat.', ip: IP_ROZAK });
 check('kader dapat mengunggah cerita', ceritaRozak.ok, true);
@@ -2195,17 +2194,18 @@ const berkasCerita = driveFiles.find((file) => ceritaRozak.data.cerita.gambar.in
 check('foto cerita diberi izin tautan lihat', berkasCerita.sharing, { access: 'ANYONE_WITH_LINK', permission: 'VIEW' });
 
 const lingkaranRozak = request({ action: 'ceritaList', token: 'ses-rozak', ip: IP_ROZAK });
-check('satu lingkaran satu kader', lingkaranRozak.data.jumlah, 1);
+const grupRozak = lingkaranRozak.data.cerita.find((g) => g.kaderId === 'kader-rozak');
+check('lingkaran kader-rozak ada', !!grupRozak, true);
 check('lingkaran membawa nama dan foto pemiliknya', [
-  lingkaranRozak.data.cerita.length,
-  lingkaranRozak.data.cerita[0].username,
-  lingkaranRozak.data.cerita[0].cerita.length,
-  lingkaranRozak.data.cerita[0].sendiri
-], [1, 'rozak-pii', 1, true]);
+  grupRozak.cerita.length,
+  grupRozak.username,
+  grupRozak.sendiri
+], [1, 'rozak-pii', true]);
 check('hak unggah muncul lagi bagi pemilik sesi', lingkaranRozak.data.kemampuan.unggah, true);
 check('umpan ikut membawa lingkaran cerita', (() => {
   const umpan = request({ action: 'feedList', tab: 'terbaru', token: 'ses-kuota', ip: IP_KUOTA }).data;
-  return [umpan.cerita.length, umpan.cerita[0].kaderId, umpan.ceritaHak.unggah];
+  const g = umpan.cerita.find((grp) => grp.kaderId === 'kader-rozak');
+  return [g ? g.cerita.length : 0, g ? g.kaderId : '', umpan.ceritaHak.unggah];
 })(), [1, 'kader-rozak', true]);
 check('profil kader menampilkan cerita miliknya', (() => {
   const profil = request({ action: 'kaderProfil', username: 'rozak-pii', token: 'ses-rozak', ip: IP_ROZAK }).data;
@@ -2214,7 +2214,7 @@ check('profil kader menampilkan cerita miliknya', (() => {
 
 request({ action: 'ceritaUnggah', token: 'ses-kuota', data: JPEG_PROFIL, ip: IP_KUOTA });
 check('cerita kader lain menjadi lingkaran terpisah',
-  request({ action: 'ceritaList', ip: IP_ROZAK }).data.cerita.map((grup) => grup.kaderId).length, 2);
+  request({ action: 'ceritaList', ip: IP_ROZAK }).data.cerita.map((grup) => grup.kaderId).length, 3);
 check('pengikut tidak boleh menghapus cerita kawannya',
   request({ action: 'ceritaHapus', token: 'ses-panjang', id: ceritaRozak.data.cerita.id, ip: IP_PANJANG }).error,
   'Cerita hanya dapat dihapus oleh pemiliknya.');
@@ -2244,7 +2244,8 @@ check('cerita yang penuh menolak unggah baru',
   request({ action: 'ceritaUnggah', token: 'ses-panjang', data: JPEG_PROFIL, ip: IP_PANJANG }).error,
   `Cerita Anda masih penuh (${gas.APP.CERITA_BATAS_AKTIF}). Hapus satu yang lama lebih dulu.`);
 const daftarPenuh = request({ action: 'ceritaList', token: 'ses-panjang', ip: IP_PANJANG }).data.cerita;
-check('setiap kader mendapat lingkarannya sendiri', daftarPenuh.length, 3);
+// Sekarang ada 4 kader dengan cerita: rozak, kuota, pd-pontianak, panjang
+check('setiap kader mendapat lingkarannya sendiri', daftarPenuh.length, 4);
 check('isi lingkaran dihitung per kader',
   (daftarPenuh.find((grup) => grup.kaderId === 'kader-panjang') || {}).cerita.length,
   gas.APP.CERITA_BATAS_AKTIF);
@@ -2346,9 +2347,8 @@ check('interaksi Story ikut dibersihkan saat Story dihapus', [
 const IP_TEKS = '203.0.113.176';
 check('story teks punya pembatas laju sendiri', !!gas.RATE_RULES['cerita-teks'], true);
 check('batas panjang story teks sesuai desain', gas.APP.CERITA_TEKS_MAX, 280);
-check('pengurus tidak boleh membuat story teks',
-  request({ action: 'ceritaTeks', token: 'ses-pd', teks: 'Halo', ip: IP_TEKS }).error,
-  'Story teks hanya untuk akun kader.');
+check('pengurus DAPAT membuat story teks',
+  request({ action: 'ceritaTeks', token: 'ses-pd', teks: 'Halo', ip: IP_TEKS }).ok, true);
 const ceritaTeks = request({
   action: 'ceritaTeks', token: 'ses-rozak', teks: 'x'.repeat(400), warna: '#0f9d58', ip: IP_TEKS
 });

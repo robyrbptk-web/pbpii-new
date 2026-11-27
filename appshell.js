@@ -47,11 +47,12 @@
 
   const MENU = [
     { id: 'beranda', label: 'Beranda', barLabel: 'Beranda', href: '/app' },
-    { id: 'kabar', label: 'FEED', barLabel: 'Feed', href: '/app/feed', kader: true },
+    { id: 'kabar', label: 'Feed Kader', barLabel: 'Feed', href: '/app/feed' },
     { id: 'acara', label: 'Acara', barLabel: 'Event', href: '/app/acara' },
     { id: 'tanya', label: 'Tanya PII', barLabel: 'Tanya AI', href: '/app/tanya' },
     { id: 'situasi', label: 'PII Situation Room', href: '/situasi.html' },
-    { id: 'profil', label: 'Profil saya', href: '/app/profil', kader: true },
+    { id: 'artikel', label: 'Artikel', href: '/app/artikel' },
+    { id: 'profil', label: 'Profil saya', href: '/app/profil' },
     { id: 'pengurus', label: 'Dasbor Pengurus', href: '/admin.html', pengurus: true },
     { id: 'lembaga', label: 'Dasbor Lembaga', href: '/lembaga.html', lembaga: true }
   ];
@@ -163,10 +164,18 @@
 
   /* ------------------------------------------------------------ navigasi */
 
+  /**
+   * Menu yang boleh tampil untuk sebuah peran.
+   *
+   * Feed Kader dan Profil sengaja TIDAK bergantung pada peran: backend
+   * `feedList` melayani semua token yang sah, dan dulu filter `kader`
+   * membuat Feed hilang tepat setelah `whoami` menjawab sebagai pengurus
+   * (kerangka sempat dibangun dengan peran default `kader`). Itulah akar
+   * gejala "Feed muncul lalu hilang saat berpindah menu". Hanya menu
+   * dasbor yang benar-benar terikat peran.
+   */
   function menuBoleh(peran) {
-    const staf = peran === 'admin' || peran === 'org';
     return MENU.filter((item) => {
-      if (item.kader) return !staf;
       if (item.pengurus) return peran === 'admin';
       if (item.lembaga) return peran === 'org';
       return true;
@@ -295,8 +304,8 @@
     if (!sisi || !bar) return;
     const daftar = menuBoleh(peran());
     const kelompok = [
-      { label: 'Menu utama', ids: ['beranda', 'kabar', 'acara', 'tanya'] },
-      { label: 'Jelajah', ids: ['profil', 'situasi'] },
+      { label: 'Menu utama', ids: ['beranda', 'acara', 'tanya'] },
+      { label: 'Jelajah', ids: ['kabar', 'situasi', 'artikel', 'profil'] },
       { label: 'Kelola', ids: ['pengurus', 'lembaga'] }
     ];
 

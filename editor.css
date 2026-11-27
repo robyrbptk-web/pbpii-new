@@ -51,10 +51,10 @@
 .wp-kaya [data-size="small"]{font-size:.875em}
 .wp-kaya [data-size="large"]{font-size:1.2em}
 .wp-kaya [data-font="serif"]{font-family:Georgia,"Times New Roman",serif}
-.wp-kaya [data-font="sans"]{font-family:Inter,system-ui,sans-serif}
+.wp-kaya [data-font="sans"]{font-family:'Plus Jakarta Sans',system-ui,sans-serif}
 
 /* Tabel karya editor dan tabel surat yang diterima memakai bentuk yang sama. */
-.wp-kaya table,.thread-message table{width:100%;margin:0 0 1.2em;border-collapse:collapse;font-family:Inter,system-ui,sans-serif;font-size:.92em;line-height:1.6}
+.wp-kaya table,.thread-message table{width:100%;margin:0 0 1.2em;border-collapse:collapse;font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:.92em;line-height:1.6}
 .wp-kaya th,.wp-kaya td,.thread-message th,.thread-message td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
 .wp-kaya th,.thread-message th{background:var(--soft,#f6f8f7);font-weight:800}
 .wp-kaya td:empty,.wp-kaya th:empty{min-width:44px}
