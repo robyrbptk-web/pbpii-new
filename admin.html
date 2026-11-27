@@ -316,7 +316,7 @@
   </style>
   <link rel="stylesheet" href="/design.css">
   <link rel="stylesheet" href="/redesign.css">
-  <link rel="stylesheet" href="/theme-unified.css?v=2026-11-27.9">
+  <link rel="stylesheet" href="/theme-unified.css?v=2026-11-27.10">
   </head>
 <body>
   <header class="topbar">
@@ -344,6 +344,7 @@
       </nav>
       <nav aria-label="Navigasi aplikasi" style="margin-top:var(--space-4);">
         <button class="app-tab" data-page="lembaga" tabindex="0" role="menuitem"><span class="app-tab-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 20V6.5h9V20M13.5 20V10H20v10M7 9.5h1.5M7 13h1.5M7 16.5h1.5M16 13h1.5M16 16.5h1.5"/></svg></span><span>Lembaga</span></button>
+        <button class="app-tab" data-page="akun" tabindex="0" role="menuitem"><span class="app-tab-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c0-3.1 2.5-5 5.5-5s5.5 1.9 5.5 5M16 7.5a3 3 0 0 1 0 5.8M17.5 15c2 .6 3 2.2 3 4.5"/><path d="m15.5 19.5 1.4 1.4 2.7-3"/></svg></span><span>Akun</span></button>
         <button class="app-tab" data-page="settings" tabindex="0" role="menuitem"><span class="app-tab-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/></svg></span><span>Pengaturan</span></button>
         <button class="app-tab" data-page="gallery" tabindex="0" role="menuitem"><span class="app-tab-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4.5" width="16" height="15" rx="2"/><circle cx="9" cy="9.5" r="1.5"/><path d="m5 17 4.4-4.5 3.1 3 2.5-2.5 4 4"/></svg></span><span>Galeri</span></button>
         <button class="app-tab" data-page="pustaka" tabindex="0" role="menuitem"><span class="app-tab-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h5.5A2.5 2.5 0 0 1 12 8v11a2 2 0 0 0-2-2H5zM19 5.5h-5.5A2.5 2.5 0 0 0 12 8v11a2 2 0 0 1 2-2h5z"/></svg></span><span>Pustaka</span></button>
@@ -580,6 +581,41 @@
             <button class="chip" data-filter="rejected" type="button">Ditolak</button>
           </div>
           <div class="item-list" id="orgList"><div class="empty">Memuat data…</div></div>
+        </div>
+      </section>
+
+      <section id="page-akun" class="hidden">
+        <div class="page-head">
+          <div><h1>Semua akun</h1><p>Periksa data seluruh kader dan lembaga, lalu atur verifikasi, pemblokiran, atau penghapusannya.</p></div>
+          <button class="btn secondary" id="refreshAkun" type="button">↻ Muat ulang daftar</button>
+        </div>
+        <div class="stats">
+          <div class="stat"><span>Total akun</span><strong id="akunTotal">0</strong></div>
+          <div class="stat"><span>Kader</span><strong id="akunKader">0</strong></div>
+          <div class="stat"><span>Lembaga</span><strong id="akunLembaga">0</strong></div>
+          <div class="stat"><span>Terverifikasi</span><strong id="akunVerified">0</strong></div>
+          <div class="stat"><span>Diblokir</span><strong id="akunBlocked">0</strong></div>
+        </div>
+        <div class="panel">
+          <div class="list-head"><h2>Daftar akun terdaftar <span class="badge" id="akunCount">0</span></h2></div>
+          <p class="panel-intro">Data menampilkan seluruh kolom akun yang aman. Kata sandi, salt, dan identitas Google sengaja disembunyikan dan hanya ditandai dengan penanda “Ada” atau “Tidak ada”. Akun induk PB dan akun admin website dikunci agar dasbor tidak terkunci sendiri.</p>
+          <div class="toolbar">
+            <div class="search"><input id="akunSearch" type="search" placeholder="Cari nama, email, username, atau kota" autocomplete="off" aria-label="Cari akun"></div>
+            <div class="chips" id="akunFilters" role="group" aria-label="Saring daftar akun">
+              <button class="chip active" data-filter="all" type="button">Semua</button>
+              <button class="chip" data-filter="kader" type="button">Kader</button>
+              <button class="chip" data-filter="org" type="button">Lembaga</button>
+              <button class="chip" data-filter="verified" type="button">Terverifikasi</button>
+              <button class="chip" data-filter="blocked" type="button">Diblokir</button>
+            </div>
+          </div>
+          <div class="akun-table-wrap">
+            <table class="akun-table">
+              <thead><tr><th scope="col">Akun</th><th scope="col">Jenis</th><th scope="col">Kontak</th><th scope="col">Status</th><th scope="col">Terdaftar</th><th scope="col">Aksi</th></tr></thead>
+              <tbody id="akunList"><tr><td colspan="6" class="empty">Memuat data…</td></tr></tbody>
+            </table>
+          </div>
+          <div class="akun-detail hidden" id="akunDetail" aria-live="polite"></div>
         </div>
       </section>
 
@@ -1041,6 +1077,7 @@
         el.classList.toggle('active', el.dataset.page === name)
       );
       if (name === 'lembaga') loadOrgs();
+      if (name === 'akun') loadAccounts();
       if (name === 'resmi') loadFakta();
       if (name === 'pustaka') loadPustaka();
       window.scrollTo({top:0, behavior:'smooth'});
@@ -1771,6 +1808,220 @@
         const target = org(revoke, 'orgRevoke');
         if (target && confirm('Cabut status resmi ' + target.name + '? Akun tetap bisa masuk tetapi tidak tampil sebagai lembaga resmi.')) {
           setOrgStatus(target.id, 'pending', 'Verifikasi ' + target.name + ' dicabut.');
+        }
+      }
+    });
+
+    /* ------------------------------------------ daftar & kelola seluruh akun */
+
+    let akun = [];
+    let akunFilter = 'all';
+    let akunQuery = '';
+    let akunCounts = {total:0, kader:0, lembaga:0, verified:0, blocked:0};
+
+    const AKUN_URUTAN = [
+      'kind', 'id', 'name', 'email', 'username', 'jenjang', 'orgId', 'parentId',
+      'province', 'district', 'subdistrict', 'phone', 'bio', 'lokasi', 'tautan',
+      'sampul', 'picture', 'skUrl', 'status', 'verified', 'verifiedBy', 'verifiedAt',
+      'blocked', 'protected', 'hasPassword', 'googleLinked', 'note', 'createdAt',
+      'updatedAt', 'lastLoginAt', 'profilPada'
+    ];
+
+    const AKUN_LABEL = {
+      kind:'Jenis akun', id:'ID akun', name:'Nama', email:'Email', username:'Nama akun',
+      jenjang:'Jenjang', orgId:'ID lembaga', parentId:'Induk', province:'Provinsi',
+      district:'Kabupaten/kota', subdistrict:'Kecamatan', phone:'Telepon', bio:'Bio',
+      lokasi:'Lokasi', tautan:'Tautan profil', sampul:'Sampul profil', picture:'Foto profil',
+      skUrl:'Tautan SK', status:'Status lembaga', verified:'Terverifikasi',
+      verifiedBy:'Diverifikasi oleh', verifiedAt:'Waktu verifikasi', blocked:'Diblokir',
+      protected:'Akun terlindungi', hasPassword:'Kata sandi', googleLinked:'Akun Google',
+      note:'Catatan', createdAt:'Didaftarkan', updatedAt:'Diperbarui',
+      lastLoginAt:'Masuk terakhir', profilPada:'Profil diperbarui'
+    };
+
+    const CENTANG_BIRU = '<span class="verified-badge"><svg viewBox="0 0 24 24" aria-hidden="true">' +
+      '<circle cx="12" cy="12" r="10" fill="#1679c9"/><path d="m7.4 12.2 3.1 3.1 6.2-6.4" fill="none" stroke="#fff" ' +
+      'stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Terverifikasi</span>';
+
+    function akunKindLabel(kind) {
+      return kind === 'kader' ? 'Kader' : 'Lembaga';
+    }
+
+    function akunStatus(item) {
+      const badge = [];
+      if (item.verified) badge.push(CENTANG_BIRU);
+      else if (String(item.status || '').toLowerCase() === 'rejected') {
+        badge.push('<span class="badge rejected">DITOLAK</span>');
+      } else {
+        badge.push('<span class="badge draft">MENUNGGU</span>');
+      }
+      if (item.blocked) badge.push('<span class="badge rejected">DIBLOKIR</span>');
+      if (item.protected) badge.push('<span class="badge akun-locked">DIKUNCI</span>');
+      return badge.join(' ');
+    }
+
+    function akunTombol(atribut, item, label, kelas) {
+      return '<button type="button" class="btn ' + (kelas || 'secondary') +
+        '" data-akun-' + atribut + '="' + escapeHTML(item.id) +
+        '" data-akun-kind="' + escapeHTML(item.kind) + '">' + escapeHTML(label) + '</button>';
+    }
+
+    function akunDetailNilai(item, key) {
+      const nilai = item[key];
+      if (key === 'hasPassword' || key === 'googleLinked') return nilai ? 'Ada' : 'Tidak ada';
+      if (key === 'blocked' || key === 'verified' || key === 'protected') return nilai ? 'Ya' : 'Tidak';
+      if (nilai === '' || nilai === null || nilai === undefined) return '—';
+      if (['picture', 'sampul', 'tautan', 'skUrl'].indexOf(key) >= 0) {
+        const url = safeUrl(nilai);
+        return url
+          ? '<a href="' + escapeHTML(url) + '" target="_blank" rel="noopener noreferrer">Buka tautan ↗</a>'
+          : 'Tautan tidak valid';
+      }
+      if (/At$|Pada$/.test(key)) {
+        const tanggal = new Date(nilai);
+        if (isFinite(tanggal.getTime())) {
+          return escapeHTML(tanggal.toLocaleString('id-ID', {dateStyle:'medium', timeStyle:'short'}));
+        }
+      }
+      if (typeof nilai === 'object') return '<code>' + escapeHTML(JSON.stringify(nilai)) + '</code>';
+      return escapeHTML(String(nilai));
+    }
+
+    function tampilkanAkunDetail(item) {
+      const panel = $('akunDetail');
+      const kunci = AKUN_URUTAN
+        .filter(key => Object.prototype.hasOwnProperty.call(item, key))
+        .concat(Object.keys(item).filter(key => AKUN_URUTAN.indexOf(key) < 0));
+      panel.innerHTML =
+        '<div class="akun-detail-head"><div><h3>Detail ' + escapeHTML(item.name || item.email || 'akun') +
+        '</h3><p class="hint">Semua kolom data akun yang aman ditampilkan di bawah.</p></div>' +
+        '<button class="btn secondary" type="button" id="akunDetailClose">Tutup detail</button></div>' +
+        '<dl class="akun-detail-grid">' + kunci.map(key =>
+          '<div><dt>' + escapeHTML(AKUN_LABEL[key] || key) + '</dt><dd>' +
+          akunDetailNilai(item, key) + '</dd></div>'
+        ).join('') + '</dl>';
+      panel.classList.remove('hidden');
+      $('akunDetailClose').onclick = () => {
+        panel.classList.add('hidden');
+        panel.innerHTML = '';
+      };
+      panel.scrollIntoView({
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        block: 'nearest'
+      });
+    }
+
+    function renderAccounts() {
+      const jumlah = akunCounts || {};
+      $('akunTotal').textContent = Number(jumlah.total || akun.length || 0);
+      $('akunKader').textContent = Number(jumlah.kader || 0);
+      $('akunLembaga').textContent = Number(jumlah.lembaga || 0);
+      $('akunVerified').textContent = Number(jumlah.verified || 0);
+      $('akunBlocked').textContent = Number(jumlah.blocked || 0);
+
+      const baris = akun.filter(item => {
+        if (akunFilter === 'verified' || akunFilter === 'blocked') return item[akunFilter] === true;
+        if (akunFilter !== 'all' && item.kind !== akunFilter) return false;
+        if (!akunQuery) return true;
+        return [item.name, item.email, item.username, item.id, item.district, item.province, item.lokasi]
+          .some(nilai => String(nilai || '').toLowerCase().indexOf(akunQuery) >= 0);
+      });
+      $('akunCount').textContent = baris.length === akun.length
+        ? String(baris.length) : baris.length + '/' + akun.length;
+
+      $('akunList').innerHTML = baris.map(item => {
+        const aksi = akunTombol('detail', item, 'Detail') + (item.protected
+          ? '<span class="badge akun-locked">DIKUNCI</span>'
+          : akunTombol('verify', item,
+              item.verified
+                ? (item.kind === 'kader' ? 'Cabut badge' : 'Cabut verifikasi')
+                : (item.kind === 'kader' ? 'Beri badge verified' : 'Verifikasi'),
+              item.verified ? 'secondary' : 'primary') +
+            akunTombol('block', item, item.blocked ? 'Buka blokir' : 'Blokir', item.blocked ? 'secondary' : 'danger') +
+            akunTombol('delete', item, 'Hapus', 'danger'));
+        const kontak = [item.email, item.phone].filter(Boolean).map(escapeHTML).join('<br>');
+        return '<tr><td data-label="Akun"><strong>' + escapeHTML(item.name || 'Tanpa nama') + '</strong>' +
+          (item.username ? '<br><span class="akun-sub">' + escapeHTML('@' + item.username) + '</span>' : '') +
+          '<br><span class="akun-sub">' + escapeHTML(item.id) + '</span></td>' +
+          '<td data-label="Jenis"><span class="badge info">' + escapeHTML(akunKindLabel(item.kind)) +
+          (item.jenjang ? ' · ' + escapeHTML(item.jenjang) : '') + '</span></td>' +
+          '<td data-label="Kontak">' + (kontak || '<span class="akun-sub">Tanpa kontak</span>') + '</td>' +
+          '<td data-label="Status">' + akunStatus(item) + '</td>' +
+          '<td data-label="Terdaftar">' + escapeHTML(fmtDate(item.createdAt) || '—') + '</td>' +
+          '<td data-label="Aksi"><div class="akun-actions">' + aksi + '</div></td></tr>';
+      }).join('') || '<tr><td colspan="6" class="empty">' + (akun.length
+        ? 'Tidak ada akun yang cocok dengan saringan ini.'
+        : 'Belum ada akun terdaftar.') + '</td></tr>';
+    }
+
+    async function loadAccounts(showNotice=false) {
+      try {
+        const data = await api('adminAccounts');
+        akun = data.accounts || [];
+        akunCounts = data.counts || akunCounts;
+        renderAccounts();
+        if (showNotice) notify('Daftar akun berhasil dimuat ulang.');
+      } catch (e) {
+        $('akunList').innerHTML = '<tr><td colspan="6" class="empty">' + escapeHTML(e.message) + '</td></tr>';
+        notify(e.message, 'err');
+      }
+    }
+
+    async function jalankanAksiAkun(action, extra, pesan) {
+      try {
+        await api(action, extra);
+        $('akunDetail').classList.add('hidden');
+        $('akunDetail').innerHTML = '';
+        await loadAccounts();
+        notify(pesan);
+      } catch (e) { notify(e.message, 'err'); }
+    }
+
+    $('refreshAkun').addEventListener('click', () => loadAccounts(true));
+
+    $('akunSearch').addEventListener('input', event => {
+      akunQuery = event.target.value.trim().toLowerCase();
+      renderAccounts();
+    });
+
+    $('akunFilters').addEventListener('click', event => {
+      const chip = event.target.closest('[data-filter]');
+      if (!chip) return;
+      akunFilter = chip.dataset.filter;
+      document.querySelectorAll('#akunFilters .chip').forEach(el =>
+        el.classList.toggle('active', el === chip)
+      );
+      renderAccounts();
+    });
+
+    $('akunList').addEventListener('click', event => {
+      const button = event.target.closest('[data-akun-kind]');
+      if (!button) return;
+      const kind = button.dataset.akunKind;
+      const id = button.dataset.akunId || button.dataset.akunDetail || button.dataset.akunVerify ||
+        button.dataset.akunBlock || button.dataset.akunDelete;
+      const item = akun.find(entry => entry.kind === kind && String(entry.id) === String(id));
+      if (!item) return;
+
+      if (button.hasAttribute('data-akun-detail')) {
+        tampilkanAkunDetail(item);
+      } else if (button.hasAttribute('data-akun-verify')) {
+        const next = !item.verified;
+        jalankanAksiAkun('adminAccountVerify', {kind:item.kind, id:item.id, verified:next},
+          (next ? 'Badge verified dipasang untuk ' : 'Verifikasi dicabut dari ') + item.name + '.');
+      } else if (button.hasAttribute('data-akun-block')) {
+        const next = !item.blocked;
+        const pesan = next
+          ? 'Blokir akun ' + item.name + '? Sesi aktifnya langsung dicabut dan akun tidak bisa masuk.'
+          : 'Buka blokir akun ' + item.name + ' sehingga dapat masuk kembali?';
+        if (confirm(pesan)) {
+          jalankanAksiAkun('adminAccountBlock', {kind:item.kind, id:item.id, blocked:next},
+            (next ? 'Akun ' : 'Blokir akun ') + item.name + (next ? ' diblokir.' : ' dibuka.'));
+        }
+      } else if (button.hasAttribute('data-akun-delete')) {
+        if (confirm('Hapus akun ' + item.name + ' secara permanen? Tindakan ini tidak dapat dibatalkan.')) {
+          jalankanAksiAkun('adminAccountDelete', {kind:item.kind, id:item.id},
+            'Akun ' + item.name + ' dihapus.');
         }
       }
     });

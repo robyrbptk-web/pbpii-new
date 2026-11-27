@@ -3274,6 +3274,118 @@ check('peta kolom moderasi mempertahankan batas NOT NULL',
   [META.Posts.tipe.slice(12).every((tipe) => /not null/.test(tipe)), META.Stories.tipe[8]],
   [true, "text not null default 'published'"]);
 
+/* ------------------------------------------------- daftar & kelola akun */
+
+const akunUji = request({
+  action: 'kaderRegister', email: 'uji-admin@example.com', name: 'Kader Uji Admin',
+  password: 'sandiku123', ip: '198.51.100.70'
+});
+check('akun uji untuk dasbor admin dibuat', akunUji.ok, true);
+const idAkunUji = akunUji.data.kader.id;
+
+const daftarAkun = request({ action: 'adminAccounts', token: 'ses-admin' });
+const teksAkun = JSON.stringify(daftarAkun.data || {});
+check('daftar seluruh akun berhasil dimuat', daftarAkun.ok, true);
+check('daftar memuat kader dan lembaga', [
+  daftarAkun.data.accounts.some((item) => item.kind === 'kader'),
+  daftarAkun.data.accounts.some((item) => item.kind === 'org')
+], [true, true]);
+check('hitung akun tersedia untuk dasbor', [
+  daftarAkun.data.counts.total > 0,
+  daftarAkun.data.counts.kader > 0,
+  daftarAkun.data.counts.lembaga > 0
+], [true, true, true]);
+check('hash kata sandi, salt, googleSub, dan nomor baris tidak dikirim',
+  ['passwordHash', 'passwordSalt', 'googleSub', '_row'].some((key) => teksAkun.includes('"' + key + '"')), false);
+check('penanda keberadaan kata sandi dan Google tetap dikirim',
+  ['hasPassword', 'googleLinked'].every((key) => teksAkun.includes('"' + key + '"')), true);
+
+const daftarAkunPalsu = request({ action: 'adminAccounts', token: 'ses-tidak-ada' });
+check('daftar akun menolak token bukan admin', [
+  daftarAkunPalsu.ok, /sesi berakhir/i.test(daftarAkunPalsu.error || '')
+], [false, true]);
+const aksiAkunPalsu = request({
+  action: 'adminAccountBlock', token: 'ses-tidak-ada', kind: 'kader', id: idAkunUji, blocked: true
+});
+check('blokir akun menolak token bukan admin', aksiAkunPalsu.ok, false);
+const akunJenisAsing = request({
+  action: 'adminAccountVerify', token: 'ses-admin', kind: 'admin', id: idAkunUji, verified: true
+});
+check('jenis akun selain kader dan lembaga ditolak', /jenis akun tidak dikenal/i.test(akunJenisAsing.error || ''), true);
+
+const verifUji = request({
+  action: 'adminAccountVerify', token: 'ses-admin', kind: 'kader', id: idAkunUji, verified: true
+});
+check('badge verified kader terpasang', verifUji.data.verified, true);
+check('waktu dan pengverifikasi tercatat', [
+  verifUji.data.verifiedBy, Boolean(verifUji.data.verifiedAt)
+], ['admin', true]);
+check('badge verified terbaca ulang dari daftar',
+  request({ action: 'adminAccounts', token: 'ses-admin' }).data.accounts
+    .find((item) => item.id === idAkunUji).verified, true);
+const cabutUji = request({
+  action: 'adminAccountVerify', token: 'ses-admin', kind: 'kader', id: idAkunUji, verified: false
+});
+check('badge verified kader bisa dicabut', cabutUji.data.verified, false);
+
+const blokirUji = request({
+  action: 'adminAccountBlock', token: 'ses-admin', kind: 'kader', id: idAkunUji, blocked: true
+});
+check('kader dapat diblokir', blokirUji.data.blocked, true);
+check('sesi kader langsung gugur saat diblokir',
+  request({ action: 'whoami', token: akunUji.data.token }).data.role, 'tamu');
+const pesanKaderBlokir = 'Akun kader ini telah diblokir. Hubungi PB PII untuk informasi lebih lanjut.';
+check('kader diblokir tidak bisa masuk dengan kata sandi',
+  request({ action: 'kaderEmailLogin', email: 'uji-admin@example.com', password: 'sandiku123', ip: '198.51.100.71' }).error,
+  pesanKaderBlokir);
+check('kader diblokir tidak bisa lewat SSO',
+  request({ action: 'ssoLogin', email: 'uji-admin@example.com', password: 'sandiku123', ip: '198.51.100.72' }).error,
+  pesanKaderBlokir);
+const bukaBlokirUji = request({
+  action: 'adminAccountBlock', token: 'ses-admin', kind: 'kader', id: idAkunUji, blocked: false
+});
+check('blokir kader dapat dibuka', bukaBlokirUji.data.blocked, false);
+check('kader bisa masuk lagi setelah dibuka',
+  request({ action: 'kaderEmailLogin', email: 'uji-admin@example.com', password: 'sandiku123', ip: '198.51.100.73' }).ok, true);
+
+const kaderPengurus = daftarAkun.data.accounts.find((item) =>
+  item.kind === 'kader' && String(item.email).toLowerCase() === 'admin@pbpii.or.id');
+check('akun admin kader tampil di daftar', Boolean(kaderPengurus), true);
+check('akun admin kader ditandai dikunci', kaderPengurus.protected, true);
+check('akun admin kader tidak bisa diblokir', /pengurus/i.test(String(request({
+  action: 'adminAccountBlock', token: 'ses-admin', kind: 'kader', id: kaderPengurus.id, blocked: true
+}).error || '')), true);
+check('akun admin kader tidak bisa dihapus', request({
+  action: 'adminAccountDelete', token: 'ses-admin', kind: 'kader', id: kaderPengurus.id
+}).ok, false);
+check('akun induk PB tidak bisa diblokir', /pengurus/i.test(String(request({
+  action: 'adminAccountBlock', token: 'ses-admin', kind: 'org', id: gas.APP.PB_ORG_ID, blocked: true
+}).error || '')), true);
+check('akun induk PB tidak bisa dihapus', request({
+  action: 'adminAccountDelete', token: 'ses-admin', kind: 'org', id: gas.APP.PB_ORG_ID
+}).ok, false);
+
+const verifOrg = request({
+  action: 'adminAccountVerify', token: 'ses-admin', kind: 'org', id: daftarLolos.data.id, verified: true
+});
+check('verifikasi lembaga mengubah statusnya', verifOrg.data.status, 'verified');
+check('badge verified lembaga terbaca', verifOrg.data.verified, true);
+const blokirOrg = request({
+  action: 'adminAccountBlock', token: 'ses-admin', kind: 'org', id: daftarLolos.data.id, blocked: true
+});
+check('lembaga dapat diblokir', blokirOrg.data.blocked, true);
+check('lembaga diblokir tidak bisa masuk lewat SSO',
+  request({ action: 'ssoLogin', email: 'PK-BARU@Example.com', password: 'rahasia123', ip: '198.51.100.74' }).error,
+  'Akun lembaga ini telah diblokir. Hubungi PB PII untuk informasi lebih lanjut.');
+
+const hapusUji = request({
+  action: 'adminAccountDelete', token: 'ses-admin', kind: 'kader', id: idAkunUji
+});
+check('akun kader dapat dihapus', hapusUji.data.deleted, true);
+check('akun yang dihapus tidak muncul lagi',
+  request({ action: 'adminAccounts', token: 'ses-admin' }).data.accounts
+    .some((item) => item.id === idAkunUji), false);
+
 const failed = checks.filter((item) => !item.ok);
 checks.forEach((item) => {
   const mark = item.ok ? 'OK  ' : 'GAG ';

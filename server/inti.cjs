@@ -15,7 +15,7 @@
  * 4. Deploy sebagai Web App, execute as Me, access Anyone.
  * 5. Cek versi yang sedang melayani lewat doGet atau action "health".
  */
-const BACKEND_VERSION = '2026-11-27.1';
+const BACKEND_VERSION = '2026-11-27.2';
 
 const APP = {
   SHEET_ARTICLES: 'Articles',
@@ -88,9 +88,90 @@ const APP = {
   PROP_FORM_FOLDER: 'FORM_FOLDER_ID',
   PROP_PUSAKA_FOLDER: 'PUSAKA_FOLDER_ID',
   PROP_PUSAKA_IMPOR: 'PUSAKA_IMPOR_KEY',
+  /** Status akun disimpan PropertiesService agar tidak perlu mengubah skema
+   *  tabel. Isinya satu peta JSON: { "k:id": {blocked, verified, ...} }. */
+  PROP_AKUN_STATUS: 'PBII_AKUN_STATUS_V1',
   PB_ORG_ID: 'pb-pii',
-  PB_ORG_NAME: 'Pengurus Besar PII'
+  PB_ORG_NAME: 'Pengurus Besar PII',
+  /** Akun kader bawaan pengurus tidak boleh dikunci dari dasbor. */
+  ADMIN_KADER_EMAIL: 'admin@pbpii.or.id'
 };
+
+/**
+ * Status tambahan akun (blokir, badge verified kader) disimpan di Properties
+ * Service yang di Supabase memakai tabel props yang sudah ada. Dengan begitu
+ * fitur ini bisa dipakai tanpa migration terminal supaya tidak ada kolom baru
+ * yang harus ditambahkan ke tabel Orgs/Kaders.
+ */
+let akunStatusSumber = null;
+
+function akunStatusKunci_(kind, id) {
+  return (kind === 'org' ? 'o:' : 'k:') + String(id || '');
+}
+
+function akunStatusBaca_() {
+  if (akunStatusSumber) return akunStatusSumber;
+  akunStatusSumber = {};
+  try {
+    const mentah = PropertiesService.getScriptProperties().getProperty(APP.PROP_AKUN_STATUS);
+    const hasil = JSON.parse(String(mentah || '{}'));
+    if (hasil && typeof hasil === 'object' && !Array.isArray(hasil)) akunStatusSumber = hasil;
+  } catch (error) {
+    akunStatusSumber = {};
+  }
+  return akunStatusSumber;
+}
+
+function akunStatusTulis_(peta) {
+  akunStatusSumber = peta;
+  PropertiesService.getScriptProperties().setProperty(APP.PROP_AKUN_STATUS, JSON.stringify(peta));
+}
+
+function akunStatusFor_(kind, id) {
+  return akunStatusBaca_()[akunStatusKunci_(kind, id)] || {};
+}
+
+function akunBlocked_(kind, id) {
+  return akunStatusFor_(kind, id).blocked === true;
+}
+
+function akunVerifiedFlag_(kind, id) {
+  return akunStatusFor_(kind, id).verified === true;
+}
+
+function akunStatusUbah_(kind, id, perubahan) {
+  const peta = Object.assign({}, akunStatusBaca_());
+  const kunci = akunStatusKunci_(kind, id);
+  const lama = Object.assign({}, peta[kunci] || {});
+  peta[kunci] = Object.assign(lama, perubahan);
+  akunStatusTulis_(peta);
+  return peta[kunci];
+}
+
+function akunStatusHapus_(kind, id) {
+  const peta = Object.assign({}, akunStatusBaca_());
+  delete peta[akunStatusKunci_(kind, id)];
+  akunStatusTulis_(peta);
+}
+
+function akunProtected_(kind, row) {
+  if (kind === 'org') return String(row && row.id) === APP.PB_ORG_ID;
+  return String(row && row.email || '').toLowerCase() === APP.ADMIN_KADER_EMAIL.toLowerCase();
+}
+
+function akunTerdaftarLabel_(kind) {
+  return kind === 'org' ? 'Akun lembaga' : 'Akun kader';
+}
+
+function assertAkunAktif_(kind, row) {
+  if (!akunBlocked_(kind, row && row.id)) return;
+  throw new Error(akunTerdaftarLabel_(kind) + ' ini telah diblokir. Hubungi PB PII untuk informasi lebih lanjut.');
+}
+
+function assertAkunBisaDiubah_(kind, row) {
+  if (!akunProtected_(kind, row)) return;
+  throw new Error(akunTerdaftarLabel_(kind) + ' pengurus tidak boleh diubah dari dasbor. Hubungi PB PII.');
+}
 
 /**
  * Kata sandi awal akun admin dibuat acak ketika setup dijalankan dan hanya
@@ -1065,6 +1146,14 @@ function adminAction_(action, body) {
       return adminDeleteActivity_(body);
     case 'adminOrgs':
       return adminOrgs_();
+    case 'adminAccounts':
+      return adminAccounts_();
+    case 'adminAccountVerify':
+      return adminAccountVerify_(body);
+    case 'adminAccountBlock':
+      return adminAccountBlock_(body);
+    case 'adminAccountDelete':
+      return adminAccountDelete_(body);
     case 'adminVerifyOrg':
       return orgSetStatus_(body.id, body.decision, 'admin', '');
     case 'adminSavePbAccount':
@@ -1152,7 +1241,12 @@ function sessionSubject_(token, kind) {
   for (let i = 0; i < rows.length; i++) {
     if (String(rows[i].token) !== String(token)) continue;
     if (String(rows[i].kind) !== kind) return '';
-    return String(rows[i].expiresAt) >= nowIso ? String(rows[i].subject || '') : '';
+    if (String(rows[i].expiresAt) < nowIso) return '';
+    const subject = String(rows[i].subject || '');
+    // Akun yang diblokir kehilangan sesinya begitu saja, termasuk sesi lama
+    // yang masih tersimpan di Sheets sebelum blokir dijatuhkan.
+    if ((kind === 'org' || kind === 'kader') && akunBlocked_(kind, subject)) return '';
+    return subject;
   }
   return '';
 }
@@ -1741,6 +1835,108 @@ function adminData_() {
       return String(b.date).localeCompare(String(a.date));
     })
   };
+}
+
+/**
+ * Seluruh kolom akun aman untuk dasbor: hash kata sandi, salt, dan googleSub
+ * sengaja dibuang. Penanda hasPassword/googleLinked menggantikannya supaya
+ * admin tetap tahu akun itu memakai kata sandi atau Google tanpa membaca
+ * rahasianya.
+ */
+function akunTampil_(kind, row) {
+  const aman = {};
+  Object.keys(row || {}).forEach(function (key) {
+    if (['passwordHash', 'passwordSalt', 'googleSub', '_row'].indexOf(key) >= 0) return;
+    aman[key] = row[key];
+  });
+  const status = akunStatusFor_(kind, row && row.id);
+  const verified = kind === 'org'
+    ? String(row && row.status) === 'verified' || status.verified === true
+    : status.verified === true;
+  return Object.assign(aman, {
+    kind: kind,
+    verified: verified,
+    verifiedBy: status.verifiedBy || (kind === 'org' ? String(row && row.verifiedBy || '') : ''),
+    verifiedAt: status.verifiedAt || (kind === 'org' ? String(row && row.verifiedAt || '') : ''),
+    blocked: status.blocked === true,
+    protected: akunProtected_(kind, row),
+    hasPassword: Boolean(row && row.passwordHash),
+    googleLinked: Boolean(row && row.googleSub)
+  });
+}
+
+function akunDaftar_() {
+  return rows_(APP.SHEET_KADERS).map(function (row) {
+    return akunTampil_('kader', row);
+  }).concat(rows_(APP.SHEET_ORGS).map(function (row) {
+    return akunTampil_('org', row);
+  })).sort(function (a, b) {
+    return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+  });
+}
+
+function adminAccounts_() {
+  const accounts = akunDaftar_();
+  const counts = { total: accounts.length, kader: 0, lembaga: 0, verified: 0, blocked: 0 };
+  accounts.forEach(function (item) {
+    counts[item.kind === 'kader' ? 'kader' : 'lembaga'] += 1;
+    if (item.verified) counts.verified += 1;
+    if (item.blocked) counts.blocked += 1;
+  });
+  return { accounts: accounts, counts: counts };
+}
+
+function akunAksiTarget_(body) {
+  const kind = String(body.kind || '');
+  if (['kader', 'org'].indexOf(kind) < 0) throw new Error('Jenis akun tidak dikenal.');
+  const sheetName = kind === 'org' ? APP.SHEET_ORGS : APP.SHEET_KADERS;
+  const row = findRow_(sheetName, String(body.id || ''));
+  if (!row) throw new Error('Akun tidak ditemukan.');
+  return { kind: kind, sheetName: sheetName, row: row };
+}
+
+function adminAccountVerify_(body) {
+  const target = akunAksiTarget_(body);
+  assertAkunBisaDiubah_(target.kind, target.row);
+  const verified = body.verified === true || String(body.verified) === 'true';
+  const now = verified ? new Date().toISOString() : '';
+  const actor = 'admin';
+
+  if (target.kind === 'org') {
+    orgSetStatus_(target.row.id, verified ? 'verified' : 'pending', actor, '');
+    akunStatusUbah_('org', target.row.id, {
+      verified: verified, verifiedBy: verified ? actor : '', verifiedAt: now
+    });
+  } else {
+    akunStatusUbah_('kader', target.row.id, {
+      verified: verified, verifiedBy: verified ? actor : '', verifiedAt: now
+    });
+  }
+  return akunTampil_(target.kind, findRow_(target.sheetName, target.row.id));
+}
+
+function adminAccountBlock_(body) {
+  const target = akunAksiTarget_(body);
+  assertAkunBisaDiubah_(target.kind, target.row);
+  const blocked = body.blocked === true || String(body.blocked) === 'true';
+  const hasil = akunStatusUbah_(target.kind, target.row.id, { blocked: blocked });
+  if (hasil.blocked) {
+    dropSessions_(function (session) {
+      return String(session[1]) === target.kind && String(session[2]) === String(target.row.id);
+    });
+  }
+  return akunTampil_(target.kind, findRow_(target.sheetName, target.row.id));
+}
+
+function adminAccountDelete_(body) {
+  const target = akunAksiTarget_(body);
+  assertAkunBisaDiubah_(target.kind, target.row);
+  deleteRowById_(target.sheetName, target.row.id);
+  akunStatusHapus_(target.kind, target.row.id);
+  dropSessions_(function (session) {
+    return String(session[1]) === target.kind && String(session[2]) === String(target.row.id);
+  });
+  return { deleted: true, kind: target.kind, id: String(target.row.id) };
 }
 
 function settingsMap_() {
@@ -2805,6 +3001,7 @@ function orgLogin_(body) {
     noteLoginFailure_('org-login', identity);
     throw new Error('Email atau kata sandi salah.');
   }
+  assertAkunAktif_('org', org);
   if (hashPassword_(password, org.passwordSalt) !== String(org.passwordHash)) {
     noteLoginFailure_('org-login', identity);
     throw new Error('Email atau kata sandi salah.');
@@ -6196,6 +6393,7 @@ function kaderLogin_(body) {
     if (sub && String(item.googleSub) === sub) row = item;
     else if (!row && String(item.email || '').toLowerCase() === email) row = item;
   });
+  if (row) assertAkunAktif_('kader', row);
 
   const name = cleanText_(claims.name).slice(0, 90) || email.split('@')[0];
   const picture = safeUrl_(claims.picture);
@@ -6295,6 +6493,7 @@ function kaderEmailLogin_(body) {
     if (String(item.email || '').toLowerCase() === email) row = item;
   });
 
+  if (row) assertAkunAktif_('kader', row);
   if (!row || !row.passwordHash || !row.passwordSalt ||
       hashPassword_(password, row.passwordSalt) !== String(row.passwordHash)) {
     noteLoginFailure_('kader-login', identity);
@@ -6336,6 +6535,7 @@ function ssoLogin_(body) {
     if (String(item.email || '').toLowerCase() === email) row = item;
   });
 
+  if (row) assertAkunAktif_('kader', row);
   if (row && row.passwordHash && row.passwordSalt &&
       hashPassword_(password, row.passwordSalt) === String(row.passwordHash)) {
     clearLoginFailures_('sso-login', identity);
@@ -6355,6 +6555,7 @@ function ssoLogin_(body) {
   }
 
   const org = orgById_(rows_(APP.SHEET_ORGS), null, email);
+  if (org) assertAkunAktif_('org', org);
   if (org && org.passwordHash && org.passwordSalt &&
       hashPassword_(password, org.passwordSalt) === String(org.passwordHash)) {
     clearLoginFailures_('sso-login', identity);
@@ -9010,4 +9211,4 @@ function notifLembaga_(orgId, kabar, id) {
   return notifKirim_('o:' + String(orgId || ''), kabar, id);
 }
 
-module.exports = { doPost, doGet, health_, BACKEND_VERSION, jumlahFungsi: 348 };
+module.exports = { doPost, doGet, health_, BACKEND_VERSION, jumlahFungsi: 367 };
