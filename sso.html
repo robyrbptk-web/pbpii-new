@@ -12,127 +12,70 @@
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.json">
   <link rel="stylesheet" href="styles.css">
-  <style>
-    *{box-sizing:border-box}
-    body{margin:0;min-height:100vh;min-height:100dvh;background:radial-gradient(1100px 520px at 85% -8%,#dcecf9 0%,transparent 62%),radial-gradient(900px 480px at -12% 108%,#e3eef7 0%,transparent 58%),linear-gradient(160deg,#eef4f9,#ffffff 52%,#f3f7fa);font-family:'Plus Jakarta Sans',"Segoe UI",system-ui,-apple-system,sans-serif;color:#182638;padding:max(26px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(26px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));display:grid;place-items:start center}
-    .sso-wrap{width:100%;max-width:430px;display:grid;gap:18px;animation:naik .5s cubic-bezier(.22,.9,.32,1) both}
-    @keyframes naik{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-    .sso-brand{text-align:center;margin:2px 0 0}
-    .sso-brand img{width:76px;height:76px;object-fit:contain;padding:9px;border:1px solid #e0e7ef;border-radius:22px;background:#fff;box-shadow:0 10px 26px rgb(16 43 73 / 9%)}
-    .sso-brand h1{font-size:18px;line-height:1.35;margin:13px 0 0;color:#102b49;letter-spacing:.2px}
-    .sso-brand p{font-size:12.5px;color:#637184;margin:6px 0 0;letter-spacing:.4px}
-    .sesi-aktif{display:none;justify-content:center;gap:8px;flex-wrap:wrap}
-    .sesi-aktif.isi{display:flex}
-    .sesi-item{display:inline-flex;align-items:center;gap:8px;padding:8px 13px;border:1px solid #d9e4ef;border-radius:999px;background:#fff;font-size:12px;font-weight:700;color:#102b49;box-shadow:0 4px 14px rgb(16 43 73 / 6%)}
-    .sesi-item a{color:#176da8;text-decoration:none}
-    .sso-card{background:#fff;border:1px solid #e3eaf1;border-radius:24px;padding:28px 26px 22px;box-shadow:0 24px 68px rgb(16 43 73 / 10%)}
-    .sso-card .eyebrow{color:#176da8;font-size:11px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;margin:0}
-    .sso-card h2{font-size:23px;letter-spacing:-.5px;margin:8px 0 4px;color:#102b49}
-    .sso-card .intro{font-size:13.5px;color:#637184;margin:0 0 20px;line-height:1.55}
-    .sso-field{margin:0 0 14px}
-    .sso-field label{display:block;font-size:12.5px;font-weight:750;color:#102b49;margin:0 0 6px}
-    .sso-field input{width:100%;padding:12px 13px;border:1px solid #d5e0eb;border-radius:12px;font:inherit;font-size:14px;outline:none;min-height:48px;background:#fbfdff;transition:border-color .15s,box-shadow .15s}
-    .sso-field input:focus{border-color:#176da8;background:#fff;box-shadow:0 0 0 3px #176da81b}
-    .pass-wrap{position:relative}
-    .pass-wrap input{padding-right:88px}
-    .pass-toggle{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;color:#176da8;font-weight:700;font-size:12px;min-width:58px;min-height:42px;cursor:pointer}
-    .sso-msg{display:none;margin:12px 0 0;padding:11px 13px;border-radius:10px;font-size:12.5px;overflow-wrap:anywhere;line-height:1.5}
-    .sso-msg.error{display:block;background:#fff0f0;color:#a51e27;border:1px solid #f4d1d3}
-    .sso-msg.success{display:block;background:#eff9f0;color:#17642c;border:1px solid #d2ead6}
-    .sso-go{width:100%;border:0;background:linear-gradient(115deg,#102b49,#176da8);color:#fff;padding:14px 15px;border-radius:12px;font:inherit;font-size:14px;font-weight:800;cursor:pointer;min-height:48px;box-shadow:0 9px 22px rgb(16 43 73 / 18%);transition:transform .15s,box-shadow .15s}
-    .sso-go:hover{transform:translateY(-1px);box-shadow:0 12px 26px rgb(16 43 73 / 22%)}
-    .sso-go:disabled{opacity:.65;cursor:progress;transform:none}
-    .sso-go.ghost{background:#fff;color:#176da8;border:1.5px solid #c9dcef;box-shadow:none}
-    .sso-go.ghost:hover{background:#f2f8fd}
-    .sso-atau{display:flex;align-items:center;gap:12px;margin:18px 0 14px;color:#8b96a3;font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase}
-    .sso-atau::before,.sso-atau::after{content:"";flex:1;height:1px;background:#e3eaf1}
-    .sso-links{display:flex;justify-content:space-between;gap:10px;margin-top:16px;font-size:12.5px;font-weight:700;flex-wrap:wrap}
-    .sso-links a{color:#176da8;text-decoration:none}
-    .sso-links a:hover{text-decoration:underline}
-    .sso-admin{text-align:center;margin-top:2px}
-    .sso-admin a{color:#637184;font-size:12.5px;font-weight:700;text-decoration:none}
-    .sso-admin a:hover{color:#176da8}
-    .sso-admin b{color:#102b49}
-    .sso-foot{text-align:center;color:#8b96a3;font-size:11.5px;margin:0}
-    @media (max-width:460px){
-      .sso-card{padding:24px 18px 20px}
-      .sso-brand img{width:66px;height:66px}
-      .sso-brand h1{font-size:16.5px}
-    }
-    /* Layar pendek (ponsel landscape, jendela kecil): kartu harus muat tanpa
-       membuat orang men-scroll sebelum melihat tombol Masuk. */
-    @media (max-height:700px){
-      body{padding-top:max(14px,env(safe-area-inset-top))}
-      .sso-wrap{gap:12px}
-      .sso-brand img{width:56px;height:56px;padding:7px;border-radius:17px}
-      .sso-brand h1{font-size:15px;margin-top:9px}
-      .sso-brand p{font-size:11.5px;margin-top:4px}
-      .sso-card{padding:20px 20px 16px;border-radius:20px}
-      .sso-card h2{font-size:20px;margin:6px 0 3px}
-      .sso-card .intro{font-size:12.5px;margin-bottom:15px}
-      .sso-atau{margin:14px 0 12px}
-    }
-    @media (max-height:700px) and (max-width:460px){
-      .sso-card{padding:18px 16px 14px}
-    }
-    /* Ponsel sangat pendek/landscape: teks dekoratif dikompresi, kolom isian
-       dan verifikasi keamanan tetap tersedia. */
-    @media (max-height:600px){
-      body{padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom))}
-      .sso-wrap{gap:8px}
-      .sso-brand{margin:0}
-      .sso-brand img{width:44px;height:44px;padding:5px;border-radius:13px}
-      .sso-brand h1{font-size:13px;margin-top:5px}
-      .sso-brand p,.sso-card .intro,.sso-foot{display:none}
-      .sso-card{padding:14px 16px 12px;border-radius:18px}
-      .sso-card h2{font-size:19px;margin:3px 0}
-      .sso-field{margin-bottom:8px}
-      .sso-field label{font-size:11px;margin-bottom:4px}
-      .sso-field input{padding:8px 11px;min-height:42px;font-size:16px}
-      .sso-go{min-height:42px;padding:9px}
-      .sso-atau{margin:8px 0}
-      .sso-links{margin-top:8px}
-      .sso-admin{margin-top:0}
-    }
-  </style>
+  <!-- Gaya masuk terpusat di /login-modern.css, dimuat setelah design.css. -->
   <link rel="stylesheet" href="/design.css">
   <link rel="stylesheet" href="/captcha.css">
+  <link rel="stylesheet" href="/login-modern.css?v=2026-11-27.2">
   </head>
 <body>
-  <main class="sso-wrap">
-    <div class="sso-brand">
-      <img src="/assets/logo-pii.webp" alt="Logo PII" onerror="this.onerror=null;this.src='assets/logo-pii.png'">
+  <div class="auth-bg" aria-hidden="true">
+    <span class="auth-orb auth-orb-a"></span>
+    <span class="auth-orb auth-orb-b"></span>
+  </div>
+
+  <main class="auth-shell">
+    <aside class="auth-aside">
+      <div class="auth-logo">
+        <img src="/assets/logo-pii.webp" alt="Logo PII" onerror="this.onerror=null;this.src='assets/logo-pii.png'">
+      </div>
+      <p class="auth-kicker">Satu Pintu PII</p>
       <h1>PENGURUS BESAR<br>PELAJAR ISLAM INDONESIA</h1>
-      <p>Satu pintu masuk untuk kader dan lembaga PII</p>
-    </div>
+      <p class="auth-tagline">Satu pintu masuk untuk kader dan lembaga PII</p>
+      <div class="auth-points" aria-hidden="true">
+        <span class="auth-point">Akun kader</span>
+        <span class="auth-point">Akun lembaga</span>
+        <span class="auth-point">Layanan PII</span>
+      </div>
+      <p class="auth-stamp">#PIILevelUp</p>
+    </aside>
 
-    <div class="sesi-aktif" id="sesiAktif" aria-live="polite"></div>
+    <section class="auth-panel" aria-labelledby="judulMasuk">
+      <div class="sesi-aktif auth-sesi" id="sesiAktif" aria-live="polite"></div>
 
-    <section class="sso-card" aria-labelledby="judulMasuk">
-      <p class="eyebrow">Masuk PII</p>
-      <h2 id="judulMasuk">Satu akun, semua layanan</h2>
-      <p class="intro">Email kader dan lembaga dikenali otomatis. Setelah masuk, Anda langsung diarahkan ke beranda yang sesuai.</p>
+      <div class="auth-panel-head">
+        <p class="auth-eyebrow">Masuk PII</p>
+        <h2 id="judulMasuk">Satu akun, semua layanan</h2>
+        <p class="auth-intro">Email kader dan lembaga dikenali otomatis. Setelah masuk, Anda langsung diarahkan ke beranda yang sesuai.</p>
+      </div>
+
       <form id="loginForm" novalidate>
-        <div class="sso-field"><label for="loginEmail">Email</label><input id="loginEmail" type="email" autocomplete="username" inputmode="email" required></div>
-        <div class="sso-field"><label for="loginPassword">Kata sandi</label>
-          <div class="pass-wrap"><input id="loginPassword" type="password" autocomplete="current-password" required><button type="button" class="pass-toggle" id="togglePass">Lihat</button></div>
+        <div class="auth-field">
+          <label for="loginEmail">Email</label>
+          <input class="auth-input" id="loginEmail" type="email" autocomplete="username" inputmode="email" placeholder="nama@pii.or.id" required>
         </div>
-        <div class="captcha" id="loginCaptcha" aria-label="Verifikasi keamanan"></div>
-        <input class="pii-hp" type="text" name="pii_hp" tabindex="-1" autocomplete="off" aria-hidden="true">
-        <button class="sso-go" type="submit" id="loginBtn">Masuk</button>
+        <div class="auth-field auth-pass">
+          <label for="loginPassword">Kata sandi</label>
+          <div class="auth-pass-wrap">
+            <input class="auth-input" id="loginPassword" type="password" autocomplete="current-password" placeholder="Masukkan kata sandi" required>
+            <button class="auth-toggle" id="togglePass" type="button">Lihat</button>
+          </div>
+        </div>
+        <div class="captcha auth-captcha" id="loginCaptcha" aria-label="Verifikasi keamanan"></div>
+        <input class="pii-hp auth-hp" type="text" name="pii_hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <button class="auth-submit" type="submit" id="loginBtn">Masuk</button>
         <div class="sso-msg" id="loginMessage" role="status" aria-live="polite"></div>
       </form>
-      <div class="sso-atau">atau</div>
-      <button class="sso-go ghost" type="button" id="bukaKader">Masuk / daftar dengan Google</button>
-      <div class="sso-links">
+
+      <div class="auth-atau">atau</div>
+      <button class="auth-submit auth-submit-ghost" type="button" id="bukaKader">Masuk / daftar dengan Google</button>
+      <div class="auth-links">
         <a href="/daftar.html">Daftar akun lembaga</a>
         <a href="/">← Halaman utama</a>
       </div>
+      <p class="auth-admin">Pengelola situs? <a href="/login.html">Masuk sebagai admin</a></p>
+      <p class="auth-foot">PB PII · #PIILevelUp</p>
+      <div data-account hidden></div>
     </section>
-
-    <p class="sso-admin">Pengelola situs? <a href="/login.html">Masuk sebagai admin</a></p>
-    <p class="sso-foot">PB PII · #PIILevelUp</p>
-    <div data-account hidden></div>
   </main>
 
   <script src="/captcha.js"></script>
@@ -264,7 +207,7 @@
     /* Di subdomain masuk, "/" adalah halaman ini sendiri, jadi tautan "Halaman
        utama" diarahkan ke alamat tanpa embel "sso." agar tidak berputar di tempat. */
     if (/^sso\./i.test(location.hostname)) {
-      const rumah = document.querySelector('.sso-links a[href="/"]');
+      const rumah = document.querySelector('.auth-links a[href="/"]');
       if (rumah) rumah.href = location.protocol + '//' + location.hostname.replace(/^sso\./i, '') + '/';
     }
 

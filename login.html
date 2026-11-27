@@ -12,108 +12,64 @@
   <link rel="icon" href="/assets/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.json">
-  <style>
-    :root{--auth-navy:#102b49;--auth-blue:#176da8;--ink:#182638;--muted:#637184;--line:#e0e7ef}
-    *{box-sizing:border-box}
-    body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));background:linear-gradient(145deg,#eaf1f7,#fff 58%,#f2f6f9);font-family:'Plus Jakarta Sans',"Segoe UI",system-ui,-apple-system,sans-serif;color:var(--ink)}
-    .card{width:min(100%,440px);background:#fff;border:1px solid var(--line);border-radius:20px;padding:36px;box-shadow:0 18px 55px #102b4910}
-    .brand{text-align:center;margin-bottom:28px}
-    .brand img{width:82px;height:82px;object-fit:contain;margin:0 auto 14px;padding:9px;border:1px solid var(--line);border-radius:20px;background:#fff}
-    .brand h1{font-size:20px;line-height:1.3;margin:0;color:var(--auth-navy)}
-    .brand p{font-size:13px;color:var(--muted);margin:8px 0 0}
-    .eyebrow{color:var(--auth-blue);font-size:11.5px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase}
-    h2{font-size:27px;letter-spacing:-.7px;margin:7px 0;color:var(--auth-navy)}
-    .intro{font-size:14px;color:var(--muted);margin:0 0 25px}
-    label{display:block;font-size:13px;font-weight:750;margin:17px 0 7px}
-    input{width:100%;padding:13px 14px;border:1px solid #d5e0eb;border-radius:10px;font:inherit;font-size:14px;outline:none}
-    input:focus{border-color:var(--auth-blue);box-shadow:0 0 0 3px #176da81b}
-    .password-wrap{position:relative}
-    .password-wrap input{padding-right:90px}
-    .toggle{position:absolute;right:4px;top:50%;transform:translateY(-50%);display:inline-flex;align-items:center;justify-content:center;min-width:60px;min-height:44px;border:0;background:none;color:var(--auth-blue);font-weight:700;cursor:pointer;font-size:12px}
-    button[type=submit]{width:100%;border:0;background:var(--auth-navy);color:#fff;padding:14px;border-radius:10px;font:inherit;font-weight:800;margin-top:24px;cursor:pointer;transition:background .2s,transform .2s}
-    button[type=submit]:hover{background:var(--auth-blue);transform:translateY(-1px)}
-    button:disabled{opacity:.65;cursor:wait}
-    .message{display:none;margin-top:15px;padding:12px;border-radius:9px;font-size:13px;overflow-wrap:anywhere}
-    .error{display:block;background:#fff0f0;color:#a51e27;border:1px solid #f4d1d3}
-    .success{display:block;background:#eff9f0;color:#17642c;border:1px solid #d2ead6}
-    .back{display:flex;align-items:center;justify-content:center;min-height:44px;text-align:center;margin-top:14px;color:var(--auth-blue);font-size:13px;font-weight:700}
-    .foot{text-align:center;margin-top:26px;color:#8b96a3;font-size:11.5px}
-    .card{border-color:#e3eaf1;box-shadow:0 22px 64px rgb(16 43 73 / 9%)}
-    .brand img{border-radius:24px;box-shadow:0 8px 22px rgb(16 43 73 / 8%)}
-    button[type=submit]{background:linear-gradient(115deg,#102b49,#176da8);border-radius:12px;box-shadow:0 9px 22px rgb(16 43 73 / 18%)}
-    button[type=submit]:hover{background:linear-gradient(115deg,#0d2540,#125b8f)}
-    input{border-radius:12px}
-    @media(max-width:480px){body{padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}.card{padding:27px 21px;border-radius:16px;box-shadow:0 12px 36px #102b490d}.brand h1{font-size:18px}input{min-height:48px;border-radius:12px;font-size:16px}button[type=submit]{min-height:48px;border-radius:12px}}
-    /* Layar pendek: tombol Masuk harus tetap terlihat tanpa menggulir pada
-       ponsel kecil maupun jendela desktop yang tidak terlalu tinggi. */
-    @media(max-height:760px){
-      body{padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom))}
-      .card{padding:22px 26px 18px}
-      .brand{margin-bottom:14px}
-      .brand img{width:58px;height:58px;margin-bottom:8px;padding:7px;border-radius:17px}
-      .brand h1{font-size:15px}
-      .brand p{font-size:11px;margin-top:4px}
-      h2{font-size:21px;margin:5px 0}
-      .intro{font-size:12px;margin-bottom:14px;line-height:1.5}
-      label{font-size:12px;margin:11px 0 5px}
-      input{padding:10px 12px;min-height:44px}
-      button[type=submit]{margin-top:14px;padding:11px;min-height:44px}
-      .back{min-height:38px;margin-top:10px;font-size:12px}
-      .foot{margin-top:12px;font-size:11px}
-    }
-    @media(max-height:760px) and (max-width:480px){
-      .card{padding:18px 18px 14px}
-    }
-    /* Ponsel sangat pendek/landscape: yang dikompresi adalah teks dekoratif,
-       bukan kolom isian maupun verifikasi keamanan. */
-    @media(max-height:600px){
-      .card{padding:14px 16px 12px}
-      .brand{margin-bottom:8px}
-      .brand img{width:44px;height:44px;margin-bottom:5px;padding:5px;border-radius:13px}
-      .brand p,.intro,.foot{display:none}
-      .brand h1{font-size:13px}
-      h2{font-size:19px;margin:3px 0}
-      label{font-size:11px;margin:8px 0 4px}
-      input{padding:8px 11px;min-height:42px}
-      button[type=submit]{margin-top:10px;padding:9px;min-height:42px}
-      .back{min-height:34px;margin-top:6px}
-    }
-  </style>
+  <!-- Gaya masuk terpusat di /login-modern.css, dimuat setelah captcha.css. -->
   <link rel="stylesheet" href="/design.css">
   <link rel="stylesheet" href="/captcha.css">
+  <link rel="stylesheet" href="/login-modern.css?v=2026-11-27.2">
   </head>
 <body>
-  <main class="card">
-    <div class="brand">
-      <img src="/assets/logo-pii.webp" alt="Logo PII" onerror="this.onerror=null;this.src='assets/logo-pii.png'">
+  <div class="auth-bg" aria-hidden="true">
+    <span class="auth-orb auth-orb-a"></span>
+    <span class="auth-orb auth-orb-b"></span>
+  </div>
+
+  <main class="auth-shell">
+    <aside class="auth-aside">
+      <div class="auth-logo">
+        <img src="/assets/logo-pii.webp" alt="Logo PII" onerror="this.onerror=null;this.src='assets/logo-pii.png'">
+      </div>
+      <p class="auth-kicker">Ruangan Pengelola</p>
       <h1>PENGURUS BESAR<br>PELAJAR ISLAM INDONESIA</h1>
-      <p>Kepelajaran • Keislaman • Keindonesiaan</p>
-    </div>
+      <p class="auth-tagline">Kepelajaran • Keislaman • Keindonesiaan</p>
+      <div class="auth-points" aria-hidden="true">
+        <span class="auth-point">Konten resmi</span>
+        <span class="auth-point">Galeri kegiatan</span>
+        <span class="auth-point">Sambutan pimpinan</span>
+      </div>
+      <p class="auth-stamp">Sistem Pengelolaan Konten</p>
+    </aside>
 
-    <div class="eyebrow">Area pengelola</div>
-    <h2>Selamat datang</h2>
-    <p class="intro">Masuk untuk mengelola artikel, sambutan Ketua Umum, dan galeri website PB PII.</p>
-
-    <form id="loginForm">
-      <label for="username">Username administrator</label>
-      <input id="username" name="username" type="text" autocomplete="username" placeholder="admin" required>
-
-      <label for="password">Kata sandi</label>
-      <div class="password-wrap">
-        <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Masukkan kata sandi" required>
-        <button class="toggle" id="togglePassword" type="button">Lihat</button>
+    <section class="auth-panel">
+      <div class="auth-panel-head">
+        <p class="auth-eyebrow">Area pengelola</p>
+        <h2>Selamat datang kembali</h2>
+        <p class="auth-intro">Masuk untuk mengelola artikel, sambutan Ketua Umum, dan galeri website PB PII.</p>
       </div>
 
-      <div class="captcha" id="loginCaptcha" aria-label="Verifikasi keamanan"></div>
-      <input class="pii-hp" type="text" name="pii_hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <form id="loginForm">
+        <div class="auth-field">
+          <label for="username">Username administrator</label>
+          <input class="auth-input" id="username" name="username" type="text" autocomplete="username" placeholder="admin" required>
+        </div>
 
-      <button type="submit" id="submitButton">Masuk ke Dashboard</button>
-      <div class="message" id="message" role="status" aria-live="polite"></div>
-    </form>
+        <div class="auth-field auth-pass">
+          <label for="password">Kata sandi</label>
+          <div class="auth-pass-wrap">
+            <input class="auth-input" id="password" name="password" type="password" autocomplete="current-password" placeholder="Masukkan kata sandi" required>
+            <button class="auth-toggle" id="togglePassword" type="button">Lihat</button>
+          </div>
+        </div>
 
-    <a class="back" href="./">← Kembali ke halaman utama</a>
+        <div class="captcha auth-captcha" id="loginCaptcha" aria-label="Verifikasi keamanan"></div>
+        <input class="pii-hp auth-hp" type="text" name="pii_hp" tabindex="-1" autocomplete="off" aria-hidden="true">
 
-    <div class="foot">PB PII · Sistem Pengelolaan Konten</div>
+        <button class="auth-submit" type="submit" id="submitButton">Masuk ke Dashboard</button>
+        <div class="message" id="message" role="status" aria-live="polite"></div>
+      </form>
+
+      <a class="auth-back" href="./">← Kembali ke halaman utama</a>
+      <p class="auth-foot">PB PII · Sistem Pengelolaan Konten</p>
+    </section>
   </main>
 
   <script src="/captcha.js"></script>
