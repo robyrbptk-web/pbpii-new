@@ -10,7 +10,7 @@
  * 4. Deploy sebagai Web App, execute as Me, access Anyone.
  * 5. Cek versi yang sedang melayani lewat doGet atau action "health".
  */
-const BACKEND_VERSION = '2026-11-28.2';
+const BACKEND_VERSION = '2026-11-28.4';
 
 const APP = {
   SHEET_ARTICLES: 'Articles',
@@ -6436,6 +6436,8 @@ const RATE_RULES = {
   'dm-baca': { limit: 60, window: 60 },
   'dm-tulis': { limit: 20, window: 300 },
   'dm-tulis-ip': { limit: 80, window: 600 },
+  'dm-audio': { limit: 12, window: 600 },
+  'dm-audio-ip': { limit: 40, window: 600 },
   'chat': { limit: 6, window: 60 },
   'feed-list': { limit: 60, window: 60 },
   'feed-post': { limit: 20, window: 300 },
@@ -7637,17 +7639,25 @@ function mediaDariBase64_(data) {
  * kosong selamanya di umpan maupun profil.
  */
 function mediaSimpan_(bytes, mime, namaTanpaEkstensi) {
+  /* Audio VN memakai container yang sama dengan video WebM/MP4, jadi tanda
+     byte tidak bisa membedakannya. MIME divalidasi dulu oleh pemanggil; untuk
+     audio kita percayakan deklarasi itu alih-alih memaksa videoKind_. */
+  const audio = mime.indexOf('audio/') === 0;
   const extension = mime === 'image/jpeg' ? 'jpg'
     : mime === 'image/png' ? 'png'
     : mime === 'image/webp' ? 'webp'
-    : mime === 'video/webm' ? 'webm' : 'mp4';
+    : mime === 'audio/webm' || mime === 'video/webm' ? 'webm'
+    : mime === 'audio/mp4' || mime === 'audio/x-m4a' ? 'm4a'
+    : mime === 'audio/ogg' ? 'ogg'
+    : mime === 'audio/mpeg' ? 'mp3'
+    : mime === 'audio/wav' || mime === 'audio/x-wav' ? 'wav' : 'mp4';
   const file = mediaFolder_().createFile(
     Utilities.newBlob(bytes, mime, namaTanpaEkstensi + '.' + extension)
   );
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
 
   const savedBytes = file.getBlob().getBytes();
-  const kindsama = imageKind_(savedBytes) || videoKind_(savedBytes);
+  const kindsama = audio ? mime : (imageKind_(savedBytes) || videoKind_(savedBytes));
   if (savedBytes.length !== bytes.length || kindsama !== mime) {
     throw new Error('Berkas gagal diverifikasi setelah disimpan. Coba unggah ulang.');
   }
@@ -7893,7 +7903,7 @@ function feedSuka_(body) {
   return { liked: !existing.length, likes: total ? total.count : 0 };
 }
 
-/** Balasan satu tingkat: parentId menunjuk komentar induk pada postingan yang sama. */
+/** Balasan bertingkat: parentId menunjuk tepat komentar yang dibalas pada postingan yang sama. */
 function feedBalas_(body) {
   if (!feedBoleh_()) throw new Error('Komentar feed sedang ditutup oleh PB PII.');
   const settings = settingsMap_();
@@ -7909,12 +7919,14 @@ function feedBalas_(body) {
   if (text.length < 3) throw new Error('Tulis balasan yang lebih jelas.');
   feedCekIsi_(text);
 
-  let parentId = String(body.parentId || '').trim().slice(0, 64);
+  const parentId = String(body.parentId || '').trim().slice(0, 64);
   if (parentId) {
     const induk = commentIndex_('post')[id] || [];
-    const cocok = induk.filter(function (comment) { return String(comment.id) === parentId; });
-    // Induk selalu dilipat ke tingkat teratas supaya thread tidak bersarang dalam.
-    parentId = cocok.length ? String(cocok[0].parentId || cocok[0].id) : '';
+    const cocok = induk.some(function (comment) { return String(comment.id) === parentId; });
+    // Utas Threads/X: balasan mengikuti komentar yang benar-benar dibalas,
+    // bukan dilipat ke leluhur teratas. Induk asing ditolak agar tidak ada
+    // komentar yang tersangkut di postingan lain.
+    if (!cocok) throw new Error('Komentar yang dibalas tidak ditemukan.');
   }
 
   const now = new Date().toISOString();
@@ -9251,6 +9263,7 @@ function dmAksi_(action, body) {
   if (action === 'dmList') return dmDaftar_(body);
   if (action === 'dmThread') return dmObrolan_(body);
   if (action === 'dmSend') return dmKirim_(body);
+  if (action === 'dmAudio') return dmAudio_(body);
   if (action === 'dmRead') return dmTandai_(body);
   throw new Error('Aksi pesan tidak dikenal.');
 }
@@ -9429,7 +9442,7 @@ function dmKirim_(body) {
   notifSosial_(target.key, actor, {
     jenis: 'pesan',
     judul: 'Pesan baru dari ' + actor.name,
-    isi: isi.slice(0, NOTIF_ISI_MAX),
+    isi: dmNotifIsi_(isi).slice(0, NOTIF_ISI_MAX),
     tautan: 'feed.html?chat=' + encodeURIComponent(actor.kind === 'org' ? actor.key : actor.id),
     targetType: 'dm',
     targetId: id,
@@ -9437,6 +9450,40 @@ function dmKirim_(body) {
     id: 'notif-dm-' + id + '-' + target.key
   });
   return { pesan: { id: id, isi: isi, waktu: dibuat, mine: true } };
+}
+
+/** Voice note disimpan sebagai berkas, lalu dikirim sebagai pesan bermarker. */
+function dmNotifIsi_(isi) {
+  const suara = /^VN\|(\d+)\|(https?:\/\/\S+)$/.exec(String(isi || ''));
+  return suara ? 'Voice note (' + suara[1] + ' detik)' : String(isi || '');
+}
+
+/**
+ * Rekaman suara masuk DM lewat dua langkah: unggah berkas di sini, lalu
+ * dmSend mengirim marker `VN|durasi|url` sebagai isi percakapan. Dengan begitu
+ * skema chat_kader tidak berubah dan pesan lama tetap terbaca normal.
+ */
+function dmAudio_(body) {
+  const actor = dmActor_(body);
+  throttle_('dm-audio', actor.key);
+  throttle_('dm-audio-ip', clientIp_(body));
+
+  const diterima = String(body && body.mime || '').toLowerCase();
+  const mime = /^audio\/(webm|mp4|x-m4a|ogg|mpeg|wav|x-wav)$/.test(diterima) ? diterima : '';
+  if (!mime) throw new Error('Jenis rekaman suara tidak dikenal.');
+
+  const durasi = Math.round(Number(body && body.durasi) || 0);
+  if (durasi < 1 || durasi > 120) throw new Error('Waktu rekaman tidak valid.');
+
+  const bytes = mediaDariBase64_(body && body.data);
+  if (!bytes.length) throw new Error('Berkas rekaman belum diterima.');
+  if (bytes.length > 2 * 1024 * 1024) {
+    throw new Error('Berkas rekaman terlalu besar. Maksimal dua menit.');
+  }
+
+  const simpan = mediaSimpan_(bytes, mime,
+    'vn-' + actor.key.replace(/[^a-z0-9_-]/gi, '-') + '-' + Utilities.getUuid().slice(0, 8));
+  return { url: simpan.url, mime: simpan.mime, durasi: durasi, bytes: simpan.bytes };
 }
 
 function dmTandai_(body) {

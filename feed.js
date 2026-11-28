@@ -94,8 +94,14 @@
   const chatTitleEl = document.querySelector('#feedChatTitle');
   const chatSubEl = document.querySelector('#feedChatSub');
   const chatBodyEl = document.querySelector('#feedChatBody');
+  const chatCariWrapEl = document.querySelector('#feedChatCariWrap');
+  const chatCariFormEl = document.querySelector('#feedChatCariForm');
+  const chatCariEl = document.querySelector('#feedChatCari');
+  const chatCariHasilEl = document.querySelector('#feedChatCariHasil');
+  const chatRekamEl = document.querySelector('#feedChatRekam');
   const chatFormEl = document.querySelector('#feedChatForm');
   const chatTextEl = document.querySelector('#feedChatText');
+  const chatMicEl = document.querySelector('#feedChatMic');
   const chatKirimEl = document.querySelector('#feedChatKirim');
   const chatErrorEl = document.querySelector('#feedChatError');
 
@@ -117,6 +123,7 @@
     media: [],
     editing: '',
     threads: new Map(),
+    expanded: new Map(),
     open: new Set(),
     /* Ikutan dibaca sekali per kunjungan dari sheet Follows; tanpa daftar ini
        tombol "Ikuti" pada kartu tidak bisa tahu siapa yang sudah diikuti. */
@@ -132,7 +139,19 @@
       pesan: [],
       belum: 0,
       memuat: false,
-      penggaris: null
+      penggaris: null,
+      cariUrutan: 0,
+      rekam: {
+        aktif: false,
+        media: null,
+        aliran: null,
+        potongan: [],
+        mulai: 0,
+        mime: '',
+        lawanId: '',
+        batal: false,
+        penggaris: null
+      }
     }
   };
 
@@ -742,20 +761,106 @@
 
   /* ------------------------------------------------------------------ utas */
 
-  function commentHtml(comment) {
-    const foto = avatarHtml({ name: comment.author, picture: comment.picture }, ' is-small');
-    return `<li class="feed-comment${comment.parentId ? ' is-reply' : ''}${comment.mine ? ' is-mine' : ''}" data-comment="${escapeHTML(comment.id)}">
-      ${foto}
-      <div>
-        <b>${escapeHTML(comment.author || 'Kader PII')}${comment.mine ? ' <small>Anda</small>' : ''}</b>
-        <p>${escapeHTML(comment.text)}</p>
-        <small>${escapeHTML(timeAgo(comment.createdAt))}</small>
-        <span class="feed-comment-tools">
-          <button type="button" class="feed-reply-to" data-reply="${escapeHTML(comment.id)}">Balas</button>
-          ${state.kemampuan.moderasi ? `<button type="button" class="feed-comment-mod" data-comment-hide="${escapeHTML(comment.id)}">Sembunyikan</button>` : ''}
-        </span>
+  /** Build threaded comment tree from flat list (backend returns parentId). */
+  function buildThreadTree(comments) {
+    const byId = new Map();
+    const roots = [];
+    comments.forEach((c) => {
+      byId.set(String(c.id), { ...c, replies: [] });
+    });
+    comments.forEach((c) => {
+      const node = byId.get(String(c.id));
+      const parentId = String(c.parentId || '');
+      if (parentId && byId.has(parentId)) {
+        byId.get(parentId).replies.push(node);
+      } else {
+        roots.push(node);
+      }
+    });
+    // Urutkan akar dan semua balasan dari yang tertua agar alur diskusi
+    // terbaca atas-bawah seperti utas X/Threads.
+    roots.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+    roots.forEach(sortReplies);
+    return roots;
+  }
+
+  function sortReplies(node) {
+    node.replies.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+    node.replies.forEach(sortReplies);
+  }
+
+  /** Render a comment node (parent or reply) recursively. */
+  function renderCommentNode(node, depth = 0) {
+    const foto = avatarHtml({ name: node.author, picture: node.picture }, depth > 0 ? ' is-small' : '');
+    const isReply = depth > 0;
+    const hasReplies = node.replies.length > 0;
+    const replyCount = countAllReplies(node);
+    const toggleHtml = hasReplies
+      ? `<button type="button" class="feed-comment-toggle" data-toggle="${escapeHTML(node.id)}" aria-expanded="false" aria-label="Tampilkan ${replyCount} balasan">
+           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+         </button>`
+      : '';
+    const summaryHtml = hasReplies
+      ? `<button type="button" class="feed-comment-summary" data-summary="${escapeHTML(node.id)}">
+           <svg viewBox="0 0 24 24" aria-hidden="true" width="14" height="14"><path d="M20 14.5a2.5 2.5 0 0 1-2.5 2.5H9l-4 3.2V17a2.5 2.5 0 0 1-1-2V7.5A2.5 2.5 0 0 1 6.5 5h11A2.5 2.5 0 0 1 20 7.5Z"/></svg>
+           <span>${replyCount} balasan</span>
+         </button>`
+      : '';
+
+    const toolsHtml = `
+      <span class="feed-comment-tools">
+        <button type="button" class="feed-reply-to" data-reply="${escapeHTML(node.id)}" data-depth="${depth}">Balas</button>
+        ${state.kemampuan.moderasi ? `<button type="button" class="feed-comment-mod" data-comment-hide="${escapeHTML(node.id)}">Sembunyikan</button>` : ''}
+      </span>`;
+
+    const repliesHtml = hasReplies
+      ? `<ul class="feed-replies" data-replies="${escapeHTML(node.id)}" hidden>${node.replies.map((r) => renderCommentNode(r, depth + 1)).join('')}</ul>`
+      : '';
+
+    return `<li class="feed-comment${isReply ? ' is-reply' : ''}${node.mine ? ' is-mine' : ''}${hasReplies ? ' has-replies' : ''}" data-comment="${escapeHTML(node.id)}" data-depth="${depth}">
+      <div class="feed-comment-head">
+        ${foto}
+        <div>
+          <b>${escapeHTML(node.author || 'Kader PII')}${node.mine ? ' <small>Anda</small>' : ''}</b>
+          <p>${escapeHTML(node.text)}</p>
+          <small>${escapeHTML(timeAgo(node.createdAt))}</small>
+          ${toolsHtml}
+        </div>
+        ${toggleHtml}
       </div>
+      ${repliesHtml}
+      ${summaryHtml}
     </li>`;
+  }
+
+  function countAllReplies(node) {
+    let count = node.replies.length;
+    node.replies.forEach((r) => { count += countAllReplies(r); });
+    return count;
+  }
+
+  /** Simpan status buka/tutup tiap cabang supaya tidak hilang saat utas di-refresh. */
+  function setExpanded(id, commentId, expanded) {
+    let set = state.expanded.get(id);
+    if (!set) {
+      set = new Set();
+      state.expanded.set(id, set);
+    }
+    if (expanded) set.add(String(commentId));
+    else set.delete(String(commentId));
+  }
+
+  function applyExpanded(id, list) {
+    const set = state.expanded.get(id);
+    if (!set || !list) return;
+    set.forEach((cid) => {
+      const toggle = list.querySelector(`.feed-comment-toggle[data-toggle="${CSS.escape(cid)}"]`);
+      const replies = list.querySelector(`.feed-replies[data-replies="${CSS.escape(cid)}"]`);
+      const summary = list.querySelector(`.feed-comment-summary[data-summary="${CSS.escape(cid)}"]`);
+      if (toggle) toggle.setAttribute('aria-expanded', 'true');
+      if (replies) replies.hidden = false;
+      if (summary) summary.hidden = true;
+    });
   }
 
   function paintThread(id) {
@@ -764,9 +869,31 @@
     if (!panel || !data) return;
     const list = panel.querySelector('.feed-comments');
     if (list) {
-      list.innerHTML = data.balasan.length
-        ? data.balasan.map(commentHtml).join('')
+      const tree = buildThreadTree(data.balasan);
+      list.innerHTML = tree.length
+        ? tree.map((node) => renderCommentNode(node)).join('')
         : '<li class="feed-empty-comment">Belum ada komentar. Sapa Kawan dengan kabar baik.</li>';
+      list.querySelectorAll('.feed-comment-toggle').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const cid = btn.dataset.toggle;
+          const replies = list.querySelector(`.feed-replies[data-replies="${CSS.escape(cid)}"]`);
+          const summary = list.querySelector(`.feed-comment-summary[data-summary="${CSS.escape(cid)}"]`);
+          const expanded = btn.getAttribute('aria-expanded') === 'true';
+          btn.setAttribute('aria-expanded', String(!expanded));
+          if (replies) replies.hidden = expanded;
+          if (summary) summary.hidden = !expanded;
+          setExpanded(id, cid, !expanded);
+        });
+      });
+      list.querySelectorAll('.feed-comment-summary').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const cid = btn.dataset.summary;
+          const toggle = list.querySelector(`.feed-comment-toggle[data-toggle="${CSS.escape(cid)}"]`);
+          if (toggle) toggle.click();
+        });
+      });
+      applyExpanded(id, list);
     }
     const total = panel.querySelector('[data-total]');
     if (total) total.textContent = data.balasan.length ? `${data.balasan.length} komentar` : 'Diskusi';
@@ -801,6 +928,7 @@
         </div>` : ''}
         <ul class="feed-comments"><li class="feed-empty-comment">Memuat komentar…</li></ul>
         <form class="feed-reply" data-reply-form="${escapeHTML(id)}">
+          <div class="feed-reply-context" data-reply-context hidden></div>
           <span class="feed-ava is-small" aria-hidden="true">${escapeHTML(saya)}</span>
           <input type="text" placeholder="Tulis balasan…" aria-label="Tulis balasan" maxlength="600" data-reply-text>
           <button type="submit" class="button button-solid">Kirim</button>
@@ -1212,6 +1340,65 @@
       searchResultEl.innerHTML = `<p class="feed-side-kosong muted">${escapeHTML(error.message)}</p>`;
       searchResultEl.hidden = false;
     }
+  }
+
+  /* Pencarian di dalam panel pesan memakai cache dan aksi yang sama dengan
+     pencarian di panel samping, tetapi hasilnya langsung membuka utas DM. */
+  let chatCariTunda = 0;
+
+  function renderChatCariHasil(hasil) {
+    if (!chatCariHasilEl) return;
+    chatCariHasilEl.innerHTML = hasil.length
+      ? hasil.map((orang) => {
+        const lembaga = orang.kind === 'lembaga' || orang.kind === 'org';
+        const id = escapeHTML(orang.id || '');
+        const kind = escapeHTML(lembaga ? 'org' : 'kader');
+        return `<button type="button" class="feed-chat-cari-baris" data-chat-buka="${id}"
+          data-chat-buka-kind="${kind}">
+          <span class="feed-chat-foto" aria-hidden="true">${escapeHTML(initials(orang.nama))}${orang.avatar
+            ? `<img src="${safeImage(orang.avatar)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`
+            : ''}</span>
+          <span class="feed-chat-cari-teks">
+            <b>${escapeHTML(orang.nama || (lembaga ? 'Lembaga PII' : 'Kader PII'))}</b>
+            <small>${orang.username ? '@' + escapeHTML(orang.username) : (lembaga ? 'Akun lembaga' : 'Akun kader')}</small>
+          </span>
+        </button>`;
+      }).join('')
+      : '<p class="feed-chat-kosong-teks">Tidak ada akun dengan nama itu.</p>';
+    chatCariHasilEl.hidden = false;
+  }
+
+  function cariChatAkun() {
+    if (!chatCariEl || !chatCariHasilEl) return;
+    window.clearTimeout(chatCariTunda);
+    const kata = kataCari(chatCariEl.value);
+    if (kata.length < 2) {
+      chatCariHasilEl.hidden = true;
+      chatCariHasilEl.innerHTML = '';
+      return;
+    }
+    chatCariTunda = window.setTimeout(async () => {
+      const kunci = kata.toLowerCase();
+      const nomor = ++state.chat.cariUrutan;
+      const tersimpan = cariCache.get(kunci);
+      if (tersimpan && Date.now() - tersimpan.pada < CARI_TTL) {
+        renderChatCariHasil(tersimpan.hasil);
+        return;
+      }
+      chatCariHasilEl.hidden = false;
+      chatCariHasilEl.innerHTML = '<p class="feed-chat-kosong-teks">Mencari…</p>';
+      try {
+        const data = await api({ action: 'kaderCari', kata, token: tokenSaya() });
+        if (nomor !== state.chat.cariUrutan) return;
+        const hasil = Array.isArray(data.hasil) ? data.hasil : [];
+        cariCache.set(kunci, { hasil, pada: Date.now() });
+        if (cariCache.size > 30) cariCache.delete(cariCache.keys().next().value);
+        renderChatCariHasil(hasil);
+      } catch (error) {
+        if (nomor !== state.chat.cariUrutan) return;
+        chatCariHasilEl.innerHTML = `<p class="feed-chat-kosong-teks">${escapeHTML(error.message)}</p>`;
+      }
+    }, 260);
   }
 
   function bukaRail(buka) {
@@ -1626,22 +1813,28 @@
         ? await api({ action: 'eventComment', eventId: eventKey(id), text, token: tokenSaya() })
         : await api({ action: 'feedComment', id, text, parentId: parent, token: tokenSaya() });
       const balasan = data.balasan || data.comment;
+      // Backend lama masih melipat balasan bersarang ke leluhur teratas. Paksa
+      // induk sesuai tombol yang diketuk agar tampilan tidak salah tempat;
+      // backend yang sudah diperbarui mengembalikan nilai yang sama.
+      if (balasan && parent) balasan.parentId = parent;
       const thread = state.threads.get(id) || { balasan: [] };
       thread.balasan = (thread.balasan || []).concat(balasan);
       state.threads.set(id, thread);
+      // Balasan baru harus langsung terlihat di bawah komentar yang dibalas,
+      // jadi buka semua cabang leluhurnya sebelum menggambar ulang utas.
+      if (parent) bukaLeluhur(id, parent);
       paintThread(id);
-      if (diPonsel()) {
-        const daftar = panel?.querySelector('.feed-comments');
-        if (daftar) daftar.scrollTop = daftar.scrollHeight;
-      }
+      const daftar = panel?.querySelector('.feed-comments');
+      const baru = daftar?.querySelector(`[data-comment="${CSS.escape(balasan?.id || '')}"]`);
+      if (baru) baru.scrollIntoView({ block: 'nearest' });
+      else if (diPonsel() && daftar) daftar.scrollTop = daftar.scrollHeight;
       const card = cardData(id);
       if (card) {
         card.commentCount = Number(data.commentCount ?? data.total ?? thread.balasan.length);
         syncCounters(card);
       }
       input.value = '';
-      delete form.dataset.parent;
-      panel.querySelector('.feed-reply-to.is-on')?.classList.remove('is-on');
+      hapusKontekBalas(form);
       if (box) box.hidden = true;
     } catch (error) {
       if (box) {
@@ -1655,21 +1848,68 @@
     }
   }
 
+  /** Buka semua induk dari sebuah komentar agar balasan baru tidak tersembunyi. */
+  function bukaLeluhur(id, commentId) {
+    const data = state.threads.get(id);
+    if (!data) return;
+    const byId = new Map(data.balasan.map((c) => [String(c.id), c]));
+    let cursor = byId.get(String(commentId));
+    while (cursor) {
+      setExpanded(id, cursor.id, true);
+      cursor = cursor.parentId ? byId.get(String(cursor.parentId)) : null;
+    }
+  }
+
+  function hapusKontekBalas(form) {
+    delete form.dataset.parent;
+    const context = form.querySelector('[data-reply-context]');
+    if (context) {
+      context.hidden = true;
+      context.replaceChildren();
+    }
+    const input = form.querySelector('[data-reply-text]');
+    if (input) input.placeholder = 'Tulis balasan…';
+    form.querySelectorAll('.feed-reply-to.is-on').forEach((node) => node.classList.remove('is-on'));
+  }
+
   function bukaBalas(button) {
     const li = button.closest('.feed-comment');
-    const id = li.closest('[data-thread-panel]').dataset.threadPanel;
-    const form = panelFor(id).querySelector('[data-reply-form]');
-    const input = form.querySelector('[data-reply-text]');
-    const sedang = form.dataset.parent === button.dataset.reply;
-    panelFor(id).querySelectorAll('.feed-reply-to').forEach((node) => node.classList.remove('is-on'));
-    if (sedang) {
-      delete form.dataset.parent;
-      input.placeholder = 'Tulis balasan…';
+    const panel = panelFor(li?.closest('[data-thread-panel]')?.dataset.threadPanel);
+    if (!panel) return;
+    const form = panel.querySelector('[data-reply-form]');
+    const input = form?.querySelector('[data-reply-text]');
+    if (!form || !input) return;
+    if (form.dataset.parent === button.dataset.reply) {
+      hapusKontekBalas(form);
       return;
     }
+    const nama = li?.querySelector('b')?.textContent?.replace(/\bAnda\b/g, '').replace(/\s+/g, ' ').trim() || 'kader ini';
     form.dataset.parent = button.dataset.reply;
+    panel.querySelectorAll('.feed-reply-to').forEach((node) => node.classList.remove('is-on'));
     button.classList.add('is-on');
-    input.placeholder = `Balas ${li.querySelector('b')?.textContent?.replace('Anda', '').trim() || 'kader ini'}…`;
+    const context = form.querySelector('[data-reply-context]');
+    if (context) {
+      context.hidden = false;
+      context.replaceChildren();
+      const label = document.createElement('span');
+      label.append('Membalas ');
+      const kuat = document.createElement('strong');
+      kuat.textContent = nama;
+      label.append(kuat);
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'feed-reply-close';
+      close.dataset.replyClose = '';
+      close.setAttribute('aria-label', 'Batalkan balasan');
+      close.textContent = '×';
+      close.addEventListener('click', (event) => {
+        event.stopPropagation();
+        hapusKontekBalas(form);
+        input.focus();
+      });
+      context.append(label, close);
+    }
+    input.placeholder = `Balas ${nama}…`;
     input.focus();
   }
 
@@ -1811,6 +2051,8 @@
 
   function bukaChatOverlay(orang) {
     if (!chatEl) return;
+    const lawanKunci = orang ? kunciChat(orang) : '';
+    if (state.chat.rekam.aktif && state.chat.rekam.lawanId !== lawanKunci) batalRekamVN();
     state.chat.terbuka = true;
     chatEl.hidden = false;
     chatKesalahan('');
@@ -1818,6 +2060,19 @@
     const adaLawan = Boolean(orang);
     chatBackEl.hidden = !adaLawan;
     chatFormEl.hidden = !adaLawan;
+    if (chatCariWrapEl) chatCariWrapEl.hidden = adaLawan || !adaChat();
+    if (!adaLawan && chatCariEl) {
+      chatCariEl.value = '';
+      if (chatCariHasilEl) {
+        chatCariHasilEl.hidden = true;
+        chatCariHasilEl.innerHTML = '';
+      }
+    }
+    if (chatMicEl) {
+      chatMicEl.hidden = !adaLawan || !rekamDidukung();
+      chatMicEl.disabled = false;
+    }
+    if (!state.chat.rekam.aktif && chatRekamEl) chatRekamEl.hidden = true;
     chatTitleEl.textContent = adaLawan ? orang.name : 'Pesan';
     chatSubEl.textContent = adaLawan
       ? (orang.username ? '@' + orang.username : orang.kind === 'lembaga' ? 'Akun lembaga' : 'Akun kader')
@@ -1832,12 +2087,18 @@
 
   function tutupChatOverlay() {
     if (!chatEl) return;
+    batalRekamVN();
     state.chat.terbuka = false;
     state.chat.lawan = null;
     chatEl.hidden = true;
     document.body.classList.remove('feed-chat-buka');
     chatKesalahan('');
     chatTextEl.value = '';
+    if (chatCariEl) chatCariEl.value = '';
+    if (chatCariHasilEl) {
+      chatCariHasilEl.hidden = true;
+      chatCariHasilEl.innerHTML = '';
+    }
     if (state.chat.penggaris) {
       window.clearInterval(state.chat.penggaris);
       state.chat.penggaris = null;
@@ -1871,14 +2132,50 @@
     }).join('') + '</div>';
   }
 
+  /** Hanya tautan same-origin/Drive yang boleh diputar sebagai pesan suara. */
+  function urlAudioAman(nilai) {
+    try {
+      const url = new URL(String(nilai || ''), location.href);
+      if (url.protocol !== 'https:' && url.protocol !== 'http:') return '';
+      const sama = url.origin === location.origin;
+      const drive = url.hostname === 'drive.google.com'
+        || url.hostname === 'drive.usercontent.google.com'
+        || url.hostname === 'docs.google.com';
+      return sama || drive ? url.href : '';
+    } catch {
+      return '';
+    }
+  }
+
+  function suaraDariIsi(isi) {
+    const cocok = /^VN\|(\d+)\|(https?:\/\/\S+)$/.exec(String(isi || ''));
+    if (!cocok) return null;
+    const url = urlAudioAman(cocok[2]);
+    if (!url) return null;
+    return { url, durasi: Math.min(120, Number(cocok[1]) || 0) };
+  }
+
+  function formatDurasiVN(detik) {
+    const nilai = Math.max(0, Math.min(120, Math.round(Number(detik) || 0)));
+    return Math.floor(nilai / 60) + ':' + String(nilai % 60).padStart(2, '0');
+  }
+
   function renderChatPesan() {
     if (!chatBodyEl) return;
     const pesan = state.chat.pesan;
     chatBodyEl.innerHTML = '<div class="feed-chat-utas">' + (pesan.length
-      ? pesan.map((item) => `<div class="feed-chat-item${item.mine ? ' is-mine' : ''}">
-          <p>${escapeHTML(item.isi || '')}</p>
+      ? pesan.map((item) => {
+        const suara = suaraDariIsi(item.isi);
+        return `<div class="feed-chat-item${item.mine ? ' is-mine' : ''}">
+          ${suara
+            ? `<div class="feed-chat-vn">
+                 <audio controls preload="none" src="${escapeHTML(suara.url)}"></audio>
+                 <small>Pesan suara · ${formatDurasiVN(suara.durasi)}</small>
+               </div>`
+            : `<p>${escapeHTML(item.isi || '')}</p>`}
           ${item.waktu ? `<time>${escapeHTML(timeAgo(item.waktu))}</time>` : ''}
-        </div>`).join('')
+        </div>`;
+      }).join('')
       : '<p class="feed-chat-kosong-teks">Belum ada pesan. Sapa kawan dengan salam.</p>') + '</div>';
     chatBodyEl.scrollTop = chatBodyEl.scrollHeight;
   }
@@ -1983,6 +2280,187 @@
     } finally {
       chatKirimEl.disabled = false;
       chatTextEl.focus();
+    }
+  }
+
+  /* -------------------------------------------------- pesan suara (VN) DM */
+
+  function pilihMimeVN() {
+    const MR = window.MediaRecorder;
+    if (!MR || typeof MR.isTypeSupported !== 'function') return null;
+    if (MR.isTypeSupported('audio/webm;codecs=opus')) {
+      return { rekam: 'audio/webm;codecs=opus', api: 'audio/webm' };
+    }
+    if (MR.isTypeSupported('audio/webm')) return { rekam: 'audio/webm', api: 'audio/webm' };
+    if (MR.isTypeSupported('audio/mp4')) return { rekam: 'audio/mp4', api: 'audio/mp4' };
+    return null;
+  }
+
+  function rekamDidukung() {
+    return Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder && pilihMimeVN());
+  }
+
+  function tulisStatusRekam(detik) {
+    if (!chatRekamEl) return;
+    chatRekamEl.textContent = `Merekam ${formatDurasiVN(detik)} · ketuk mikrofon lagi untuk mengirim`;
+    chatRekamEl.hidden = false;
+  }
+
+  function tampilkanStatusRekam(aktif) {
+    if (!chatRekamEl) return;
+    chatRekamEl.hidden = !aktif;
+    if (aktif) chatRekamEl.textContent = '';
+    if (!chatMicEl) return;
+    chatMicEl.classList.toggle('is-rekam', aktif);
+    chatMicEl.setAttribute('aria-pressed', String(aktif));
+    chatMicEl.setAttribute('aria-label', aktif ? 'Hentikan dan kirim rekaman' : 'Rekam pesan suara');
+    chatMicEl.title = aktif ? 'Hentikan dan kirim rekaman' : 'Rekam pesan suara';
+  }
+
+  function bersihkanRekam() {
+    const rekam = state.chat.rekam;
+    if (rekam.penggaris) window.clearInterval(rekam.penggaris);
+    if (rekam.aliran) rekam.aliran.getTracks().forEach((track) => track.stop());
+    state.chat.rekam = {
+      aktif: false, media: null, aliran: null, potongan: [], mulai: 0,
+      mime: '', lawanId: '', batal: false, penggaris: null
+    };
+    tampilkanStatusRekam(false);
+    if (chatRekamEl) chatRekamEl.textContent = '';
+  }
+
+  function batalRekamVN() {
+    const rekam = state.chat.rekam;
+    if (!rekam.aktif) {
+      bersihkanRekam();
+      return;
+    }
+    rekam.batal = true;
+    if (rekam.media && rekam.media.state !== 'inactive') rekam.media.stop();
+    else bersihkanRekam();
+  }
+
+  function hentikanRekamVN(batal = false) {
+    const rekam = state.chat.rekam;
+    if (!rekam.aktif || !rekam.media) return;
+    rekam.batal = Boolean(batal);
+    if (rekam.media.state !== 'inactive') rekam.media.stop();
+  }
+
+  function blobKeBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || '').replace(/^data:[^,]*;base64,/i, ''));
+      reader.onerror = () => reject(new Error('Rekaman tidak dapat dibaca.'));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function kirimVN(rekaman) {
+    if (!rekaman || rekaman.batal) {
+      bersihkanRekam();
+      return;
+    }
+    const lawan = state.chat.lawan;
+    if (!lawan || kunciChat(lawan) !== rekaman.lawanId) {
+      bersihkanRekam();
+      chatKesalahan('Percakapan berubah, rekaman suara dibatalkan.');
+      return;
+    }
+    bersihkanRekam();
+    const blob = new Blob(rekaman.potongan, { type: rekaman.mime });
+    if (!blob.size) {
+      chatKesalahan('Rekaman kosong. Coba sekali lagi.');
+      return;
+    }
+    const durasi = Math.max(1, Math.min(120, Math.round((Date.now() - rekaman.mulai) / 1000)));
+    if (chatKirimEl) chatKirimEl.disabled = true;
+    if (chatMicEl) chatMicEl.disabled = true;
+    chatKesalahan('');
+    if (chatRekamEl) {
+      chatRekamEl.textContent = 'Mengirim pesan suara…';
+      chatRekamEl.hidden = false;
+    }
+    try {
+      const data = await blobKeBase64(blob);
+      const unggah = await api({
+        action: 'dmAudio', token: tokenSaya(), data, mime: rekaman.mime, durasi
+      });
+      const url = urlAudioAman(unggah?.url);
+      if (!url) throw new Error('Tautan rekaman tidak valid.');
+      const isi = `VN|${durasi}|${url}`;
+      const hasil = await api({
+        action: CHAT_AKSI.kirim,
+        kaderId: lawan.id,
+        kind: lawan.kind,
+        isi,
+        token: tokenSaya()
+      });
+      if (hasil && hasil.pesan) state.chat.pesan.push(hasil.pesan);
+      else state.chat.pesan.push({ id: 'vn-' + Date.now(), isi, waktu: new Date().toISOString(), mine: true });
+      renderChatPesan();
+      void muatChatDaftar(true);
+    } catch (error) {
+      chatKesalahan(error.message);
+    } finally {
+      if (chatKirimEl) chatKirimEl.disabled = false;
+      if (chatMicEl) chatMicEl.disabled = false;
+      if (chatRekamEl) chatRekamEl.hidden = true;
+    }
+  }
+
+  async function mulaiRekamVN() {
+    if (!state.chat.lawan || state.chat.memuat || state.chat.rekam.aktif) return;
+    const pilihan = pilihMimeVN();
+    if (!pilihan || !navigator.mediaDevices?.getUserMedia) {
+      chatKesalahan('Perangkat ini belum mendukung pesan suara.');
+      return;
+    }
+    chatKesalahan('');
+    let aliran = null;
+    try {
+      aliran = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const media = new MediaRecorder(aliran, { mimeType: pilihan.rekam });
+      Object.assign(state.chat.rekam, {
+        aktif: true,
+        media,
+        aliran,
+        potongan: [],
+        mulai: Date.now(),
+        mime: pilihan.api,
+        lawanId: kunciChat(state.chat.lawan),
+        batal: false,
+        penggaris: null
+      });
+      media.ondataavailable = (event) => {
+        if (event.data && event.data.size) state.chat.rekam.potongan.push(event.data);
+      };
+      media.onstop = () => {
+        const rekam = state.chat.rekam;
+        void kirimVN({
+          potongan: rekam.potongan.slice(),
+          mulai: rekam.mulai,
+          mime: rekam.mime,
+          lawanId: rekam.lawanId,
+          batal: rekam.batal
+        });
+      };
+      media.start();
+      tampilkanStatusRekam(true);
+      const detik = () => {
+        if (!state.chat.rekam.aktif) return;
+        const berlalu = Math.min(120, Math.floor((Date.now() - state.chat.rekam.mulai) / 1000));
+        tulisStatusRekam(berlalu);
+        if (berlalu >= 120) hentikanRekamVN(false);
+      };
+      state.chat.rekam.penggaris = window.setInterval(detik, 250);
+      detik();
+    } catch (error) {
+      if (aliran) aliran.getTracks().forEach((track) => track.stop());
+      bersihkanRekam();
+      chatKesalahan(error?.name === 'NotAllowedError'
+        ? 'Izin mikrofon belum diberikan untuk merekam suara.'
+        : 'Rekaman suara belum dapat dimulai.');
     }
   }
 
@@ -2518,6 +2996,12 @@
     const buka = event.target.closest('[data-chat-buka]');
     if (buka) bukaChat({ id: buka.dataset.chatBuka, kind: buka.dataset.chatBukaKind });
   });
+  chatCariFormEl?.addEventListener('submit', (event) => event.preventDefault());
+  chatCariEl?.addEventListener('input', cariChatAkun);
+  chatMicEl?.addEventListener('click', () => {
+    if (state.chat.rekam.aktif) hentikanRekamVN(false);
+    else void mulaiRekamVN();
+  });
   chatFormEl?.addEventListener('submit', (event) => {
     event.preventDefault();
     kirimPesanChat();
@@ -2837,6 +3321,8 @@
       panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   });
+  /* Cerita memakai jembatan ini supaya balasan juga masuk ke pesan langsung. */
+  window.PBPIIFeed = { bukaChat, tutupChat: tutupChatOverlay };
   paintComposer();
   muatSisi();
   if (adaChat()) void muatChatDaftar();

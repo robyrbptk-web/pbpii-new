@@ -803,6 +803,28 @@
       paintDetail(data);
       input.value = '';
       cari('[data-balasan-list]').scrollTop = cari('[data-balasan-list]').scrollHeight;
+
+      /* Balasan story juga masuk ke pesan langsung. gagalnya DM tidak
+         membatalkan balasan yang sudah tersimpan di cerita. */
+      const tujuan = String(panggung?.dataset.kaderId || '');
+      if (tujuan && panggung?.dataset.sendiri !== 'true' && window.PBPIIFeed?.bukaChat) {
+        try {
+          await api({ action: 'dmSend', token: tokenSaya(), kaderId: tujuan, isi: teks });
+          const lawan = {
+            id: tujuan,
+            name: panggung.dataset.nama || 'Kader PII',
+            username: panggung.dataset.username || '',
+            picture: panggung.dataset.avatar || ''
+          };
+          window.PBPIIFeed.tutupChat?.();
+          window.PBPIICerita?.tutup?.();
+          window.PBPIIFeed.bukaChat(lawan);
+          return;
+        } catch (dmError) {
+          catatan.textContent = 'Balasan tersimpan di cerita, tetapi pesan langsung belum terkirim.';
+          catatan.hidden = false;
+        }
+      }
     } catch (error) {
       catatan.textContent = error.message || 'Balasan belum dapat dikirim.';
       catatan.hidden = false;
@@ -894,7 +916,11 @@
     cari('[data-menu-turunkan]').hidden = !hak.moderasi;
     cari('[data-menu]').hidden = !grup.sendiri && !hak.moderasi;
     panggung.dataset.ceritaId = String(cerita.id);
-    panggung.dataset.kaderId = String(grup.kaderId);
+    panggung.dataset.kaderId = String(grup.kaderId || '');
+    panggung.dataset.sendiri = String(Boolean(grup.sendiri));
+    panggung.dataset.nama = String(grup.nama || 'Kader PII');
+    panggung.dataset.username = String(grup.username || '');
+    panggung.dataset.avatar = String(grup.avatar || '');
     tandaiDibuka([cerita]);
     catatTayang(cerita.id);
     muatDetail(cerita.id);

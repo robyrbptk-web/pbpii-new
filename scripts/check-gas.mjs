@@ -1778,9 +1778,12 @@ const balas1 = request({ action: 'feedComment', token: 'ses-kuota', id: ID_ROZAK
 check('kader dapat membalas postingan', balas1.ok, true);
 check('balasan pertama tidak punya induk', balas1.data.balasan.parentId, '');
 const balas2 = request({ action: 'feedComment', token: 'ses-rozak', id: ID_ROZAK, text: 'Terima kasih atas kehadirannya.', parentId: balas1.data.balasan.id, ip: IP_ROZAK });
-check('balasan ke balasan menempel pada induk teratas', balas2.data.balasan.parentId, balas1.data.balasan.id);
+check('balasan ke balasan menempel tepat pada komentar yang dibalas', balas2.data.balasan.parentId, balas1.data.balasan.id);
 const balas3 = request({ action: 'feedComment', token: 'ses-panjang', id: ID_ROZAK, text: 'Berarti juga untuk kami.', parentId: balas2.data.balasan.id, ip: IP_PANJANG });
-check('threads tidak bersarang: cucu dilipat ke induk', balas3.data.balasan.parentId, balas1.data.balasan.id);
+check('balasan bersarang mempertahankan induk langsung', balas3.data.balasan.parentId, balas2.data.balasan.id);
+check('induk balasan dari postingan lain ditolak',
+  request({ action: 'feedComment', token: 'ses-panjang', id: ID_KUOTA, text: 'Salah tempat, Ka.', parentId: balas1.data.balasan.id, ip: IP_PANJANG }).error,
+  'Komentar yang dibalas tidak ditemukan.');
 check('balasan berisi tautan ditolak',
   request({ action: 'feedComment', token: 'ses-panjang', id: ID_ROZAK, text: '.promo https://x.id', ip: IP_PANJANG }).error,
   'Postingan tidak boleh memuat tautan, email, atau nomor kontak.');
@@ -1793,6 +1796,10 @@ check('balasan pada postingan tak dikenal ditolak',
 const utasUmpan = request({ action: 'feedThread', id: ID_ROZAK, token: 'ses-rozak', ip: IP_ROZAK });
 check('utas memuat seluruh balasan', utasUmpan.data.balasan.length, 3);
 check('balasan milik sendiri ditandai', utasUmpan.data.balasan.filter((item) => item.mine).length, 1);
+const petaUtas = new Map(utasUmpan.data.balasan.map((item) => [item.id, item.parentId]));
+check('utas menyimpan rantai induk yang benar',
+  [petaUtas.get(balas2.data.balasan.id), petaUtas.get(balas3.data.balasan.id)],
+  [balas1.data.balasan.id, balas2.data.balasan.id]);
 check('jumlah balasan pada kartu sesuai utas',
   request({ action: 'feedList', tab: 'terbaru', token: 'ses-rozak', ip: IP_ROZAK }).data.items
     .find((card) => card.id === ID_ROZAK).commentCount, 3);
@@ -3318,6 +3325,40 @@ check('pesan langsung memberi kabar ke kotak penerima', [
   kabarDm.length, kabarDm[0].actorName, kabarDm[0].grupKunci.indexOf('pesan:k:') === 0
 ], [1, namaRozakDm, true]);
 check('tautan kabar pesan memakai rute kanonik', kabarDm[0].tautan, '/app/feed?chat=kader-rozak');
+
+/* Voice note DM: berkas diunggah dulu, lalu penandanya dikirim lewat dmSend. */
+check('pembatas laju rekaman suara disiapkan', [
+  Boolean(gas.RATE_RULES['dm-audio']), Boolean(gas.RATE_RULES['dm-audio-ip'])
+], [true, true]);
+const suaraUji = Buffer.from('isi rekaman uji webm').toString('base64');
+const vnUnggah = request({
+  action: 'dmAudio', token: 'ses-rozak', data: suaraUji,
+  mime: 'audio/webm', durasi: 6, ip: IP_ROZAK
+});
+check('rekaman suara DM tersimpan sebagai berkas', [
+  vnUnggah.ok, vnUnggah.data.mime, vnUnggah.data.durasi,
+  /^https:\/\/drive\.usercontent\.google\.com\/download\?id=/.test(vnUnggah.data.url || '')
+], [true, 'audio/webm', 6, true]);
+check('jenis berkas rekaman asing ditolak', request({
+  action: 'dmAudio', token: 'ses-rozak', data: suaraUji,
+  mime: 'video/mp4', durasi: 6, ip: IP_ROZAK
+}).error, 'Jenis rekaman suara tidak dikenal.');
+check('durasi rekaman di luar batas ditolak', request({
+  action: 'dmAudio', token: 'ses-rozak', data: suaraUji,
+  mime: 'audio/webm', durasi: 121, ip: IP_ROZAK
+}).error, 'Waktu rekaman tidak valid.');
+const vnIsi = 'VN|6|' + vnUnggah.data.url;
+const vnKirim = request({
+  action: 'dmSend', token: 'ses-rozak', kaderId: 'kader-kuota', isi: vnIsi, ip: IP_ROZAK
+});
+check('penanda voice note dikirim apa adanya', [
+  vnKirim.ok, vnKirim.data.pesan.isi
+], [true, vnIsi]);
+const kabarVn = request({ action: 'notifList', token: 'ses-kuota', ip: IP_KUOTA })
+  .data.notifikasi.filter((item) => item.jenis === 'pesan')[0];
+check('kabar voice note tidak membocorkan tautan berkas', [
+  kabarVn?.isi, Boolean(kabarVn?.isi?.includes(vnUnggah.data.url))
+], ['Voice note (6 detik)', false]);
 
 const gagalKesehatan = request({ action: 'kesehatanSistem', token: 'ses-bukan-admin' });
 check('pemeriksaan kesehatan khusus pengelola', [gagalKesehatan.ok, /sesi berakhir/i.test(gagalKesehatan.error || '')], [false, true]);

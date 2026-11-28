@@ -127,9 +127,34 @@
   font-weight: 700;
 }
 
-@media (max-width: 480px) {
-  .cerita-ring {
-    width: 68px;
+/* Strip versi ponsel: rapat, satu baris, dan menempel di atas umpan seperti
+   susunan story pada aplikasi sosial umum. Aturan ini sengaja tinggal di sini,
+   setelah gaya dasar, agar tidak kalah oleh stylesheet yang dimuat belakangan. */
+@media (max-width: 680px) {
+  .cerita-strip {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 8px 12px 9px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .cerita-strip::-webkit-scrollbar {
+    display: none;
+  }
+
+  .cerita-strip .cerita-ring {
+    width: 64px;
+    gap: 5px;
   }
 
   .cerita-ring-isi {
@@ -137,9 +162,22 @@
     height: 56px;
   }
 
+  .cerita-ring-nama {
+    min-height: 1.25em;
+    max-width: 64px;
+    font-size: .68rem;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
   .cerita-ring-plus {
-    top: 38px;
-    right: 4px;
+    top: 36px;
+    right: 3px;
+    width: 19px;
+    height: 19px;
+    font-size: 13px;
   }
 }
 
@@ -577,7 +615,7 @@ body.cerita-terkunci {
 .cerita-balas-form input {
   flex: 1;
   min-width: 0;
-  height: 42px;
+  height: 44px;
   padding: 0 15px;
   border: 1px solid rgba(255, 255, 255, 0.26);
   border-radius: 999px;
@@ -602,8 +640,8 @@ body.cerita-terkunci {
   flex: 0 0 auto;
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 0;
   border-radius: 50%;

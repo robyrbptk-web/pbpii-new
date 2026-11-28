@@ -13,8 +13,8 @@
   <link rel="icon" href="/assets/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.json">
-  <link rel="stylesheet" href="/styles.css">
-  <link rel="stylesheet" href="/cerita.css?v=8">
+  <link rel="stylesheet" href="/styles.css?v=2026-11-28.3">
+  <link rel="stylesheet" href="/cerita.css?v=10">
   <link rel="stylesheet" href="/appshell.css">
   <script src="/appshell.js" data-halaman="kabar"></script>
   <link rel="stylesheet" href="/design.css">
@@ -288,10 +288,21 @@
         </div>
         <button class="feed-chat-close" type="button" id="feedChatClose" aria-label="Tutup pesan">✕</button>
       </div>
+      <div class="feed-chat-cari" id="feedChatCariWrap">
+        <form class="feed-chat-cari-form" id="feedChatCariForm" role="search" autocomplete="off">
+          <label class="sr-only" for="feedChatCari">Cari akun untuk dihubungi</label>
+          <input id="feedChatCari" type="search" maxlength="40" placeholder="Cari akun untuk dihubungi…">
+        </form>
+        <div class="feed-chat-cari-hasil" id="feedChatCariHasil" hidden></div>
+      </div>
       <div class="feed-chat-body" id="feedChatBody" aria-live="polite"></div>
+      <p class="feed-chat-rekam" id="feedChatRekam" role="status" aria-live="polite" hidden></p>
       <form class="feed-chat-form" id="feedChatForm" hidden autocomplete="off">
         <label class="sr-only" for="feedChatText">Tulis pesan</label>
         <input id="feedChatText" type="text" maxlength="1000" placeholder="Tulis pesan untuk kawan…">
+        <button class="feed-chat-mic" type="button" id="feedChatMic" aria-label="Rekam pesan suara" aria-pressed="false" title="Rekam pesan suara">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm6-3a6 6 0 0 1-5 5.9V21h-2v-3.1A6 6 0 0 1 6 12h2a4 4 0 0 0 8 0h2Z"/></svg>
+        </button>
         <button class="button button-solid" type="submit" id="feedChatKirim">Kirim</button>
       </form>
       <p class="feed-chat-error" id="feedChatError" role="alert" hidden></p>
@@ -310,8 +321,8 @@
   </footer>
 
   <script src="/akun.js" defer></script>
-  <script src="/cerita.js?v=8" defer></script>
-  <script src="/feed.js" defer></script>
+  <script src="/cerita.js?v=9" defer></script>
+  <script src="/feed.js?v=2026-11-28.4" defer></script>
   <script src="/notifikasi.js?v=7" data-sesi="kader" defer></script>
   <script src="/site.js" defer></script>
   <script src="/design.js" defer></script>

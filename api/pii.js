@@ -38,7 +38,7 @@ const WRITE_ACTIONS = new Set([
   'feedUpload', 'feedPost', 'feedEdit', 'feedDelete', 'feedLike', 'feedComment', 'feedRepost', 'feedBookmark', 'feedFollow',
   'feedTakeDown', 'feedRestore', 'feedModerateComment', 'ceritaTurunkan',
   'kaderProfilSimpan', 'ceritaTeks', 'ceritaHapus', 'ceritaLihat', 'ceritaSuka', 'ceritaBalas',
-  'threadSimpan', 'threadHapus', 'dmSend', 'dmRead', 'notifRead'
+  'threadSimpan', 'threadHapus', 'dmSend', 'dmAudio', 'dmRead', 'notifRead'
 ]);
 
 /** Every password/OAuth entry point shares the strictest budget. */
@@ -53,7 +53,7 @@ const CAPTCHA_ACTIONS = new Set([
 /** Base64 media/PDF uploads are the only payloads allowed to be large. */
 const MAX_BODY_BYTES = 220_000;
 const MAX_UPLOAD_BYTES = 4_500_000;
-const UPLOAD_ACTIONS = new Set(['uploadImage', 'uploadFormFile', 'orgUploadImage', 'orgUploadPdf', 'orgUploadLetterImage', 'feedUpload', 'kaderUnggah', 'ceritaUnggah']);
+const UPLOAD_ACTIONS = new Set(['uploadImage', 'uploadFormFile', 'orgUploadImage', 'orgUploadPdf', 'orgUploadLetterImage', 'feedUpload', 'kaderUnggah', 'ceritaUnggah', 'dmAudio']);
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_DRIVE_RESPONSE_BYTES = 16 * 1024 * 1024;
 
