@@ -1018,6 +1018,7 @@ body:not(.aplikasi) .greeting-more.is-open .greeting-more-icon {
   gap: 6px;
   align-items: center;
   min-width: 190px;
+  width: 100%;
 }
 
 .akun-actions .btn {
@@ -1109,6 +1110,36 @@ body:not(.aplikasi) .greeting-more.is-open .greeting-more-icon {
   text-decoration: underline;
 }
 
+.akun-convert {
+  margin-top: 18px;
+  padding: 18px;
+  border: 1px solid #cfe3f4;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #f7fbff, #eef6fc);
+}
+
+.akun-convert-id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border: 1px dashed #c6dced;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.akun-convert-id b {
+  font-size: 14px;
+}
+
+.akun-convert-id span:not(.badge) {
+  color: #637a90;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 900px) {
   #page-akun .stats {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1117,7 +1148,17 @@ body:not(.aplikasi) .greeting-more.is-open .greeting-more-icon {
 
 @media (max-width: 720px) {
   #page-akun .stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  #page-akun .stat {
+    min-height: 84px;
+    padding: 10px 9px;
+  }
+
+  #page-akun .stat strong {
+    font-size: 21px;
   }
 
   .akun-table-wrap {
@@ -1179,7 +1220,50 @@ body:not(.aplikasi) .greeting-more.is-open .greeting-more-icon {
   }
 
   .akun-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
     min-width: 0;
+  }
+
+  .akun-actions .btn {
+    width: 100%;
+    min-width: 0;
+    white-space: normal;
+    line-height: 1.25;
+    padding: 8px;
+  }
+
+  .akun-table td[data-label="Aksi"] {
+    display: block;
+    padding-top: 10px;
+  }
+
+  .akun-table td[data-label="Aksi"]::before {
+    display: block;
+    flex: none;
+    padding: 0 0 7px;
+  }
+
+  .akun-table td[data-label="Aksi"] > .akun-actions {
+    flex: none;
+  }
+
+  .akun-convert {
+    padding: 14px 12px;
+  }
+
+  .akun-convert .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .akun-convert .field.full {
+    grid-column: auto;
+  }
+
+  .akun-convert .btn-row .btn {
+    flex: 1 1 100%;
   }
 
   .akun-detail-grid {

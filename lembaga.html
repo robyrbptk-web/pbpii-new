@@ -91,6 +91,8 @@
     .field.full{grid-column:1/-1}
     .hint{font-size:11px;color:var(--muted);margin-top:4px;line-height:1.5}
     .btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+    .checkline{display:flex;align-items:center;gap:9px;min-height:44px;font-weight:700;cursor:pointer}
+    .checkline input{width:18px;height:18px;min-height:0;flex:0 0 auto;accent-color:var(--blue)}
     .message{display:none;margin-bottom:14px;padding:11px 14px;border-radius:9px;font-size:12.5px;overflow-wrap:anywhere}
     .message.show{display:block}
     .message.ok{background:#eaf7ed;color:#17622d;border:1px solid #cce8d2}
@@ -400,7 +402,7 @@
   </style>
   <link rel="stylesheet" href="/design.css">
   <link rel="stylesheet" href="/captcha.css">
-  <link rel="stylesheet" href="/theme-unified.css?v=2026-11-27.10">
+  <link rel="stylesheet" href="/theme-unified.css?v=2026-11-28.2">
   </head>
 <body>
   <div id="authView" class="auth-wrap">
@@ -738,6 +740,56 @@
             <div class="list-head"><h2>Kegiatan terbaru bawahan</h2></div>
             <div class="item-list" id="networkActivityList"><div class="empty">Belum ada kegiatan dari bawahan.</div></div>
           </div>
+          <div class="panel" id="convertPanel" hidden>
+            <div class="list-head"><h2>Ubah akun kader menjadi lembaga</h2></div>
+            <p class="intro">Gunakan bila pendaftar lembaga keliru membuat akun kader. Akun akan dipindahkan menjadi lembaga dengan email yang sama, lalu pengelola lembaga masuk melalui halaman masuk lembaga.</p>
+            <form id="convertForm">
+              <div class="grid2">
+                <div class="field full">
+                  <label class="lbl" for="convertKader">Akun kader *</label>
+                  <select id="convertKader" required></select>
+                  <div class="hint" id="convertKaderHint"></div>
+                </div>
+                <div class="field">
+                  <label class="lbl" for="convertJenjang">Jenjang lembaga *</label>
+                  <select id="convertJenjang" required>
+                    <option value="PW">PW — Provinsi</option>
+                    <option value="PD">PD — Kota/Kabupaten</option>
+                    <option value="PK">PK — Kecamatan</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label class="lbl" for="convertProvince">Provinsi *</label>
+                  <select id="convertProvince" required><option value="">Pilih provinsi…</option></select>
+                </div>
+                <div class="field" id="convertDistrictField">
+                  <label class="lbl" for="convertDistrict">Kota / kabupaten *</label>
+                  <input id="convertDistrict" maxlength="120" placeholder="Contoh: Kota Pontianak">
+                </div>
+                <div class="field" id="convertSubdistrictField" hidden>
+                  <label class="lbl" for="convertSubdistrict">Kecamatan *</label>
+                  <input id="convertSubdistrict" maxlength="120" placeholder="Contoh: Pontianak Kota">
+                </div>
+                <div class="field">
+                  <label class="lbl" for="convertPhone">Telepon lembaga</label>
+                  <input id="convertPhone" maxlength="40" placeholder="Opsional">
+                </div>
+                <div class="field">
+                  <label class="lbl" for="convertPassword">Kata sandi</label>
+                  <input id="convertPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Minimal 8 karakter">
+                  <div class="hint" id="convertPasswordHint">Kosongkan untuk memakai kata sandi kader yang sudah ada.</div>
+                </div>
+                <div class="field full">
+                  <label class="lbl" for="convertNote">Catatan konversi</label>
+                  <textarea id="convertNote" rows="2" maxlength="500" placeholder="Alasan atau keterangan tambahan"></textarea>
+                </div>
+                <div class="field full">
+                  <label class="checkline"><input type="checkbox" id="convertVerify"> Langsung verifikasi lembaga setelah dikonversi</label>
+                </div>
+              </div>
+              <div class="btn-row"><button class="btn primary" type="submit" id="convertSubmit">Ubah menjadi lembaga</button></div>
+            </form>
+          </div>
         </section>
 
         <section id="page-profil" class="hidden">
@@ -1014,6 +1066,7 @@
       renderForms();
       renderLetters();
       renderNetwork();
+      renderConversion();
       renderProfile();
       if (!keepPage) setPage('ringkasan');
     }
@@ -2201,6 +2254,114 @@
         toast(error.message);
       }
     }
+
+    // ------------------------------------------------- konversi akun kader
+
+    function sinkronKonversi() {
+      const jenjang = $('convertJenjang').value;
+      const butuhDistrict = jenjang === 'PD' || jenjang === 'PK';
+      const butuhSubdistrict = jenjang === 'PK';
+      $('convertDistrictField').hidden = !butuhDistrict;
+      $('convertSubdistrictField').hidden = !butuhSubdistrict;
+      $('convertDistrict').required = butuhDistrict;
+      $('convertSubdistrict').required = butuhSubdistrict;
+    }
+
+    function kaderKonversiTerpilih() {
+      const data = state && state.conversion ? state.conversion : {};
+      const id = $('convertKader').value;
+      return (data.kaders || []).find((kader) => kader.id === id) || null;
+    }
+
+    function perbaruiHintKonversi() {
+      const kader = kaderKonversiTerpilih();
+      const hint = $('convertKaderHint');
+      const password = $('convertPassword');
+      if (!kader) {
+        hint.textContent = 'Pilih akun kader yang seharusnya terdaftar sebagai lembaga.';
+        password.required = false;
+        $('convertPasswordHint').textContent = 'Kosongkan untuk memakai kata sandi kader yang sudah ada.';
+        return;
+      }
+      hint.textContent = kader.email + (kader.hasPassword
+        ? ' · kata sandi kader sudah tersedia.'
+        : ' · akun ini hanya memakai Google.');
+      password.required = !kader.hasPassword;
+      $('convertPasswordHint').textContent = kader.hasPassword
+        ? 'Kosongkan untuk memakai kata sandi kader yang sudah ada, atau isi untuk menggantinya.'
+        : 'Akun ini hanya memakai Google, jadi kata sandi baru wajib diisi agar bisa masuk ke dasbor lembaga.';
+    }
+
+    function renderConversion() {
+      const data = state && state.conversion ? state.conversion : {};
+      const panel = $('convertPanel');
+      panel.hidden = !data.canConvert;
+      if (!data.canConvert) return;
+
+      const pilih = $('convertKader');
+      const sebelumnya = pilih.value;
+      pilih.innerHTML = '<option value="">Pilih akun kader…</option>' +
+        (data.kaders || []).map((kader) =>
+          '<option value="' + esc(kader.id) + '">' + esc(kader.name) + ' — ' + esc(kader.email) + '</option>'
+        ).join('');
+      if (sebelumnya && (data.kaders || []).some((kader) => kader.id === sebelumnya)) {
+        pilih.value = sebelumnya;
+      }
+
+      const provinsi = $('convertProvince');
+      const provinsiSebelumnya = provinsi.value;
+      provinsi.innerHTML = '<option value="">Pilih provinsi…</option>' +
+        (data.provinces || []).map((nama) =>
+          '<option value="' + esc(nama) + '">' + esc(nama) + '</option>'
+        ).join('');
+      if (provinsiSebelumnya) provinsi.value = provinsiSebelumnya;
+
+      sinkronKonversi();
+      perbaruiHintKonversi();
+    }
+
+    $('convertJenjang').addEventListener('change', sinkronKonversi);
+    $('convertKader').addEventListener('change', perbaruiHintKonversi);
+
+    $('convertForm').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const kader = kaderKonversiTerpilih();
+      if (!kader) {
+        toast('Pilih akun kader yang akan diubah menjadi lembaga.');
+        return;
+      }
+      const password = $('convertPassword').value;
+      if (!kader.hasPassword && password.length < 8) {
+        toast('Akun kader ini hanya memakai Google. Isi kata sandi baru minimal 8 karakter.');
+        return;
+      }
+      const button = $('convertSubmit');
+      button.disabled = true;
+      button.textContent = 'Memproses…';
+      try {
+        const hasil = await api('orgConvertKader', {
+          id: kader.id,
+          jenjang: $('convertJenjang').value,
+          province: $('convertProvince').value,
+          district: $('convertDistrict').value.trim(),
+          subdistrict: $('convertSubdistrict').value.trim(),
+          phone: $('convertPhone').value.trim(),
+          note: $('convertNote').value.trim(),
+          password: password,
+          verify: $('convertVerify').checked
+        });
+        await loadData();
+        $('convertForm').reset();
+        renderConversion();
+        toast('Akun ' + kader.name + ' sekarang menjadi ' + hasil.org.name + '.' +
+          (hasil.usedExistingPassword ? ' Kata sandi lama tetap berlaku.' : ' Kata sandi baru sudah disimpan.'));
+      } catch (error) {
+        toast(error.message);
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Ubah menjadi lembaga';
+      }
+    });
 
     // ----------------------------------------------------------------- profil
 

@@ -313,10 +313,47 @@
         .stat,.item,.primary{transition:none}
         .stat:hover,.item:hover,.primary:hover{transform:none}
       }
+      /* Bar bawah ponsel: seluruh menu berada dalam satu baris yang dapat
+         digeser. Sebelumnya pembungkus <nav> ikut menjadi kolom grid sehingga
+         Sembilan tab tersusun 3x3 dan menutupi hampir separuh layar. */
+      @media(max-width:850px){
+        .layout aside.app-side{
+          display:flex;
+          flex-wrap:nowrap;
+          align-items:stretch;
+          gap:2px;
+          overflow-x:auto;
+          overflow-y:hidden;
+          overscroll-behavior-x:contain;
+          scrollbar-width:none;
+          scroll-padding-inline:6px;
+          padding:6px 6px calc(6px + env(safe-area-inset-bottom));
+        }
+        .layout aside.app-side::-webkit-scrollbar{display:none}
+        .layout aside.app-side .app-brand{display:none}
+        .layout aside.app-side nav{display:contents}
+        .layout aside.app-side .app-tab{
+          flex:0 0 auto;
+          width:76px;
+          min-width:64px;
+          min-height:54px;
+          margin:0;
+          padding:6px 4px;
+          border-radius:11px;
+        }
+        .layout aside.app-side .app-tab>span:not(.app-tab-icon){
+          min-width:0;
+          max-width:100%;
+          overflow:hidden;
+          text-overflow:ellipsis;
+          white-space:nowrap;
+        }
+        main{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+      }
   </style>
   <link rel="stylesheet" href="/design.css">
   <link rel="stylesheet" href="/redesign.css">
-  <link rel="stylesheet" href="/theme-unified.css?v=2026-11-27.10">
+  <link rel="stylesheet" href="/theme-unified.css?v=2026-11-28.2">
   </head>
 <body>
   <header class="topbar">
@@ -616,6 +653,7 @@
             </table>
           </div>
           <div class="akun-detail hidden" id="akunDetail" aria-live="polite"></div>
+          <div class="akun-convert hidden" id="akunConvert" aria-live="polite"></div>
         </div>
       </section>
 
@@ -1076,6 +1114,18 @@
       document.querySelectorAll('.app-tab[data-page]').forEach(el =>
         el.classList.toggle('active', el.dataset.page === name)
       );
+      const aktif = document.querySelector('.app-tab[data-page="' + name + '"]');
+      const side = aktif ? aktif.closest('aside') : null;
+      if (aktif && side && side.scrollWidth > side.clientWidth + 1) {
+        const kotakSide = side.getBoundingClientRect();
+        const kotakTab = aktif.getBoundingClientRect();
+        const geser = kotakTab.left - kotakSide.left -
+          (kotakSide.width - kotakTab.width) / 2;
+        side.scrollTo({
+          left: Math.max(0, side.scrollLeft + geser),
+          behavior: 'auto'
+        });
+      }
       if (name === 'lembaga') loadOrgs();
       if (name === 'akun') loadAccounts();
       if (name === 'resmi') loadFakta();
@@ -1818,6 +1868,8 @@
     let akunFilter = 'all';
     let akunQuery = '';
     let akunCounts = {total:0, kader:0, lembaga:0, verified:0, blocked:0};
+    let akunProvinces = [];
+    let akunJenjang = ['PW', 'PD', 'PK'];
 
     const AKUN_URUTAN = [
       'kind', 'id', 'name', 'email', 'username', 'jenjang', 'orgId', 'parentId',
@@ -1889,6 +1941,8 @@
 
     function tampilkanAkunDetail(item) {
       const panel = $('akunDetail');
+      $('akunConvert').classList.add('hidden');
+      $('akunConvert').innerHTML = '';
       const kunci = AKUN_URUTAN
         .filter(key => Object.prototype.hasOwnProperty.call(item, key))
         .concat(Object.keys(item).filter(key => AKUN_URUTAN.indexOf(key) < 0));
@@ -1905,6 +1959,107 @@
         panel.classList.add('hidden');
         panel.innerHTML = '';
       };
+      panel.scrollIntoView({
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        block: 'nearest'
+      });
+    }
+
+    function tutupKonversiAkun() {
+      const panel = $('akunConvert');
+      panel.classList.add('hidden');
+      panel.innerHTML = '';
+    }
+
+    function bukaKonversiAkun(item) {
+      const panel = $('akunConvert');
+      $('akunDetail').classList.add('hidden');
+      $('akunDetail').innerHTML = '';
+      const provinsi = akunProvinces.length
+        ? akunProvinces.map(nama => '<option value="' + escapeHTML(nama) + '">' + escapeHTML(nama) + '</option>').join('')
+        : '<option value="">Provinsi belum dimuat</option>';
+      const jenjang = akunJenjang.map(nilai =>
+        '<option value="' + escapeHTML(nilai) + '">' + escapeHTML(nilai) + '</option>'
+      ).join('');
+      panel.innerHTML =
+        '<div class="akun-detail-head"><div><h3>Jadikan lembaga</h3>' +
+        '<p class="hint">Akun kader akan dipindahkan menjadi akun lembaga dengan email yang sama. ' +
+        'Kata sandi lama tetap berlaku bila ada; akun Google-only wajib diberi kata sandi baru.</p></div>' +
+        '<button class="btn secondary" type="button" id="akunConvertClose">Tutup</button></div>' +
+        '<div class="akun-convert-id"><b>' + escapeHTML(item.name || 'Kader tanpa nama') + '</b>' +
+        '<span>' + escapeHTML(item.email || 'Tanpa email') + '</span>' +
+        '<span class="badge ' + (item.hasPassword ? 'published' : 'draft') + '">' +
+        (item.hasPassword ? 'Kata sandi tersedia' : 'Perlu kata sandi baru') + '</span></div>' +
+        '<form id="akunConvertForm">' +
+        '<div class="form-grid">' +
+        '<div class="field"><label for="konversiJenjang">Jenjang lembaga *</label>' +
+        '<select id="konversiJenjang" required>' + jenjang + '</select></div>' +
+        '<div class="field"><label for="konversiProvince">Provinsi *</label>' +
+        '<select id="konversiProvince" required><option value="">Pilih provinsi…</option>' + provinsi + '</select></div>' +
+        '<div class="field" id="konversiDistrictField"><label for="konversiDistrict">Kota / kabupaten *</label>' +
+        '<input id="konversiDistrict" maxlength="120" placeholder="Contoh: Kota Pontianak"></div>' +
+        '<div class="field" id="konversiSubdistrictField" hidden><label for="konversiSubdistrict">Kecamatan *</label>' +
+        '<input id="konversiSubdistrict" maxlength="120" placeholder="Contoh: Pontianak Kota"></div>' +
+        '<div class="field"><label for="konversiPhone">Telepon lembaga</label>' +
+        '<input id="konversiPhone" maxlength="40" placeholder="Opsional"></div>' +
+        '<div class="field"><label for="konversiPassword">' +
+        (item.hasPassword ? 'Kata sandi (kosongkan untuk memakai yang lama)' : 'Kata sandi baru *') +
+        '</label><input id="konversiPassword" type="password" autocomplete="new-password" minlength="8" ' +
+        (item.hasPassword ? '' : 'required') + ' placeholder="Minimal 8 karakter">' +
+        '<div class="hint">' + (item.hasPassword
+          ? 'Isi hanya jika kata sandi ingin diganti.'
+          : 'Akun ini hanya memakai Google, jadi kata sandi baru diperlukan untuk masuk ke dasbor lembaga.') +
+        '</div></div>' +
+        '<div class="field full"><label for="konversiNote">Catatan konversi</label>' +
+        '<textarea id="konversiNote" rows="2" maxlength="500" placeholder="Alasan atau keterangan tambahan"></textarea></div>' +
+        '<div class="field full"><label class="checkline"><input type="checkbox" id="konversiVerify"> ' +
+        'Langsung verifikasi lembaga setelah dikonversi</label></div>' +
+        '</div>' +
+        '<div class="btn-row"><button class="btn primary" type="submit" id="konversiSubmit">Ubah menjadi lembaga</button>' +
+        '<button class="btn secondary" type="button" id="konversiBatal">Batal</button></div>' +
+        '</form>';
+      panel.classList.remove('hidden');
+
+      const sinkronJenjang = () => {
+        const nilai = $('konversiJenjang').value;
+        const butuhDistrict = nilai === 'PD' || nilai === 'PK';
+        const butuhSubdistrict = nilai === 'PK';
+        $('konversiDistrictField').hidden = !butuhDistrict;
+        $('konversiSubdistrictField').hidden = !butuhSubdistrict;
+        $('konversiDistrict').required = butuhDistrict;
+        $('konversiSubdistrict').required = butuhSubdistrict;
+      };
+      $('konversiJenjang').addEventListener('change', sinkronJenjang);
+      sinkronJenjang();
+      $('akunConvertClose').onclick = tutupKonversiAkun;
+      $('konversiBatal').onclick = tutupKonversiAkun;
+      $('akunConvertForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        const tombol = $('konversiSubmit');
+        tombol.disabled = true;
+        tombol.textContent = 'Memproses…';
+        try {
+          const hasil = await api('adminAccountToOrg', {
+            id: item.id,
+            jenjang: $('konversiJenjang').value,
+            province: $('konversiProvince').value,
+            district: $('konversiDistrict').value.trim(),
+            subdistrict: $('konversiSubdistrict').value.trim(),
+            phone: $('konversiPhone').value.trim(),
+            note: $('konversiNote').value.trim(),
+            password: $('konversiPassword').value,
+            verify: $('konversiVerify').checked
+          });
+          tutupKonversiAkun();
+          await loadAccounts();
+          notify('Akun ' + item.name + ' sekarang menjadi ' + hasil.org.name + '.' +
+            (hasil.usedExistingPassword ? ' Kata sandi lama tetap berlaku.' : ' Kata sandi baru sudah disimpan.'));
+        } catch (e) {
+          notify(e.message, 'err');
+          tombol.disabled = false;
+          tombol.textContent = 'Ubah menjadi lembaga';
+        }
+      });
       panel.scrollIntoView({
         behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
         block: 'nearest'
@@ -1930,7 +2085,10 @@
         ? String(baris.length) : baris.length + '/' + akun.length;
 
       $('akunList').innerHTML = baris.map(item => {
-        const aksi = akunTombol('detail', item, 'Detail') + (item.protected
+        const bisaKonversi = item.kind === 'kader' && !item.protected;
+        const aksi = akunTombol('detail', item, 'Detail') +
+          (bisaKonversi ? akunTombol('convert', item, 'Jadikan lembaga', 'secondary akun-convert') : '') +
+          (item.protected
           ? '<span class="badge akun-locked">DIKUNCI</span>'
           : akunTombol('verify', item,
               item.verified
@@ -1959,6 +2117,8 @@
         const data = await api('adminAccounts');
         akun = data.accounts || [];
         akunCounts = data.counts || akunCounts;
+        akunProvinces = Array.isArray(data.provinces) ? data.provinces : akunProvinces;
+        akunJenjang = Array.isArray(data.jenjang) ? data.jenjang : akunJenjang;
         renderAccounts();
         if (showNotice) notify('Daftar akun berhasil dimuat ulang.');
       } catch (e) {
@@ -1998,13 +2158,15 @@
       const button = event.target.closest('[data-akun-kind]');
       if (!button) return;
       const kind = button.dataset.akunKind;
-      const id = button.dataset.akunId || button.dataset.akunDetail || button.dataset.akunVerify ||
-        button.dataset.akunBlock || button.dataset.akunDelete;
+      const id = button.dataset.akunId || button.dataset.akunDetail || button.dataset.akunConvert ||
+        button.dataset.akunVerify || button.dataset.akunBlock || button.dataset.akunDelete;
       const item = akun.find(entry => entry.kind === kind && String(entry.id) === String(id));
       if (!item) return;
 
       if (button.hasAttribute('data-akun-detail')) {
         tampilkanAkunDetail(item);
+      } else if (button.hasAttribute('data-akun-convert')) {
+        bukaKonversiAkun(item);
       } else if (button.hasAttribute('data-akun-verify')) {
         const next = !item.verified;
         jalankanAksiAkun('adminAccountVerify', {kind:item.kind, id:item.id, verified:next},

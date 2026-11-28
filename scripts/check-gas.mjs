@@ -898,6 +898,7 @@ seed('Sessions', [
   { token: 'ses-panjang', kind: 'kader', subject: 'kader-panjang', createdAt: `${today}T07:00:00.000Z`, expiresAt: sesiBerlaku },
   { token: 'ses-pd', kind: 'org', subject: 'pd-pontianak', createdAt: `${today}T07:00:00.000Z`, expiresAt: sesiBerlaku },
   { token: 'ses-poltek', kind: 'org', subject: 'pk-poltek', createdAt: `${today}T07:00:00.000Z`, expiresAt: sesiBerlaku },
+  { token: 'ses-pb', kind: 'org', subject: 'pb-pii', createdAt: `${today}T07:00:00.000Z`, expiresAt: sesiBerlaku },
   { token: 'ses-admin', kind: 'admin', subject: 'admin', createdAt: `${today}T07:00:00.000Z`, expiresAt: sesiBerlaku },
   { token: 'ses-kedaluwarsa', kind: 'kader', subject: 'kader-rozak', createdAt: `${ancient}T07:00:00.000Z`, expiresAt: `${ancient}T07:00:00.000Z` }
 ]);
@@ -3385,6 +3386,93 @@ check('akun kader dapat dihapus', hapusUji.data.deleted, true);
 check('akun yang dihapus tidak muncul lagi',
   request({ action: 'adminAccounts', token: 'ses-admin' }).data.accounts
     .some((item) => item.id === idAkunUji), false);
+
+/* ------------------------------------------- konversi kader menjadi lembaga */
+
+const kaderKonversi = request({
+  action: 'kaderRegister', email: 'konversi@example.com', name: 'Kader Konversi',
+  password: 'sandikonversi', ip: '198.51.100.80'
+});
+check('kader untuk uji konversi dibuat', kaderKonversi.ok, true);
+
+const konversiGoogle = request({
+  action: 'adminAccountToOrg', token: 'ses-admin', id: 'kader-rozak',
+  jenjang: 'PK', province: 'Kalimantan Barat', district: 'Kota Pontianak',
+  subdistrict: 'Pontianak Kota', ip: '198.51.100.81'
+});
+check('konversi akun Google-only tanpa kata sandi baru ditolak',
+  /kata sandi baru wajib/i.test(konversiGoogle.error || ''), true);
+
+const konversiAdmin = request({
+  action: 'adminAccountToOrg', token: 'ses-admin', id: kaderKonversi.data.kader.id,
+  jenjang: 'PK', province: 'Kalimantan Barat', district: 'Kota Pontianak',
+  subdistrict: 'Pontianak Kota', phone: '08123456789', verify: true, ip: '198.51.100.82'
+});
+check('admin dapat mengubah akun kader menjadi lembaga', konversiAdmin.ok, true);
+check('lembaga hasil konversi memakai email dan induk yang benar', [
+  konversiAdmin.data.org.email,
+  konversiAdmin.data.org.parentId,
+  konversiAdmin.data.org.status
+], ['konversi@example.com', 'pd-pontianak', 'verified']);
+check('kata sandi lama dipakai ulang saat konversi',
+  konversiAdmin.data.usedExistingPassword, true);
+check('baris kader hilang setelah dikonversi',
+  request({ action: 'adminAccounts', token: 'ses-admin' }).data.accounts
+    .some((item) => item.kind === 'kader' && item.id === kaderKonversi.data.kader.id), false);
+check('sesi kader lama gugur setelah konversi',
+  request({ action: 'whoami', token: kaderKonversi.data.token }).data.role, 'tamu');
+check('lembaga hasil konversi dapat masuk dengan kata sandi lama',
+  request({ action: 'orgLogin', email: 'konversi@example.com', password: 'sandikonversi', ip: '198.51.100.83' }).ok, true);
+check('lembaga hasil konversi dapat masuk lewat SSO',
+  request({ action: 'ssoLogin', email: 'konversi@example.com', password: 'sandikonversi', ip: '198.51.100.84' }).data.role, 'org');
+
+const kaderDuplikat = request({
+  action: 'kaderRegister', email: 'konversi-duplikat@example.com', name: 'Kader Duplikat',
+  password: 'sandiduplikat', ip: '198.51.100.85'
+});
+const konversiDuplikat = request({
+  action: 'adminAccountToOrg', token: 'ses-admin', id: kaderDuplikat.data.kader.id,
+  jenjang: 'PK', province: 'Kalimantan Barat', district: 'Kota Pontianak',
+  subdistrict: 'Pontianak Kota', ip: '198.51.100.86'
+});
+check('wilayah yang sudah terdaftar tidak bisa dikonversi ganda',
+  /sudah terdaftar atau sedang menunggu/i.test(konversiDuplikat.error || ''), true);
+
+const kaderPb = request({
+  action: 'kaderRegister', email: 'konversi-pb@example.com', name: 'Kader Konversi PB',
+  password: 'sandipbkonversi', ip: '198.51.100.87'
+});
+const konversiBukanPb = request({
+  action: 'orgConvertKader', token: 'ses-pd', id: kaderPb.data.kader.id,
+  jenjang: 'PK', province: 'Kalimantan Barat', district: 'Kota Pontianak',
+  subdistrict: 'Pontianak Selatan', ip: '198.51.100.88'
+});
+check('hanya akun resmi PB yang boleh mengonversi lewat dasbor lembaga',
+  /hanya akun resmi pb pii/i.test(konversiBukanPb.error || ''), true);
+check('daftar konversi tersedia untuk PB',
+  gas.orgData_({ id: 'pb-pii' }).conversion.canConvert, true);
+check('daftar konversi tidak tersedia untuk PD',
+  gas.orgData_({ id: 'pd-pontianak' }).conversion.canConvert, false);
+const konversiPb = request({
+  action: 'orgConvertKader', token: 'ses-pb', id: kaderPb.data.kader.id,
+  jenjang: 'PK', province: 'Kalimantan Barat', district: 'Kota Pontianak',
+  subdistrict: 'Pontianak Selatan', verify: true, ip: '198.51.100.89'
+});
+check('akun resmi PB dapat mengubah kader menjadi lembaga', konversiPb.ok, true);
+check('verifikasi otomatis mencatat PB sebagai pemverifikasi', [
+  konversiPb.data.org.status, konversiPb.data.org.verifiedBy
+], ['verified', 'PB PII']);
+check('akun admin pengurus tetap dilindungi dari konversi',
+  /pengurus/i.test(String(request({
+    action: 'adminAccountToOrg', token: 'ses-admin', id: kaderPengurus.id,
+    jenjang: 'PK', province: 'Kalimantan Barat', district: 'Kota Pontianak',
+    subdistrict: 'Pontianak Timur', ip: '198.51.100.90'
+  }).error || '')), true);
+check('konversi menolak token bukan admin', request({
+  action: 'adminAccountToOrg', token: 'ses-tidak-ada', id: kaderDuplikat.data.kader.id,
+  jenjang: 'PK', province: 'Kalimantan Barat', district: 'Kota Pontianak',
+  subdistrict: 'Pontianak Utara', ip: '198.51.100.91'
+}).ok, false);
 
 const failed = checks.filter((item) => !item.ok);
 checks.forEach((item) => {
