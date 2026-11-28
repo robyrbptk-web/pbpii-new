@@ -10,7 +10,7 @@
  * 4. Deploy sebagai Web App, execute as Me, access Anyone.
  * 5. Cek versi yang sedang melayani lewat doGet atau action "health".
  */
-const BACKEND_VERSION = '2026-11-28.1';
+const BACKEND_VERSION = '2026-11-28.2';
 
 const APP = {
   SHEET_ARTICLES: 'Articles',
@@ -132,6 +132,51 @@ function akunBlocked_(kind, id) {
 
 function akunVerifiedFlag_(kind, id) {
   return akunStatusFor_(kind, id).verified === true;
+}
+
+/**
+ * Status verified final: lembaga memakai kolom status yang sudah ada atau
+ * penanda di props; kader hanya memakai penanda di props. Fungsi ini dipakai
+ * semua payload publik supaya centang biru tidak pernah ditebak dari jenis
+ * akun.
+ */
+function akunTerverifikasi_(kind, row) {
+  if (!row) return false;
+  return kind === 'org'
+    ? String(row.status) === 'verified' || akunVerifiedFlag_('org', row.id)
+    : akunVerifiedFlag_('kader', row.id);
+}
+
+/**
+ * googleSub lembaga hasil konversi disimpan di props yang sama dengan status
+ * akun. Orgs sengaja tidak mendapat kolom baru, jadi jalur login Google tidak
+ * boleh membaca `row.googleSub` saja.
+ */
+function akunGoogleSub_(kind, row) {
+  const langsung = String((row && row.googleSub) || '');
+  if (langsung) return langsung;
+  return kind === 'org' ? String(akunStatusFor_('org', row && row.id).googleSub || '') : '';
+}
+
+function orgGoogleSub_(id) {
+  return String(akunStatusFor_('org', id).googleSub || '');
+}
+
+/**
+ * Cari lembaga yang googleSub-nya cocok. Jika tidak ada, kembalikan lembaga
+ * dengan email yang sama untuk diperiksa pemanggil: email saja tidak cukup
+ * untuk membenarkan login Google.
+ */
+function cariOrgDariGoogle_(orgs, sub, email) {
+  let berdasarkanEmail = null;
+  for (let i = 0; i < orgs.length; i++) {
+    const org = orgs[i];
+    if (sub && orgGoogleSub_(org.id) === sub) return org;
+    if (email && String(org.email || '').toLowerCase() === email && !berdasarkanEmail) {
+      berdasarkanEmail = org;
+    }
+  }
+  return berdasarkanEmail;
 }
 
 function akunStatusUbah_(kind, id, perubahan) {
@@ -1847,18 +1892,15 @@ function akunTampil_(kind, row) {
     aman[key] = row[key];
   });
   const status = akunStatusFor_(kind, row && row.id);
-  const verified = kind === 'org'
-    ? String(row && row.status) === 'verified' || status.verified === true
-    : status.verified === true;
   return Object.assign(aman, {
     kind: kind,
-    verified: verified,
+    verified: akunTerverifikasi_(kind, row),
     verifiedBy: status.verifiedBy || (kind === 'org' ? String(row && row.verifiedBy || '') : ''),
     verifiedAt: status.verifiedAt || (kind === 'org' ? String(row && row.verifiedAt || '') : ''),
     blocked: status.blocked === true,
     protected: akunProtected_(kind, row),
     hasPassword: Boolean(row && row.passwordHash),
-    googleLinked: Boolean(row && row.googleSub)
+    googleLinked: Boolean(akunGoogleSub_(kind, row))
   });
 }
 
@@ -1945,8 +1987,9 @@ function adminAccountDelete_(body) {
  * Pendaftar lembaga kadang memilih jenis akun kader. Konversi ini memindahkan
  * baris Kaders menjadi baris Orgs dengan email yang sama, mempertahankan ID
  * selama belum dipakai lembaga lain, lalu memutus sesi kader lama. Kata sandi
- * yang sudah ada dipakai ulang; akun Google-only wajib diberi kata sandi baru
- * karena login lembaga selalu memeriksa passwordHash/passwordSalt.
+ * yang sudah ada dipakai ulang. Admin tidak pernah memasukkan atau membuat
+ * kata sandi: untuk akun Google-only, googleSub dipindah ke props lembaga agar
+ * pemiliknya tetap bisa masuk lewat tombol Masuk dengan Google.
  */
 function akunKaderKeLembaga_(body, actorLabel) {
   const lock = LockService.getScriptLock();
@@ -1994,18 +2037,20 @@ function akunKaderKeLembaga_(body, actorLabel) {
       throw new Error('Lembaga dengan wilayah tersebut sudah terdaftar atau sedang menunggu verifikasi.');
     }
 
-    const password = String(body.password || '');
-    let passwordHash = String(kader.passwordHash || '');
-    let passwordSalt = String(kader.passwordSalt || '');
-    let usedExistingPassword = false;
-    if (password) {
-      if (password.length < 8) throw new Error('Kata sandi minimal 8 karakter.');
-      passwordSalt = Utilities.getUuid();
-      passwordHash = hashPassword_(password, passwordSalt);
-    } else if (passwordHash && passwordSalt) {
-      usedExistingPassword = true;
-    } else {
-      throw new Error('Kata sandi baru wajib diisi karena akun kader ini hanya memakai Google.');
+    const passwordHash = String(kader.passwordHash || '');
+    const passwordSalt = String(kader.passwordSalt || '');
+    const usedExistingPassword = Boolean(passwordHash && passwordSalt);
+    const googleSub = String(kader.googleSub || '');
+    if (googleSub) {
+      const dipakaiKader = rows_(APP.SHEET_KADERS).some(function (item) {
+        return String(item.id) !== String(kader.id) && String(item.googleSub || '') === googleSub;
+      });
+      const dipakaiOrg = orgs.some(function (item) {
+        return orgGoogleSub_(item.id) === googleSub;
+      });
+      if (dipakaiKader || dipakaiOrg) {
+        throw new Error('Identitas Google akun ini sudah tertaut ke akun lain.');
+      }
     }
 
     const now = new Date().toISOString();
@@ -2028,7 +2073,14 @@ function akunKaderKeLembaga_(body, actorLabel) {
     const wasBlocked = akunBlocked_('kader', kader.id);
     deleteRowById_(APP.SHEET_KADERS, kader.id);
     akunStatusHapus_('kader', kader.id);
-    if (wasBlocked) akunStatusUbah_('org', orgId, { blocked: true });
+    const statusOrg = {
+      verified: verify,
+      verifiedBy: verify ? actorLabel : '',
+      verifiedAt: verify ? now : ''
+    };
+    if (googleSub) statusOrg.googleSub = googleSub;
+    if (wasBlocked) statusOrg.blocked = true;
+    akunStatusUbah_('org', orgId, statusOrg);
     dropSessions_(function (session) {
       return String(session[1]) === 'kader' && String(session[2]) === String(kader.id);
     });
@@ -2041,6 +2093,8 @@ function akunKaderKeLembaga_(body, actorLabel) {
       kaderId: String(kader.id),
       org: orgView,
       usedExistingPassword: usedExistingPassword,
+      googleLinked: Boolean(googleSub),
+      passwordlessGoogle: !usedExistingPassword && Boolean(googleSub),
       verified: verify
     };
   } finally {
@@ -3097,6 +3151,15 @@ function orgRegister_(body) {
   return { id: id, name: name, status: 'pending', parentName: parent.name };
 }
 
+/** Akun hasil konversi Google-only sengaja tidak punya kata sandi. */
+function assertOrgPasswordLogin_(org) {
+  if (org.passwordHash && org.passwordSalt) return;
+  if (orgGoogleSub_(org.id)) {
+    throw new Error('Akun lembaga ini memakai Google. Silakan masuk lewat tombol Masuk dengan Google.');
+  }
+  throw new Error('Email atau kata sandi salah.');
+}
+
 function orgLogin_(body) {
   const email = String(body.email || '').trim().toLowerCase();
   const identity = clientIp_(body) + ':' + email;
@@ -3106,11 +3169,17 @@ function orgLogin_(body) {
   const password = String(body.password || '');
   const org = orgById_(rows_(APP.SHEET_ORGS), null, email);
 
-  if (!org || !org.passwordHash || !org.passwordSalt) {
+  if (!org) {
     noteLoginFailure_('org-login', identity);
     throw new Error('Email atau kata sandi salah.');
   }
   assertAkunAktif_('org', org);
+  try {
+    assertOrgPasswordLogin_(org);
+  } catch (error) {
+    noteLoginFailure_('org-login', identity);
+    throw error;
+  }
   if (hashPassword_(password, org.passwordSalt) !== String(org.passwordHash)) {
     noteLoginFailure_('org-login', identity);
     throw new Error('Email atau kata sandi salah.');
@@ -4356,6 +4425,7 @@ function orgSelf_(org) {
   slim.email = org.email || '';
   slim.note = org.note || '';
   slim.lastLoginAt = org.lastLoginAt || '';
+  slim.verified = akunTerverifikasi_('org', org);
   return slim;
 }
 
@@ -6532,8 +6602,42 @@ function kaderLogin_(body) {
   let row = null;
   rows.forEach(function (item) {
     if (sub && String(item.googleSub) === sub) row = item;
-    else if (!row && String(item.email || '').toLowerCase() === email) row = item;
   });
+
+  /* Lembaga hasil konversi Google-only tidak punya baris Kaders lagi. Cari
+     googleSub-nya lebih dulu supaya pemilik akun tetap masuk lewat pintu yang
+     sama, dengan sesi lembaga — bukan sesi kader baru. */
+  const orgs = rows_(APP.SHEET_ORGS);
+  if (!row && sub) {
+    const lembagaGoogle = orgs.filter(function (item) {
+      return orgGoogleSub_(item.id) === sub;
+    })[0];
+    if (lembagaGoogle) {
+      assertAkunAktif_('org', lembagaGoogle);
+      orgSetCell_(APP.SHEET_ORGS, lembagaGoogle.id, 'lastLoginAt', now);
+      const token = sessionPut_('org', lembagaGoogle.id);
+      return {
+        token: token, role: 'org', org: orgSelf_(lembagaGoogle),
+        expiresIn: APP.TOKEN_TTL_SECONDS
+      };
+    }
+  }
+
+  if (!row) {
+    rows.forEach(function (item) {
+      if (!row && String(item.email || '').toLowerCase() === email) row = item;
+    });
+  }
+  if (!row) {
+    const lembaga = cariOrgDariGoogle_(orgs, sub, email);
+    if (lembaga) {
+      noteLoginFailure_('kader-login', identity);
+      if (orgGoogleSub_(lembaga.id)) {
+        throw new Error('Akun lembaga ini tertaut dengan akun Google lain. Hubungi PB PII.');
+      }
+      throw new Error('Akun lembaga ini belum tertaut dengan Google. Masuk memakai kata sandi lembaga.');
+    }
+  }
   if (row) assertAkunAktif_('kader', row);
 
   const name = cleanText_(claims.name).slice(0, 90) || email.split('@')[0];
@@ -6696,7 +6800,12 @@ function ssoLogin_(body) {
   }
 
   const org = orgById_(rows_(APP.SHEET_ORGS), null, email);
-  if (org) assertAkunAktif_('org', org);
+  if (org) {
+    assertAkunAktif_('org', org);
+    if (!org.passwordHash || !org.passwordSalt) {
+      assertOrgPasswordLogin_(org);
+    }
+  }
   if (org && org.passwordHash && org.passwordSalt &&
       hashPassword_(password, org.passwordSalt) === String(org.passwordHash)) {
     clearLoginFailures_('sso-login', identity);
@@ -6853,7 +6962,10 @@ function whoami_(body) {
   const orgId = sessionSubject_(value, 'org');
   if (orgId) {
     const org = orgById_(rows_(APP.SHEET_ORGS), orgId);
-    return { role: 'org', id: orgId, name: cleanText_(org && org.name) || orgId, jenjang: (org && org.jenjang) || '' };
+    return {
+      role: 'org', id: orgId, name: cleanText_(org && org.name) || orgId,
+      jenjang: (org && org.jenjang) || '', verified: akunTerverifikasi_('org', org)
+    };
   }
 
   const kaderId = sessionSubject_(value, 'kader');
@@ -6866,6 +6978,7 @@ function whoami_(body) {
       id: kaderId,
       name: cleanText_(row && row.name) || 'Kader PII',
       picture: picture.startsWith('https://') ? picture : '',
+      verified: akunTerverifikasi_('kader', row),
       moderator: Boolean(peran),
       superadmin: peran === 'superadmin',
       adminRole: peran
@@ -7097,24 +7210,41 @@ function feedPengarangIndex_() {
   rows_(APP.SHEET_KADERS).forEach(function (row) {
     const id = String(row.id || '');
     if (!id) return;
-    index[id] = {
+    const penulis = {
       name: cleanText_(row.name) || 'Kader PII',
       picture: safeUrl_(row.picture),
-      username: cleanText_(row.username).toLowerCase()
+      username: cleanText_(row.username).toLowerCase(),
+      verified: akunTerverifikasi_('kader', row)
+    };
+    index['k:' + id] = penulis;
+    /* Alias lama dipakai ceritaKelompok_; menjaga tautan lama tetap hidup. */
+    index[id] = penulis;
+  });
+  rows_(APP.SHEET_ORGS).forEach(function (row) {
+    const id = String(row.id || '');
+    if (!id) return;
+    index['o:' + id] = {
+      name: cleanText_(row.name) || 'Pengurus PII',
+      picture: '',
+      username: id.toLowerCase(),
+      verified: akunTerverifikasi_('org', row)
     };
   });
   return index;
 }
 
 function feedPenulis_(row, pengarang) {
-  const jenis = String(row.authorKey || '').charAt(0) === 'k' ? 'kader' : 'pengurus';
-  const asli = jenis === 'kader' ? pengarang[String(row.authorId || '')] : null;
+  const kunci = String(row.authorKey || '');
+  const jenis = kunci.charAt(0) === 'k' ? 'kader' : 'pengurus';
+  const prefiks = kunci.charAt(0) === 'k' ? 'k:' : 'o:';
+  const asli = pengarang[prefiks + String(row.authorId || '')] || null;
   return {
     id: String(row.authorId || ''),
     kind: jenis,
     name: (asli && asli.name) || cleanText_(row.authorName) || 'Kader PII',
     picture: (asli && asli.picture) || safeUrl_(row.authorPicture),
     username: (asli && asli.username) || '',
+    verified: Boolean(asli && asli.verified),
     mine: false
   };
 }
@@ -8116,23 +8246,37 @@ function kaderLembagaPilihan_() {
 }
 
 
-function kaderRingkas_(row, jaringan, actorKey) {
+/** Satu bentuk ringkas untuk hasil pencarian kader dan lembaga terverifikasi. */
+function orangRingkas_(kind, row, jaringan, actorKey) {
+  const id = String(row.id);
   return {
-    id: String(row.id),
-    username: cleanText_(row.username).toLowerCase(),
-    nama: cleanText_(row.name) || 'Kader PII',
-    avatar: safeUrl_(row.picture),
+    id: id,
+    kind: kind === 'org' ? 'lembaga' : 'kader',
+    verified: akunTerverifikasi_(kind, row),
+    username: kind === 'org'
+      ? id.toLowerCase()
+      : cleanText_(row.username).toLowerCase(),
+    nama: cleanText_(row.name) || (kind === 'org' ? 'Lembaga PII' : 'Kader PII'),
+    avatar: kind === 'org' ? '' : safeUrl_(row.picture),
     jenjang: cleanText_(row.jenjang),
-    lokasi: cleanText_(row.lokasi).slice(0, KADER_LOKASI_MAX),
-    pengikut: (jaringan && jaringan.pengikut[String(row.id)]) || 0,
-    diikuti: Boolean(actorKey && jaringan && jaringan.pasangan[actorKey + '>' + String(row.id)])
+    lokasi: kind === 'org'
+      ? [row.province, row.district, row.subdistrict].filter(Boolean).join(', ').slice(0, KADER_LOKASI_MAX)
+      : cleanText_(row.lokasi).slice(0, KADER_LOKASI_MAX),
+    pengikut: (jaringan && jaringan.pengikut[id]) || 0,
+    diikuti: Boolean(actorKey && jaringan && jaringan.pasangan[actorKey + '>' + id])
   };
+}
+
+function kaderRingkas_(row, jaringan, actorKey) {
+  return orangRingkas_('kader', row, jaringan, actorKey);
 }
 
 function kaderPublik_(row, actorKey) {
   const kunci = 'k:' + String(row.id);
   return {
     id: String(row.id),
+    kind: 'kader',
+    verified: akunTerverifikasi_('kader', row),
     username: cleanText_(row.username).toLowerCase(),
     nama: cleanText_(row.name) || 'Kader PII',
     avatar: safeUrl_(row.picture),
@@ -8242,8 +8386,9 @@ function kaderJaringan_(body) {
 }
 
 /**
- * Pencarian kader hanya untuk akun yang sudah masuk: nama dan wajah anggota
- * tidak layak diumumkan ke mesin pencari.
+ * Pencarian akun hanya untuk yang sudah masuk: nama dan wajah anggota tidak
+ * layak diumumkan ke mesin pencari. Lembaga terverifikasi ikut dicari supaya
+ * akun resmi bisa ditemukan dan dihubungi dari feed.
  */
 function kaderCari_(body) {
   const actorKey = body.token ? safeActorKey_(body.token) : '';
@@ -8255,24 +8400,32 @@ function kaderCari_(body) {
   const hasil = [];
   if (kata.length >= 2) {
     const tertemu = [];
-    rows_(APP.SHEET_KADERS).forEach(function (row) {
-      if ('k:' + String(row.id) === actorKey) return;
-      const nama = cleanText_(row.name).toLowerCase();
-      const username = cleanText_(row.username).toLowerCase().replace(/^@+/, '');
-      const diNama = nama.indexOf(kata);
-      const diUsername = username.indexOf(kata);
-      if (diNama < 0 && diUsername < 0) return;
-      // Awalan username paling relevan, lalu awalan nama, lalu kemunculan di tengah.
-      const skor = diUsername === 0 ? 0 : diNama === 0 ? 1
-        : diUsername > 0 && diNama > 0 ? Math.min(diUsername, diNama) + 2
-          : Math.max(diUsername, diNama) + 2;
-      tertemu.push({ row: row, skor: skor });
-    });
+    const kumpulkan = function (kind, rows) {
+      rows.forEach(function (row) {
+        const key = (kind === 'org' ? 'o:' : 'k:') + String(row.id);
+        if (key === actorKey) return;
+        if (kind === 'org' && !akunTerverifikasi_('org', row)) return;
+        const nama = cleanText_(row.name).toLowerCase();
+        const username = kind === 'org'
+          ? String(row.id).toLowerCase().replace(/^@+/, '')
+          : cleanText_(row.username).toLowerCase().replace(/^@+/, '');
+        const diNama = nama.indexOf(kata);
+        const diUsername = username.indexOf(kata);
+        if (diNama < 0 && diUsername < 0) return;
+        // Awalan username paling relevan, lalu awalan nama, lalu kemunculan di tengah.
+        const skor = diUsername === 0 ? 0 : diNama === 0 ? 1
+          : diUsername > 0 && diNama > 0 ? Math.min(diUsername, diNama) + 2
+            : Math.max(diUsername, diNama) + 2;
+        tertemu.push({ kind: kind, row: row, skor: skor });
+      });
+    };
+    kumpulkan('kader', rows_(APP.SHEET_KADERS));
+    kumpulkan('org', rows_(APP.SHEET_ORGS));
     tertemu.sort(function (a, b) {
       return a.skor - b.skor || cleanText_(a.row.name).localeCompare(cleanText_(b.row.name));
     });
     tertemu.slice(0, 20).forEach(function (item) {
-      hasil.push(kaderRingkas_(item.row, jaringan, actorKey));
+      hasil.push(orangRingkas_(item.kind, item.row, jaringan, actorKey));
     });
   }
   return { hasil: hasil, kemampuan: { mencari: true } };
@@ -8934,10 +9087,12 @@ function dmAksi_(action, body) {
   throw new Error('Aksi pesan tidak dikenal.');
 }
 
-/** DM memakai sesi kader biasa; identitas tidak pernah diambil dari body. */
+/** DM memakai sesi kader atau lembaga; identitas tidak pernah diambil dari body. */
 function dmActor_(body) {
   const actor = actorOf_(body && body.token);
-  if (actor.kind !== 'kader') throw new Error('Pesan langsung hanya untuk akun kader.');
+  if (actor.kind !== 'kader' && actor.kind !== 'org') {
+    throw new Error('Pesan langsung hanya untuk akun kader dan lembaga.');
+  }
   return actor;
 }
 
@@ -8945,20 +9100,46 @@ function dmKunci_(a, b) {
   return [String(a), String(b)].sort().join('|');
 }
 
-function dmOrang_(id) {
-  const kader = findRow_(APP.SHEET_KADERS, String(id || '').trim().slice(0, 64));
-  if (!kader) return null;
-  return {
-    id: String(kader.id),
-    key: 'k:' + String(kader.id),
-    name: cleanText_(kader.name) || 'Kader PII',
-    username: cleanText_(kader.username),
-    picture: safeUrl_(kader.picture)
-  };
+/**
+ * ID kader dan lembaga sengaja diterima apa adanya supaya tautan lama tetap
+ * bekerja. Awalan `k:`/`o:` atau penanda `kind` dari klien membedakan keduanya
+ * bila ID kebetulan sama.
+ */
+function dmOrang_(id, kind) {
+  const nilai = String(id || '').trim().slice(0, 80);
+  const cocokPrefiks = /^[ko]:/.exec(nilai);
+  const prefiks = cocokPrefiks ? cocokPrefiks[0].charAt(0) : '';
+  const bare = prefiks ? nilai.slice(2) : nilai;
+  const paksaKader = String(kind || '') === 'kader' || prefiks === 'k';
+  const paksaOrg = ['org', 'lembaga'].indexOf(String(kind || '')) >= 0 || prefiks === 'o';
+
+  if (!paksaOrg) {
+    const kader = findRow_(APP.SHEET_KADERS, bare);
+    if (kader) {
+      return {
+        id: String(kader.id), key: 'k:' + String(kader.id), kind: 'kader',
+        verified: akunTerverifikasi_('kader', kader),
+        name: cleanText_(kader.name) || 'Kader PII',
+        username: cleanText_(kader.username), picture: safeUrl_(kader.picture)
+      };
+    }
+  }
+  if (!paksaKader) {
+    const org = orgById_(rows_(APP.SHEET_ORGS), bare);
+    if (org) {
+      return {
+        id: String(org.id), key: 'o:' + String(org.id), kind: 'lembaga',
+        verified: akunTerverifikasi_('org', org),
+        name: cleanText_(org.name) || 'Lembaga PII',
+        username: String(org.id).toLowerCase(), picture: ''
+      };
+    }
+  }
+  return null;
 }
 
 function dmTarget_(body, actor) {
-  const target = dmOrang_(body && body.kaderId);
+  const target = dmOrang_(body && body.kaderId, body && body.kind);
   if (!target) throw new Error('Penerima pesan tidak dikenal.');
   if (target.key === actor.key) throw new Error('Tidak bisa mengirim pesan ke diri sendiri.');
   return target;
@@ -8968,8 +9149,9 @@ function dmPasangan_(obrolan, actor) {
   const bagian = String(obrolan || '').split('|');
   if (bagian.length !== 2) return null;
   const lawanKey = bagian[0] === actor.key ? bagian[1] : bagian[0];
-  if (!lawanKey || lawanKey === actor.key || lawanKey.indexOf('k:') !== 0) return null;
-  return dmOrang_(lawanKey.slice(2));
+  if (!lawanKey || lawanKey === actor.key) return null;
+  if (lawanKey.charAt(0) !== 'k' && lawanKey.charAt(0) !== 'o') return null;
+  return dmOrang_(lawanKey);
 }
 
 function dmPesanTampilan_(baris, actorKey) {
@@ -9026,6 +9208,8 @@ function dmDaftar_(body) {
     const terakhir = baris[baris.length - 1];
     return {
       id: lawan.id,
+      kind: lawan.kind,
+      verified: lawan.verified,
       name: lawan.name,
       username: lawan.username,
       picture: lawan.picture,
@@ -9051,8 +9235,8 @@ function dmObrolan_(body) {
   const batas = Math.min(APP.DM_BATAS_TAMPIL, Math.max(10, Number(body.batas) || APP.DM_BATAS_TAMPIL));
   return {
     kader: {
-      id: target.id, name: target.name,
-      username: target.username, picture: target.picture
+      id: target.id, kind: target.kind, verified: target.verified,
+      name: target.name, username: target.username, picture: target.picture
     },
     pesan: dmBarisObrolan_(obrolan, batas).map(function (baris) {
       return dmPesanTampilan_(baris, actor.key);
@@ -9078,7 +9262,7 @@ function dmKirim_(body) {
     jenis: 'pesan',
     judul: 'Pesan baru dari ' + actor.name,
     isi: isi.slice(0, NOTIF_ISI_MAX),
-    tautan: 'feed.html?chat=' + encodeURIComponent(actor.id),
+    tautan: 'feed.html?chat=' + encodeURIComponent(actor.kind === 'org' ? actor.key : actor.id),
     targetType: 'dm',
     targetId: id,
     grupKunci: 'pesan:' + dmKunci_(actor.key, target.key),

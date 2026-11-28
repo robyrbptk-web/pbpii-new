@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="/appshell.css">
   <script src="/appshell.js" data-halaman="kabar"></script>
   <link rel="stylesheet" href="/design.css">
-  <link rel="stylesheet" href="/theme-unified.css?v=2026-11-28.2">
+  <link rel="stylesheet" href="/theme-unified.css?v=2026-11-28.6">
   </head>
 <body class="feed-page">
   <header class="site-header">
@@ -70,14 +70,14 @@
             <button class="feed-mod-tool" type="button" data-mod-panel="diturunkan">Postingan diturunkan</button>
             <button class="feed-mod-tool" type="button" data-mod-panel="log" id="feedModLogTool" hidden>Catatan moderasi</button>
           </div>
-          <button class="feed-chat-open" type="button" id="feedChatOpen" aria-label="Buka pesan kader" hidden>
+          <button class="feed-chat-open" type="button" id="feedChatOpen" aria-label="Buka pesan" hidden>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5a2.5 2.5 0 0 1-2.5 2.5H9l-4 3.2V17a2.5 2.5 0 0 1-1-2V7.5A2.5 2.5 0 0 1 6.5 5h11A2.5 2.5 0 0 1 20 7.5Z"/><path d="M8.6 10.5h6.8M8.6 13.4h4.6"/></svg>
             <span class="feed-chat-label">Pesan</span>
             <span class="feed-chat-badge" id="feedChatBadge" hidden>0</span>
           </button>
           <button class="feed-rail-open" type="button" id="feedOpenRail" aria-controls="feedSide" aria-expanded="false">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.2"/><path d="m15.4 15.4 4.2 4.2"/></svg>
-            <span class="feed-rail-label">Cari kader</span>
+            <span class="feed-rail-label">Cari akun</span>
           </button>
         </div>
       </div>
@@ -201,16 +201,16 @@
       <div class="feed-loadstate" id="feedState" role="status" aria-live="polite"></div>
     </section>
 
-    <aside class="feed-side" id="feedSide" aria-label="Kader dan pencarian">
+    <aside class="feed-side" id="feedSide" aria-label="Akun dan pencarian">
       <div class="feed-side-head">
-        <p class="feed-side-title">Kader PII</p>
-        <button class="feed-side-close" type="button" id="feedCloseRail" aria-label="Tutup panel kader">✕</button>
+        <p class="feed-side-title">Komunitas PII</p>
+        <button class="feed-side-close" type="button" id="feedCloseRail" aria-label="Tutup panel pencarian">✕</button>
       </div>
 
       <form class="feed-cari" id="feedSearchForm" role="search" hidden>
-        <label class="sr-only" for="feedSearch">Cari kader</label>
+        <label class="sr-only" for="feedSearch">Cari akun atau lembaga</label>
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.2"/><path d="m15.4 15.4 4.2 4.2"/></svg>
-        <input id="feedSearch" type="search" autocomplete="off" maxlength="40" placeholder="Cari nama atau @akun kader">
+        <input id="feedSearch" type="search" autocomplete="off" maxlength="40" placeholder="Cari nama, @akun, atau lembaga">
       </form>
       <div class="feed-cari-hasil" id="feedSearchResults" hidden></div>
 
@@ -284,7 +284,7 @@
         <span class="feed-chat-ava" id="feedChatAva" aria-hidden="true"></span>
         <div class="feed-chat-head-copy">
           <b id="feedChatTitle">Pesan</b>
-          <small id="feedChatSub">Percakapan kader PII</small>
+          <small id="feedChatSub">Percakapan kader dan lembaga</small>
         </div>
         <button class="feed-chat-close" type="button" id="feedChatClose" aria-label="Tutup pesan">✕</button>
       </div>

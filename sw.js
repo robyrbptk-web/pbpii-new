@@ -3,7 +3,7 @@
  * network; this worker only keeps the shell so the installed app opens
  * instantly and survives a lost connection.
  */
-const CACHE_NAME = 'pbpii-shell-v112';
+const CACHE_NAME = 'pbpii-shell-v116';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -38,7 +38,7 @@ const APP_SHELL = [
   '/captcha.css',
   '/captcha.js',
   '/login-modern.css?v=2026-11-27.6',
-  '/theme-unified.css?v=2026-11-28.2',
+  '/theme-unified.css?v=2026-11-28.6',
   '/appshell.css',
   '/appshell.js',
   '/perpustakaan.css',

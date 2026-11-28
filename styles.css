@@ -11775,7 +11775,7 @@ body.feed-composing .feed-fab {
   width: 15px;
   height: 15px;
   margin-left: -3px;
-  color: var(--blue);
+  color: var(--ui-blue, var(--blue, #176da8));
   vertical-align: middle;
 }
 

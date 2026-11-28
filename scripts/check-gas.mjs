@@ -3176,9 +3176,8 @@ check('pembatas laju pesan kader disiapkan', [
 ], [true, true, true]);
 check('tamu tidak dapat membuka daftar pesan',
   request({ action: 'dmList', ip: IP_ROZAK }).ok, false);
-check('akun lembaga tidak dapat memakai pesan kader',
-  request({ action: 'dmList', token: 'ses-pd', ip: IP_KABAR }).error,
-  'Pesan langsung hanya untuk akun kader.');
+check('lembaga dapat memakai pesan langsung',
+  request({ action: 'dmList', token: 'ses-pd', ip: IP_KABAR }).ok, true);
 check('aksi pesan asing ditolak di pintu masuk',
   request({ action: 'dmHalo', token: 'ses-rozak', ip: IP_ROZAK }).error,
   'Aksi pesan tidak dikenal.');
@@ -3398,10 +3397,39 @@ check('kader untuk uji konversi dibuat', kaderKonversi.ok, true);
 const konversiGoogle = request({
   action: 'adminAccountToOrg', token: 'ses-admin', id: 'kader-rozak',
   jenjang: 'PK', province: 'Kalimantan Barat', district: 'Kota Pontianak',
-  subdistrict: 'Pontianak Kota', ip: '198.51.100.81'
+  subdistrict: 'Pontianak Timur', verify: true, ip: '198.51.100.81'
 });
-check('konversi akun Google-only tanpa kata sandi baru ditolak',
-  /kata sandi baru wajib/i.test(konversiGoogle.error || ''), true);
+check('konversi akun Google-only tanpa kata sandi berhasil', [konversiGoogle.ok, konversiGoogle.data.verified], [true, true]);
+check('googleSub dipindah ke lembaga hasil konversi', [
+  konversiGoogle.data.googleLinked, konversiGoogle.data.passwordlessGoogle
+], [true, true]);
+check('akun Google-only tidak diberi kata sandi buatan', rowsOf('Orgs')
+  .find((row) => row.id === 'kader-rozak').passwordHash, '');
+check('googleSub tidak ikut dikirim ke dasbor admin',
+  JSON.stringify(request({ action: 'adminAccounts', token: 'ses-admin' }).data.accounts)
+    .includes('"googleSub"'), false);
+
+http.google = { ...klaimGoogle, sub: 'sub-rozak', email: 'rozak@example.com', name: 'Rozak' };
+const masukLembagaGoogle = request({ action: 'kaderLogin', idToken: 'head.payload.sig', ip: '198.51.100.95' });
+check('Google pasca-konversi masuk sebagai lembaga', [
+  masukLembagaGoogle.ok, masukLembagaGoogle.data.role, masukLembagaGoogle.data.org.id
+], [true, 'org', 'kader-rozak']);
+check('whoami lembaga hasil konversi membawa verified',
+  request({ action: 'whoami', token: masukLembagaGoogle.data.token }).data.verified, true);
+http.google = { ...klaimGoogle, sub: 'sub-asing', email: 'rozak@example.com' };
+check('sub Google asing tidak dipakai untuk mengambil alih lembaga',
+  /tertaut dengan akun google lain/i.test(String(request({
+    action: 'kaderLogin', idToken: 'head.payload.sig', ip: '198.51.100.96'
+  }).error || '')), true);
+http.google = klaimGoogle;
+check('login kata sandi lembaga Google-only memberi petunjuk',
+  /memakai google/i.test(String(request({
+    action: 'orgLogin', email: 'rozak@example.com', password: 'salah', ip: '198.51.100.97'
+  }).error || '')), true);
+check('SSO lembaga Google-only memberi petunjuk',
+  /memakai google/i.test(String(request({
+    action: 'ssoLogin', email: 'rozak@example.com', password: 'salah', ip: '198.51.100.98'
+  }).error || '')), true);
 
 const konversiAdmin = request({
   action: 'adminAccountToOrg', token: 'ses-admin', id: kaderKonversi.data.kader.id,
@@ -3473,6 +3501,63 @@ check('konversi menolak token bukan admin', request({
   jenjang: 'PK', province: 'Kalimantan Barat', district: 'Kota Pontianak',
   subdistrict: 'Pontianak Utara', ip: '198.51.100.91'
 }).ok, false);
+
+/* ----------------------------- centang biru, pencarian, dan chat lintas akun */
+
+const sekarangIso = new Date().toISOString();
+seed('Posts', [{
+  id: 'pos-lembaga-terverifikasi', authorKey: 'o:kader-rozak', authorId: 'kader-rozak',
+  authorName: 'Rozak', authorPicture: '', jenis: 'teks',
+  isi: 'Kabar dari lembaga terverifikasi.', visibel: 'true',
+  createdAt: sekarangIso, updatedAt: sekarangIso, status: 'published'
+}]);
+const kartuLembaga = request({
+  action: 'feedList', tab: 'terbaru', token: 'ses-kuota', ip: '198.51.100.92'
+}).data.items.find((item) => item.id === 'pos-lembaga-terverifikasi');
+check('penulis feed lembaga membawa penanda verified', [
+  Boolean(kartuLembaga), kartuLembaga?.author.verified, kartuLembaga?.author.kind
+], [true, true, 'pengurus']);
+
+const cariLembaga = request({
+  action: 'kaderCari', token: 'ses-kuota', kata: 'pontianak timur', ip: '198.51.100.93'
+}).data.hasil;
+check('lembaga terverifikasi muncul di pencarian feed', cariLembaga.some((item) => [
+  item.id, item.kind, item.verified
+].join('|') === 'kader-rozak|lembaga|true'), true);
+check('lembaga belum terverifikasi tidak ikut dicari', request({
+  action: 'kaderCari', token: 'ses-kuota', kata: 'konversi-duplikat', ip: '198.51.100.94'
+}).data.hasil.length, 0);
+
+const dmKeLembaga = request({
+  action: 'dmSend', token: 'ses-kuota', kaderId: 'kader-rozak', kind: 'lembaga',
+  isi: 'Halo, lembaga terverifikasi.', ip: '198.51.100.103'
+});
+check('kader dapat menghubungi lembaga', dmKeLembaga.ok, true);
+check('pesan ke lembaga memakai kunci o:', rowsOf('ChatKader')
+  .find((row) => row.id === dmKeLembaga.data.pesan.id).kepada, 'o:kader-rozak');
+const dmDariLembaga = request({
+  action: 'dmSend', token: masukLembagaGoogle.data.token, kaderId: 'kader-kuota', kind: 'kader',
+  isi: 'Halo kader, ini balasan lembaga.', ip: '198.51.100.104'
+});
+check('lembaga dapat membalas pesan kader', dmDariLembaga.ok, true);
+check('daftar percakapan kader mengenali lawan lembaga', request({
+  action: 'dmList', token: 'ses-kuota', ip: '198.51.100.105'
+}).data.daftar.some((item) => [
+  item.id, item.kind, item.verified
+].join('|') === 'kader-rozak|lembaga|true'), true);
+check('utas lembaga membawa identitas kader', request({
+  action: 'dmThread', token: masukLembagaGoogle.data.token, kaderId: 'kader-kuota', ip: '198.51.100.106'
+}).data.kader.kind, 'kader');
+check('pesan masuk sampai ke kotak lembaga', request({
+  action: 'notifList', token: masukLembagaGoogle.data.token, ip: '198.51.100.107'
+}).data.notifikasi.some((item) => item.jenis === 'pesan'), true);
+check('tautan kabar dari lembaga memakai prefiks o:', request({
+  action: 'notifList', token: 'ses-kuota', ip: '198.51.100.108'
+}).data.notifikasi.some((item) => item.jenis === 'pesan' &&
+  item.tautan.indexOf('/app/feed?chat=o%3A') === 0), true);
+check('admin tetap tidak dapat memakai pesan langsung', /kader dan lembaga/i.test(String(request({
+  action: 'dmList', token: 'ses-admin', ip: '198.51.100.109'
+}).error || '')), true);
 
 const failed = checks.filter((item) => !item.ok);
 checks.forEach((item) => {

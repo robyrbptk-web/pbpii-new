@@ -788,6 +788,25 @@ body:not(.aplikasi) .greeting-more.is-open .greeting-more-icon {
     min-height: 44px;
   }
 
+  /* Tombol aksi umpan: ikut, menu, chat, dan buka pesan ikut dipakai di layar
+     kecil, jadi semuanya perlu bidang ketuk yang sama besarnya. */
+  .feed-chat-open,
+  .feed-follow,
+  .feed-orang .feed-follow,
+  .feed-menu,
+  .feed-chat-orang,
+  .feed-chat-back,
+  .feed-chat-close,
+  .feed-chat-baris,
+  .feed-chat-form .button,
+  .feed-share,
+  .feed-save,
+  .feed-actions > .feed-share,
+  .feed-actions > .feed-save {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
   .feed-rail-open,
   .feed-start-write,
   .feed-side-close,
@@ -797,9 +816,24 @@ body:not(.aplikasi) .greeting-more.is-open .greeting-more-icon {
   .cerita-suara,
   .cerita-tutup,
   .cerita-kembali,
-  .cerita-menu {
+  .cerita-menu,
+  .feed-menu,
+  .feed-chat-orang,
+  .feed-chat-back,
+  .feed-chat-close {
     width: 44px;
     height: 44px;
+    min-height: 44px;
+  }
+
+  .feed-author-taut {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .feed-chat-form input {
+    min-height: 44px;
   }
 }
 
@@ -1032,10 +1066,10 @@ body:not(.aplikasi) .greeting-more.is-open .greeting-more-icon {
   align-items: center;
   gap: 6px;
   padding: 4px 10px 4px 6px;
-  border: 1px solid #b9dcff;
+  border: 1px solid color-mix(in srgb, var(--ui-blue, #176da8) 28%, #fff);
   border-radius: 999px;
-  background: #eaf5ff;
-  color: #0b62a8;
+  background: color-mix(in srgb, var(--ui-blue, #176da8) 9%, #fff);
+  color: var(--ui-blue, #176da8);
   font-size: 10.5px;
   font-weight: 850;
   letter-spacing: .02em;

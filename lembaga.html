@@ -402,7 +402,7 @@
   </style>
   <link rel="stylesheet" href="/design.css">
   <link rel="stylesheet" href="/captcha.css">
-  <link rel="stylesheet" href="/theme-unified.css?v=2026-11-28.2">
+  <link rel="stylesheet" href="/theme-unified.css?v=2026-11-28.6">
   </head>
 <body>
   <div id="authView" class="auth-wrap">
@@ -773,11 +773,6 @@
                 <div class="field">
                   <label class="lbl" for="convertPhone">Telepon lembaga</label>
                   <input id="convertPhone" maxlength="40" placeholder="Opsional">
-                </div>
-                <div class="field">
-                  <label class="lbl" for="convertPassword">Kata sandi</label>
-                  <input id="convertPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Minimal 8 karakter">
-                  <div class="hint" id="convertPasswordHint">Kosongkan untuk memakai kata sandi kader yang sudah ada.</div>
                 </div>
                 <div class="field full">
                   <label class="lbl" for="convertNote">Catatan konversi</label>
@@ -2276,20 +2271,13 @@
     function perbaruiHintKonversi() {
       const kader = kaderKonversiTerpilih();
       const hint = $('convertKaderHint');
-      const password = $('convertPassword');
       if (!kader) {
         hint.textContent = 'Pilih akun kader yang seharusnya terdaftar sebagai lembaga.';
-        password.required = false;
-        $('convertPasswordHint').textContent = 'Kosongkan untuk memakai kata sandi kader yang sudah ada.';
         return;
       }
       hint.textContent = kader.email + (kader.hasPassword
-        ? ' · kata sandi kader sudah tersedia.'
-        : ' · akun ini hanya memakai Google.');
-      password.required = !kader.hasPassword;
-      $('convertPasswordHint').textContent = kader.hasPassword
-        ? 'Kosongkan untuk memakai kata sandi kader yang sudah ada, atau isi untuk menggantinya.'
-        : 'Akun ini hanya memakai Google, jadi kata sandi baru wajib diisi agar bisa masuk ke dasbor lembaga.';
+        ? ' · kata sandi kader tetap dipakai.'
+        : ' · akun ini memakai Google dan tetap bisa masuk dengan Google.');
     }
 
     function renderConversion() {
@@ -2330,11 +2318,6 @@
         toast('Pilih akun kader yang akan diubah menjadi lembaga.');
         return;
       }
-      const password = $('convertPassword').value;
-      if (!kader.hasPassword && password.length < 8) {
-        toast('Akun kader ini hanya memakai Google. Isi kata sandi baru minimal 8 karakter.');
-        return;
-      }
       const button = $('convertSubmit');
       button.disabled = true;
       button.textContent = 'Memproses…';
@@ -2347,14 +2330,15 @@
           subdistrict: $('convertSubdistrict').value.trim(),
           phone: $('convertPhone').value.trim(),
           note: $('convertNote').value.trim(),
-          password: password,
           verify: $('convertVerify').checked
         });
         await loadData();
         $('convertForm').reset();
         renderConversion();
         toast('Akun ' + kader.name + ' sekarang menjadi ' + hasil.org.name + '.' +
-          (hasil.usedExistingPassword ? ' Kata sandi lama tetap berlaku.' : ' Kata sandi baru sudah disimpan.'));
+          (hasil.googleLinked
+            ? ' Akun tetap bisa masuk dengan Google.'
+            : hasil.usedExistingPassword ? ' Kata sandi lama tetap berlaku.' : ''));
       } catch (error) {
         toast(error.message);
       } finally {

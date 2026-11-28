@@ -353,7 +353,7 @@
   </style>
   <link rel="stylesheet" href="/design.css">
   <link rel="stylesheet" href="/redesign.css">
-  <link rel="stylesheet" href="/theme-unified.css?v=2026-11-28.2">
+  <link rel="stylesheet" href="/theme-unified.css?v=2026-11-28.6">
   </head>
 <body>
   <header class="topbar">
@@ -1984,12 +1984,13 @@
       panel.innerHTML =
         '<div class="akun-detail-head"><div><h3>Jadikan lembaga</h3>' +
         '<p class="hint">Akun kader akan dipindahkan menjadi akun lembaga dengan email yang sama. ' +
-        'Kata sandi lama tetap berlaku bila ada; akun Google-only wajib diberi kata sandi baru.</p></div>' +
+        'Kata sandi lama tetap berlaku bila ada; akun Google-only tetap bisa masuk dengan Google. ' +
+        'Anda tidak perlu memasukkan kata sandi.</p></div>' +
         '<button class="btn secondary" type="button" id="akunConvertClose">Tutup</button></div>' +
         '<div class="akun-convert-id"><b>' + escapeHTML(item.name || 'Kader tanpa nama') + '</b>' +
         '<span>' + escapeHTML(item.email || 'Tanpa email') + '</span>' +
-        '<span class="badge ' + (item.hasPassword ? 'published' : 'draft') + '">' +
-        (item.hasPassword ? 'Kata sandi tersedia' : 'Perlu kata sandi baru') + '</span></div>' +
+        '<span class="badge ' + (item.googleLinked ? 'published' : 'draft') + '">' +
+        (item.googleLinked ? 'Google tertaut' : 'Masuk dengan kata sandi') + '</span></div>' +
         '<form id="akunConvertForm">' +
         '<div class="form-grid">' +
         '<div class="field"><label for="konversiJenjang">Jenjang lembaga *</label>' +
@@ -2002,14 +2003,6 @@
         '<input id="konversiSubdistrict" maxlength="120" placeholder="Contoh: Pontianak Kota"></div>' +
         '<div class="field"><label for="konversiPhone">Telepon lembaga</label>' +
         '<input id="konversiPhone" maxlength="40" placeholder="Opsional"></div>' +
-        '<div class="field"><label for="konversiPassword">' +
-        (item.hasPassword ? 'Kata sandi (kosongkan untuk memakai yang lama)' : 'Kata sandi baru *') +
-        '</label><input id="konversiPassword" type="password" autocomplete="new-password" minlength="8" ' +
-        (item.hasPassword ? '' : 'required') + ' placeholder="Minimal 8 karakter">' +
-        '<div class="hint">' + (item.hasPassword
-          ? 'Isi hanya jika kata sandi ingin diganti.'
-          : 'Akun ini hanya memakai Google, jadi kata sandi baru diperlukan untuk masuk ke dasbor lembaga.') +
-        '</div></div>' +
         '<div class="field full"><label for="konversiNote">Catatan konversi</label>' +
         '<textarea id="konversiNote" rows="2" maxlength="500" placeholder="Alasan atau keterangan tambahan"></textarea></div>' +
         '<div class="field full"><label class="checkline"><input type="checkbox" id="konversiVerify"> ' +
@@ -2047,13 +2040,14 @@
             subdistrict: $('konversiSubdistrict').value.trim(),
             phone: $('konversiPhone').value.trim(),
             note: $('konversiNote').value.trim(),
-            password: $('konversiPassword').value,
             verify: $('konversiVerify').checked
           });
           tutupKonversiAkun();
           await loadAccounts();
           notify('Akun ' + item.name + ' sekarang menjadi ' + hasil.org.name + '.' +
-            (hasil.usedExistingPassword ? ' Kata sandi lama tetap berlaku.' : ' Kata sandi baru sudah disimpan.'));
+            (hasil.googleLinked
+              ? ' Akun tetap bisa masuk dengan Google.'
+              : hasil.usedExistingPassword ? ' Kata sandi lama tetap berlaku.' : ''));
         } catch (e) {
           notify(e.message, 'err');
           tombol.disabled = false;
