@@ -10,6 +10,7 @@
     "check:gas": "node scripts/check-gas.mjs",
     "check:tanya": "node scripts/check-tanya.mjs",
     "check:images": "node scripts/check-image-proxy.mjs",
+    "check:api": "node scripts/check-api-errors.mjs",
     "check:paritas": "node scripts/uji-paritas.mjs",
     "bikin:meta": "node scripts/bikin-meta.mjs",
     "bikin:inti": "node scripts/bikin-inti.mjs"

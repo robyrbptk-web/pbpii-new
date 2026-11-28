@@ -74,6 +74,9 @@
 
   <script src="/captcha.js"></script>
   <script>
+    // Bootstrap CSRF cookie before any state-changing request.
+    fetch('/api/pii?csrf=1', { credentials: 'include' }).catch(() => {});
+
     const API_ENDPOINT = '/api/pii';
 
     /* Verifikasi manusia memakai Cloudflare Turnstile. Wadah ini menyembunyikan
@@ -97,6 +100,18 @@
       this.textContent = visible ? 'Sembunyikan' : 'Lihat';
     });
 
+    // CSRF token from cookie
+    function getCsrfToken() {
+      const cookieHeader = document.cookie || '';
+      const cookies = Object.fromEntries(
+        cookieHeader.split(';').map(c => {
+          const [k, ...v] = c.trim().split('=');
+          return [k, v.join('=')];
+        })
+      );
+      return cookies['__Host-csrf'] || '';
+    }
+
     form.addEventListener('submit', async function (event) {
       event.preventDefault();
       submitButton.disabled = true;
@@ -104,16 +119,21 @@
       message.className = 'message';
 
       try {
+        const headers = {'Content-Type': 'application/json'};
+        const csrf = getCsrfToken();
+        if (csrf) headers['X-CSRF-Token'] = csrf;
+
         const response = await fetch(API_ENDPOINT, {
           method: 'POST',
-          headers: {'Content-Type': 'application/json'},
+          headers,
           body: JSON.stringify({
             action: 'login',
             username: document.getElementById('username').value.trim(),
             password: document.getElementById('password').value,
             pii_hp: document.getElementById('loginForm').elements.pii_hp.value,
             ...(verifikasi ? verifikasi.fields() : {})
-          })
+          }),
+          credentials: 'include'
         });
 
         const result = await response.json();
@@ -123,13 +143,7 @@
           throw error;
         }
 
-        if (!result.data || !result.data.token) {
-          throw new Error('Server tidak mengembalikan token sesi.');
-        }
-
-        // Sesi di localStorage: tab ditutup pun admin tetap dianggap masuk.
-        localStorage.setItem('pbpii_admin_token', result.data.token);
-        localStorage.setItem('pbpii_admin_username', result.data.username || '');
+        // Token is set via HttpOnly cookie by server
         showMessage('Login berhasil. Membuka dashboard…', 'success');
         window.location.href = '/admin.html';
       } catch (error) {

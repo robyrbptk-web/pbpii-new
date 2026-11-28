@@ -42,9 +42,12 @@ const APP = {
   SHEET_NOTIFIKASI: 'Notifikasi',
   SHEET_MODERASI: 'Moderasi',
   SHEET_TONTONAN: 'CeritaTonton',
+  SHEET_AUDIT: 'Audit',
   /** Sesi 30 hari: kader tidak boleh disuruh masuk ulang setiap hari hanya
       untuk membaca komentar atau memakai Tanya PII. */
   TOKEN_TTL_SECONDS: 2592000,
+  /** Sesi gugur setelah 30 menit tanpa permintaan, walau TTL absolutnya 30 hari. */
+  SESSION_IDLE_SECONDS: 1800,
   CHAT_DAILY_LIMIT: 20,
   // Tamu boleh mencoba Tanya PII, tapi kuota AI gratis kecil jadi dijatah ketat.
   CHAT_GUEST_DAILY_LIMIT: 5,
@@ -382,7 +385,7 @@ const GALLERY_HEADERS = [
   'featured', 'sortOrder', 'createdAt'
 ];
 const SETTINGS_HEADERS = ['key', 'value'];
-const SESSION_HEADERS = ['token', 'kind', 'subject', 'createdAt', 'expiresAt'];
+const SESSION_HEADERS = ['token', 'kind', 'subject', 'createdAt', 'expiresAt', 'lastActivity'];
 const CHAT_HEADERS = [
   'createdAt', 'kind', 'subject', 'question', 'answer', 'provider', 'status'
 ];
@@ -500,6 +503,23 @@ const MODERASI_HEADERS = [
 ];
 const MODERASI_ALASAN_MAX = 300;
 
+/**
+ * Jejak aksi sensitif. `role` dan `actor` selalu berasal dari sesi yang
+ * diverifikasi server; `detail` hanya berisi kode galat, bukan pesat internal.
+ */
+const AUDIT_HEADERS = [
+  'id', 'createdAt', 'action', 'actor', 'role', 'target', 'result', 'ip', 'detail'
+];
+
+const AUDIT_ACTIONS = new Set([
+  'login', 'orgLogin', 'kaderLogin', 'kaderEmailLogin', 'ssoLogin', 'logout',
+  'adminAccountVerify', 'adminAccountBlock', 'adminAccountDelete',
+  'adminAccountToOrg', 'adminVerifyOrg', 'adminSavePbAccount',
+  'saveSettings', 'deleteArticle', 'deleteActivity',
+  'orgVerify', 'orgSetStandard', 'orgConvertKader', 'orgSendLetter',
+  'orgDeleteParticipant', 'orgSetParticipantStatus', 'orgSetFormStatus'
+]);
+
 // Satu daftar skema dipakai setup() dan health_() supaya tidak pernah berbeda.
 const SHEET_SCHEMA = [
   [APP.SHEET_ARTICLES, ARTICLE_HEADERS],
@@ -528,7 +548,8 @@ const SHEET_SCHEMA = [
   [APP.SHEET_FACTA, FAKTA_HEADERS],
   [APP.SHEET_NOTIFIKASI, NOTIF_HEADERS],
   [APP.SHEET_MODERASI, MODERASI_HEADERS],
-  [APP.SHEET_TONTONAN, TONTONAN_HEADERS]
+  [APP.SHEET_TONTONAN, TONTONAN_HEADERS],
+  [APP.SHEET_AUDIT, AUDIT_HEADERS]
 ];
 
 const DEFAULT_SETTINGS = [
@@ -857,9 +878,9 @@ function saveAdminPassword(password, confirmation) {
 /** Kata sandi hanya boleh tinggal sebagai hash + salt, tidak pernah sebagai teks. */
 function saveAdminPassword_(password) {
   const properties = PropertiesService.getScriptProperties();
-  const salt = Utilities.getUuid();
-  properties.setProperty(APP.PROP_ADMIN_PASSWORD_HASH, hashPassword_(password, salt));
-  properties.setProperty(APP.PROP_ADMIN_PASSWORD_SALT, salt);
+  const tersimpan = kataSandiBaru_(password);
+  properties.setProperty(APP.PROP_ADMIN_PASSWORD_HASH, tersimpan.hash);
+  properties.setProperty(APP.PROP_ADMIN_PASSWORD_SALT, tersimpan.salt);
   properties.deleteProperty(APP.PROP_ADMIN_PASSWORD);
 }
 
@@ -874,7 +895,9 @@ function verifyAdminPassword_(password) {
   const hash = properties.getProperty(APP.PROP_ADMIN_PASSWORD_HASH);
   const salt = properties.getProperty(APP.PROP_ADMIN_PASSWORD_SALT);
   if (hash && salt) {
-    return hashPassword_(password, salt) === String(hash);
+    const cocok = kataSandiCocok_(password, hash, salt);
+    if (cocok && String(hash).indexOf('bcrypt$') !== 0) saveAdminPassword_(password);
+    return cocok;
   }
 
   // Deployment lama masih menyimpan teks polos: naikkan ke hash saat cocok,
@@ -1061,12 +1084,15 @@ function kesehatanSistem_() {
  * API untuk konten publik, login/logout, dan operasi dashboard admin.
  */
 function doPost(event) {
+  //body/action sengaja di luar try supaya jejak galat juga bisa dicatat.
+  let body = {};
+  let action = '';
   try {
     const raw = event && event.postData && event.postData.contents
       ? event.postData.contents
       : '{}';
-    const body = JSON.parse(raw);
-    const action = String(body.action || '');
+    body = JSON.parse(raw) || {};
+    action = String(body.action || '');
     let data;
 
     if (action === 'health') {
@@ -1151,8 +1177,12 @@ function doPost(event) {
       data = adminAction_(action, body);
     }
 
+    if (AUDIT_ACTIONS.has(action)) catatAudit_(body, action, 'ok', '');
     return json_({ ok: true, data: data });
   } catch (error) {
+    if (AUDIT_ACTIONS.has(action)) {
+      catatAudit_(body, action, 'gagal', String((error && error.code) || ''));
+    }
     return json_({
       ok: false,
       error: String(error && error.message ? error.message : error),
@@ -1268,29 +1298,53 @@ function sessionPut_(kind, subject) {
     kind,
     String(subject),
     now.toISOString(),
-    new Date(now.getTime() + APP.TOKEN_TTL_SECONDS * 1000).toISOString()
+    new Date(now.getTime() + APP.TOKEN_TTL_SECONDS * 1000).toISOString(),
+    now.toISOString()
   ]);
   pruneSessions_(now.toISOString());
   return token;
 }
 
+/** Baris sesi lengkap dengan nomor baris, supaya aktivitas bisa ditulis balik. */
+function sessionEntry_(token) {
+  if (!token) return null;
+  const sheet = sheet_(APP.SHEET_SESSIONS);
+  const values = sheet.getDataRange().getValues();
+  if (values.length < 2) return null;
+  const headers = values[0].map(String);
+  for (let i = 1; i < values.length; i++) {
+    const row = {};
+    headers.forEach(function (header, column) {
+      const value = values[i][column];
+      row[header] = value instanceof Date ? value.toISOString() : value;
+    });
+    if (String(row.token) === String(token)) {
+      return { sheet: sheet, rowNumber: i + 1, row: row };
+    }
+  }
+  return null;
+}
+
 function sessionSubject_(token, kind) {
-  if (!token) {
-    return '';
+  const masuk = sessionEntry_(token);
+  if (!masuk) return '';
+  const baris = masuk.row;
+  if (String(baris.kind) !== kind) return '';
+  if (timeOf_(baris.expiresAt) <= Date.now()) return '';
+  // Kolom lastActivity baru dipasang migrasi 0013. Sesi lama memakai
+  // createdAt sampai kolom tersedia, jadi tidak ada putus layanan saat deploy.
+  const aktivitas = timeOf_(baris.lastActivity || baris.createdAt);
+  if (Date.now() - aktivitas > APP.SESSION_IDLE_SECONDS * 1000) return '';
+  // Tulis balik hanya setelah setengah jendela idle supaya lalu lintas baca
+  // tidak menambah satu penulisan Supabase pada setiap permintaan.
+  if (Date.now() - aktivitas > APP.SESSION_IDLE_SECONDS * 500) {
+    setCells_(masuk.sheet, masuk.rowNumber, { lastActivity: new Date().toISOString() });
   }
-  const nowIso = new Date().toISOString();
-  const rows = rows_(APP.SHEET_SESSIONS);
-  for (let i = 0; i < rows.length; i++) {
-    if (String(rows[i].token) !== String(token)) continue;
-    if (String(rows[i].kind) !== kind) return '';
-    if (String(rows[i].expiresAt) < nowIso) return '';
-    const subject = String(rows[i].subject || '');
-    // Akun yang diblokir kehilangan sesinya begitu saja, termasuk sesi lama
-    // yang masih tersimpan di Sheets sebelum blokir dijatuhkan.
-    if ((kind === 'org' || kind === 'kader') && akunBlocked_(kind, subject)) return '';
-    return subject;
-  }
-  return '';
+  const subject = String(baris.subject || '');
+  // Akun yang diblokir kehilangan sesinya begitu saja, termasuk sesi lama
+  // yang masih tersimpan di Sheets sebelum blokir dijatuhkan.
+  if ((kind === 'org' || kind === 'kader') && akunBlocked_(kind, subject)) return '';
+  return subject;
 }
 
 function sessionDrop_(token) {
@@ -1956,6 +2010,10 @@ function adminAccountVerify_(body) {
       verified: verified, verifiedBy: verified ? actor : '', verifiedAt: now
     });
   }
+  // Revoke sessions when verification status changes (security hardening)
+  dropSessions_(function (session) {
+    return String(session[1]) === target.kind && String(session[2]) === String(target.row.id);
+  });
   return akunTampil_(target.kind, findRow_(target.sheetName, target.row.id));
 }
 
@@ -2828,6 +2886,15 @@ function lampiranKind_(bytes, name) {
     && !(bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04)) {
     throw new Error('Isi berkas tidak sesuai dengan ekstensinya.');
   }
+  // Teks yang menyamar sebagai .txt/.csv tidak boleh membawa markup aktif:
+  // lampiran dibuka sebagai attachment, tetapi pertahanan harus tetap ada
+  // bila suatu hari adaptasi storage mengubah Content-Type-nya.
+  if (['txt', 'csv'].indexOf(ekstensi) >= 0) {
+    const awal = String.fromCharCode.apply(null, bytes.slice(0, 256).map(function (byte) { return byte & 0xff; })).toLowerCase();
+    if (/<script|<svg|<html|<!doctype|<\?php/.test(awal)) {
+      throw new Error('Isi berkas tidak sesuai dengan ekstensinya.');
+    }
+  }
   return dikenal[ekstensi];
 }
 
@@ -2853,8 +2920,12 @@ function uploadFormFile_(body) {
     throw new Error('Ukuran berkas melebihi 3 MB. Kecilkan terlebih dahulu.');
   }
 
-  const name = cleanText_(body.name).slice(0, 180) || 'lampiran';
-  const mime = lampiranKind_(bytes, name);
+  const asli = cleanText_(body.name).slice(0, 180) || 'lampiran';
+  const mime = lampiranKind_(bytes, asli);
+  // Nama di Storage sengaja acak: nama asli dipakai hanya untuk tampilan dan
+  // tidak boleh menentukan jalur/ekstensi objek yang disimpan.
+  const ekstensi = asli.toLowerCase().split('.').pop().replace(/[^a-z0-9]/g, '').slice(0, 8) || 'bin';
+  const name = 'form-' + Utilities.getUuid() + '.' + ekstensi;
   const file = formFolder_().createFile(Utilities.newBlob(bytes, mime, name));
   file.setDescription('lampiran-formulir');
   const tersimpan = file.getBlob().getBytes();
@@ -2864,7 +2935,7 @@ function uploadFormFile_(body) {
 
   return {
     fileId: file.getId(),
-    name: file.getName(),
+    name: asli,
     mime: mime,
     bytes: bytes.length
   };
@@ -3132,12 +3203,12 @@ function orgRegister_(body) {
     throw new Error('Lembaga dengan wilayah tersebut sudah terdaftar atau sedang menunggu verifikasi.');
   }
 
-  const salt = Utilities.getUuid();
+  const sandi = kataSandiBaru_(password);
   const now = new Date().toISOString();
   const id = Utilities.getUuid();
   sheet_(APP.SHEET_ORGS).appendRow([
     id, jenjang, name, province, district, subdistrict, parent.id,
-    email, hashPassword_(password, salt), salt, phone, skUrl, 'pending',
+    email, sandi.hash, sandi.salt, phone, skUrl, 'pending',
     '', '', now, now, '', note || ('Menunggu verifikasi ' + parent.name)
   ]);
 
@@ -3180,10 +3251,11 @@ function orgLogin_(body) {
     noteLoginFailure_('org-login', identity);
     throw error;
   }
-  if (hashPassword_(password, org.passwordSalt) !== String(org.passwordHash)) {
+  if (!kataSandiCocok_(password, org.passwordHash, org.passwordSalt)) {
     noteLoginFailure_('org-login', identity);
     throw new Error('Email atau kata sandi salah.');
   }
+  kataSandiPerbarui_(APP.SHEET_ORGS, org.id, password, org.passwordHash, org.passwordSalt);
 
   clearLoginFailures_('org-login', identity);
   const token = sessionPut_('org', org.id);
@@ -4266,12 +4338,16 @@ function adminSavePbAccount_(body) {
 
   const pb = orgById_(orgs, APP.PB_ORG_ID);
   if (!pb) throw new Error('Akun induk PB belum siap dipakai. Silakan coba lagi beberapa saat lagi.');
-  const salt = Utilities.getUuid();
+  const sandi = kataSandiBaru_(password);
   orgSetCell_(APP.SHEET_ORGS, pb.id, 'email', email);
-  orgSetCell_(APP.SHEET_ORGS, pb.id, 'passwordHash', hashPassword_(password, salt));
-  orgSetCell_(APP.SHEET_ORGS, pb.id, 'passwordSalt', salt);
+  orgSetCell_(APP.SHEET_ORGS, pb.id, 'passwordHash', sandi.hash);
+  orgSetCell_(APP.SHEET_ORGS, pb.id, 'passwordSalt', sandi.salt);
   orgSetCell_(APP.SHEET_ORGS, pb.id, 'status', 'verified');
   orgSetCell_(APP.SHEET_ORGS, pb.id, 'updatedAt', new Date().toISOString());
+  // Revoke all sessions for PB org when password changes (security hardening)
+  dropSessions_(function (session) {
+    return String(session[1]) === 'org' && String(session[2]) === APP.PB_ORG_ID;
+  });
   return { email: email, status: 'verified' };
 }
 
@@ -4756,6 +4832,51 @@ function hashPassword_(password, salt) {
     value = bytesToHex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, value));
   }
   return value;
+}
+
+/**
+ * Hash kata sandi baru. bcrypt dipakai bila lapisan server menyediakan RPC
+ * pgcrypto; di lingkungan tanpa RPC, hash SHA-256 lama tetap dipakai supaya
+ * pendaftaran tidak gagal. Awalan "bcrypt$" menandai versi baru pada baris
+ * yang sama, jadi tidak ada perubahan skema.
+ */
+function kataSandiBaru_(password) {
+  if (typeof PiiPassword !== 'undefined' && PiiPassword &&
+      typeof PiiPassword.hash === 'function') {
+    try {
+      const hasil = String(PiiPassword.hash(String(password)) || '');
+      if (/^\$2[aby]\$[0-9]{2}\$/.test(hasil)) {
+        return { hash: 'bcrypt$' + hasil, salt: 'bcrypt' };
+      }
+    } catch (error) {
+      console.error('[sandi] hash gagal:', error && error.message ? error.message : error);
+    }
+  }
+  const salt = Utilities.getUuid();
+  return { hash: hashPassword_(password, salt), salt: salt };
+}
+
+/** Verifikasi hash lama dan baru. Hash bcrypt tanpa RPC ditolak (fail-closed). */
+function kataSandiCocok_(password, hash, salt) {
+  const tersimpan = String(hash || '');
+  if (!tersimpan) return false;
+  if (tersimpan.indexOf('bcrypt$') === 0) {
+    if (typeof PiiPassword !== 'undefined' && PiiPassword &&
+        typeof PiiPassword.verify === 'function') {
+      return !!PiiPassword.verify(String(password), tersimpan.slice(7));
+    }
+    return false;
+  }
+  return Boolean(salt) && hashPassword_(password, salt) === tersimpan;
+}
+
+/** Naikkan hash lama ke bcrypt saat akun berhasil masuk. */
+function kataSandiPerbarui_(sheetName, id, password, hash, salt) {
+  if (!id || String(hash || '').indexOf('bcrypt$') === 0) return;
+  const baru = kataSandiBaru_(password);
+  if (String(baru.hash || '').indexOf('bcrypt$') !== 0) return;
+  orgSetCell_(sheetName, id, 'passwordHash', baru.hash);
+  orgSetCell_(sheetName, id, 'passwordSalt', baru.salt);
 }
 
 function bytesToHex_(bytes) {
@@ -6705,12 +6826,12 @@ function kaderRegister_(body) {
   });
   if (terpakai) throw new Error('Email ini sudah punya akun kader. Silakan masuk.');
 
-  const salt = Utilities.getUuid();
+  const sandi = kataSandiBaru_(password);
   const id = Utilities.getUuid();
   const now = new Date().toISOString();
   const pegangan = kaderUsernameSiap_(name, id);
   sheet_(APP.SHEET_KADERS).appendRow([
-    id, email, name, '', '', now, now, '', hashPassword_(password, salt), salt,
+    id, email, name, '', '', now, now, '', sandi.hash, sandi.salt,
     pegangan, '', '', '', '', '', '', ''
   ]);
 
@@ -6739,11 +6860,11 @@ function kaderEmailLogin_(body) {
   });
 
   if (row) assertAkunAktif_('kader', row);
-  if (!row || !row.passwordHash || !row.passwordSalt ||
-      hashPassword_(password, row.passwordSalt) !== String(row.passwordHash)) {
+  if (!row || !kataSandiCocok_(password, row.passwordHash, row.passwordSalt)) {
     noteLoginFailure_('kader-login', identity);
     throw new Error('Email atau kata sandi salah.');
   }
+  kataSandiPerbarui_(APP.SHEET_KADERS, row.id, password, row.passwordHash, row.passwordSalt);
 
   clearLoginFailures_('kader-login', identity);
   orgSetCell_(APP.SHEET_KADERS, row.id, 'lastLoginAt', new Date().toISOString());
@@ -6781,8 +6902,8 @@ function ssoLogin_(body) {
   });
 
   if (row) assertAkunAktif_('kader', row);
-  if (row && row.passwordHash && row.passwordSalt &&
-      hashPassword_(password, row.passwordSalt) === String(row.passwordHash)) {
+  if (row && kataSandiCocok_(password, row.passwordHash, row.passwordSalt)) {
+    kataSandiPerbarui_(APP.SHEET_KADERS, row.id, password, row.passwordHash, row.passwordSalt);
     clearLoginFailures_('sso-login', identity);
     orgSetCell_(APP.SHEET_KADERS, row.id, 'lastLoginAt', new Date().toISOString());
     const token = sessionPut_('kader', row.id);
@@ -6806,8 +6927,8 @@ function ssoLogin_(body) {
       assertOrgPasswordLogin_(org);
     }
   }
-  if (org && org.passwordHash && org.passwordSalt &&
-      hashPassword_(password, org.passwordSalt) === String(org.passwordHash)) {
+  if (org && kataSandiCocok_(password, org.passwordHash, org.passwordSalt)) {
+    kataSandiPerbarui_(APP.SHEET_ORGS, org.id, password, org.passwordHash, org.passwordSalt);
     clearLoginFailures_('sso-login', identity);
     const token = sessionPut_('org', org.id);
     orgSetCell_(APP.SHEET_ORGS, org.id, 'lastLoginAt', new Date().toISOString());
@@ -6847,8 +6968,20 @@ function googleClaims_(idToken, clientId) {
   if (String(claims.aud || '') !== clientId) {
     throw new Error('Token login tidak dibuat untuk website ini.');
   }
-  if (Number(claims.exp) && Number(claims.exp) * 1000 < Date.now()) {
+  // Token untuk klien web juga membawa azp; bila ada, harus sama dengan aud.
+  if (claims.azp && String(claims.azp) !== clientId) {
+    throw new Error('Token login tidak dibuat untuk website ini.');
+  }
+  const berlaku = Number(claims.exp);
+  if (!Number.isFinite(berlaku) || berlaku * 1000 <= Date.now()) {
     throw new Error('Token login sudah kedaluwarsa. Silakan masuk ulang.');
+  }
+  const diterbitkan = Number(claims.iat);
+  if (Number.isFinite(diterbitkan) && (diterbitkan * 1000 > Date.now() + 60000 || berlaku <= diterbitkan)) {
+    throw new Error('Token login sudah kedaluwarsa. Silakan masuk ulang.');
+  }
+  if (claims.email_verified !== true && claims.email_verified !== 'true') {
+    throw new Error('Email Google belum terverifikasi.');
   }
   return claims;
 }
@@ -6947,6 +7080,41 @@ function catatModerasi_(entri) {
     detail.slice(0, 8000)
   ]);
   return id;
+}
+
+/** Identitas pelaku diambil dari sesi, bukan dari isian browser. */
+function auditActor_(body) {
+  const token = String((body && body.token) || '');
+  const jenis = [['admin', 'admin'], ['org', 'org'], ['kader', 'kader']];
+  for (let i = 0; i < jenis.length; i++) {
+    const subjek = sessionSubject_(token, jenis[i][0]);
+    if (subjek) return { actor: subjek, role: jenis[i][1] };
+  }
+  return { actor: '', role: 'tamu' };
+}
+
+/**
+ * Jejak aksi sensitif. Baris ditulis lewat sheet_() agar ikut antrean tulisan
+ * sesi dan tidak pernah mengandung kata sandi, token, atau pesan galat mentah.
+ */
+function catatAudit_(body, action, result, detail) {
+  try {
+    const pelaku = auditActor_(body);
+    sheet_(APP.SHEET_AUDIT).appendRow([
+      'aud-' + Utilities.getUuid(),
+      new Date().toISOString(),
+      String(action || '').slice(0, 60),
+      String(pelaku.actor).slice(0, 80),
+      String(pelaku.role).slice(0, 20),
+      String((body && body.id) || '').slice(0, 120),
+      String(result || '').slice(0, 20),
+      clientIp_(body),
+      String(detail || '').slice(0, 80)
+    ]);
+  } catch (error) {
+    // Kegagalan audit tidak boleh menggagalkan aksi yang sedang dijalankan.
+    console.error('[audit] gagal mencatat:', error && error.message ? error.message : error);
+  }
 }
 
 /** Untuk halaman yang harus tahu apakah pengunjung berhak masuk dashboard. */

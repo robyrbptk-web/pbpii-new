@@ -855,11 +855,23 @@
   <script src="/captcha.js"></script>
   <script>
     const API_ENDPOINT = '/api/pii';
-    const TOKEN_KEY = 'pbpii_org_token';
     const ORG_KEY = 'pbpii_org_name';
     const $ = (id) => document.getElementById(id);
     const esc = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const token = () => localStorage.getItem(TOKEN_KEY) || '';
+
+    // Bootstrap CSRF cookie before any state-changing request.
+    fetch(API_ENDPOINT + '?csrf=1', { credentials: 'include' }).catch(() => {});
+
+    function getCsrfToken() {
+      const cookies = (document.cookie || '').split(';');
+      for (const part of cookies) {
+        const [k, ...v] = part.trim().split('=');
+        if (k === '__Host-csrf') return v.join('=');
+      }
+      return '';
+    }
+    // Token is HttpOnly cookie; backend reads it from Cookie header.
+    const token = () => '';
     let state = null;
     let editingActivity = null;
     let editingForm = null;
@@ -886,15 +898,18 @@
     }
 
     function clearSession() {
-      localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(ORG_KEY);
     }
 
     async function api(action, payload = {}) {
+      const headers = { 'Content-Type': 'application/json' };
+      const csrf = getCsrfToken();
+      if (csrf) headers['X-CSRF-Token'] = csrf;
       const response = await fetch(API_ENDPOINT, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, token: token(), ...payload })
+        headers,
+        body: JSON.stringify({ action, ...payload }),
+        credentials: 'include'
       });
       const result = await response.json();
       if (!response.ok || !result.ok) {
@@ -1006,8 +1021,7 @@
           pii_hp: $('loginForm').elements.pii_hp.value,
           ...(verifikasi ? verifikasi.fields() : {})
         });
-        localStorage.setItem(TOKEN_KEY, data.token);
-        localStorage.setItem(ORG_KEY, data.org.name);
+        localStorage.setItem(ORG_KEY, data.org?.name || 'Pengurus PII');
         showLoginMessage('Masuk berhasil. Memuat dasbor…', 'ok');
         await loadData();
       } catch (error) {
@@ -1022,8 +1036,8 @@
       }
     });
 
-    function logout() {
-      api('orgLogout').catch(() => {});
+    async function logout() {
+      try { await api('logout'); } catch (e) { /* ignore */ }
       clearSession();
       state = null;
       location.reload();
@@ -2686,10 +2700,6 @@
     }
 
     (async () => {
-      if (!token()) {
-        showAuth();
-        return;
-      }
       try {
         await loadData(false);
         setPage('ringkasan');

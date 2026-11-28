@@ -28,6 +28,7 @@ export const TABEL = {
   Notifikasi: 'notifikasi',
   Moderasi: 'moderasi_log',
   CeritaTonton: 'story_views',
+  Audit: 'audit_log',
 };
 
 // Kunci baris untuk menandai posisi, meniru "id" pada sheet.
@@ -52,6 +53,8 @@ export const GANTI = {
   longitude: 'geolongitur',
   eventId: 'target_id',
   profilPada: 'profil_on',
+  // H9: lastActivity di Sheets adalah turunan dari last_activity_at di Supabase.
+  lastActivity: 'last_activity_at',
 };
 
 // Urutan penulisan: tabel induk lebih dulu supaya foreign key tidak menyalak.
@@ -83,6 +86,7 @@ export const URUT = [
   'chat_log',
   'moderasi_log',
   'story_views',
+  'audit_log',
 ];
 
 export function keSnake(nama) {

@@ -35,6 +35,7 @@ function response() {
     status(code) { this.statusCode = code; return this; },
     json(value) { this.body = value; return this; },
     setHeader(name, value) { this.headers[name.toLowerCase()] = value; },
+    getHeader(name) { return this.headers[name.toLowerCase()]; },
     end(value) { this.body = value; return this; }
   };
 }

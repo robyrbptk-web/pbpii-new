@@ -8,9 +8,49 @@
 import crypto from 'node:crypto';
 import { panggil as urlPanggil } from './io.mjs';
 import { Buku } from './lembar.mjs';
-import { db, simpan, bytesKeB64, b64KeBytes, dasar as urlDasar } from './supa.mjs';
+import { db, rest as supaRest, simpan, bytesKeB64, b64KeBytes, dasar as urlDasar } from './supa.mjs';
 
 const ZONA = 'Asia/Jakarta';
+
+/**
+ * bcrypt memakai pgcrypto di Supabase (migrasi 0012). Hash tidak pernah
+ * dihitung di proses serverless supaya cost-nya konsisten di semua region.
+ * Bila RPC belum terpasang, kataSandiBaru_ di backend jatuh ke SHA-256 lama.
+ */
+let hashRpcSiap = true;
+let verifyRpcSiap = true;
+const PiiPassword = {
+  hash(password) {
+    if (!urlDasar() || !hashRpcSiap) return '';
+    try {
+      const hasil = supaRest('rest/v1/rpc/pii_bcrypt_hash', {
+        metode: 'POST',
+        badan: { p_password: String(password) },
+        tenggang: 12000,
+      });
+      return String(JSON.parse(hasil.teks || '""') || '');
+    } catch (error) {
+      hashRpcSiap = false;
+      console.error('[pii password] hash RPC belum terpasang:', error?.message || error);
+      return '';
+    }
+  },
+  verify(password, hash) {
+    if (!urlDasar() || !hash || !verifyRpcSiap) return false;
+    try {
+      const hasil = supaRest('rest/v1/rpc/pii_bcrypt_verify', {
+        metode: 'POST',
+        badan: { p_password: String(password), p_hash: String(hash) },
+        tenggang: 12000,
+      });
+      return JSON.parse(hasil.teks || 'false') === true;
+    } catch (error) {
+      verifyRpcSiap = false;
+      console.error('[pii password] verify RPC belum terpasang:', error?.message || error);
+      return false;
+    }
+  },
+};
 
 // ----------------------------------------------------------------- Utilities
 
@@ -485,6 +525,7 @@ export function pasang() {
     DriveApp,
     UrlFetchApp: { fetch: UrlFetchAppFetch },
     Logger: { log: (...argumen) => console.log(...argumen) },
+    PiiPassword,
     tautanMedia_,
     polaMedia_,
   });

@@ -6,18 +6,46 @@
  * Untuk Google, browser hanya menyerahkan ID token dan server yang
  * memverifikasinya; peran hasil /api/pii action "whoami" dipakai untuk
  * menyembunyikan tautan dashboard dan PII Situation Room dari yang bukan pengurus.
- * Token disimpan di localStorage sehingga tidak perlu login ulang tiap buka.
+ * Token disimpan di HttpOnly cookie (dikelola server), tidak di localStorage.
  */
 (() => {
   'use strict';
 
   const API = window.PBPII_CONFIG?.apiEndpoint || '/api/pii';
-  const TOKEN_KEY = 'pbpii_kader_token';
-  /** Sesi pengurus dan admin dibuat di halaman dashboard masing-masing, tetapi
-      tetap satu orang yang sama: semua fitur publik boleh memakainya. */
-  const TOKEN_KEY_STAF = ['pbpii_admin_token', 'pbpii_org_token'];
   const GIS_SRC = 'https://accounts.google.com/gsi/client';
   const listeners = new Set();
+
+  /** Read CSRF double-submit cookie. */
+  function readCsrfCookie() {
+    const cookies = (document.cookie || '').split(';');
+    for (const part of cookies) {
+      const [k, ...v] = part.trim().split('=');
+      if (k === '__Host-csrf') return v.join('=');
+    }
+    return '';
+  }
+
+  /**
+   * Global fetch wrapper: inject CSRF header + credentials on every POST to the
+   * PB PII API so feature modules don't each need their own CSRF plumbing.
+   */
+  (function patchFetch() {
+    const nativeFetch = window.fetch.bind(window);
+    window.fetch = function (input, init) {
+      const url = typeof input === 'string' ? input : (input && input.url) || '';
+      const method = String((init && init.method) ||
+        (typeof input !== 'string' && input && input.method) || 'GET').toUpperCase();
+      if (url.includes('/api/pii') && method === 'POST') {
+        init = init || {};
+        const headers = new Headers(init.headers || {});
+        const csrf = readCsrfCookie();
+        if (csrf && !headers.has('X-CSRF-Token')) headers.set('X-CSRF-Token', csrf);
+        init.headers = headers;
+        init.credentials = 'include';
+      }
+      return nativeFetch(input, init);
+    };
+  })();
 
   /* Ikon garis mengikuti bahasa ikon rel aplikasi, supaya menu akun tidak
      terasa seperti potongan dari halaman lain. */
@@ -47,24 +75,22 @@
   const adaJalurMasuk = () => !!(clientId || emailAuth);
   const tabAwal = () => (clientId ? 'google' : 'email');
 
-  /** Token kader saja: inilah yang ditulis panel masuk daftar kader. */
-  const kaderToken = () => localStorage.getItem(TOKEN_KEY) || '';
+  /** Read CSRF token from cookie. */
+  const getCsrfToken = readCsrfCookie;
 
-  /** Sesi peran mana pun, dibaca dari localStorage sehingga tetap hidup walau
-      tab ditutup. Satu login dipakai semua fitur, tidak perlu masuk ulang. */
+  /** Sesi peran mana pun — token dikelola server via HttpOnly cookie.
+      Fungsi ini dipakai untuk kompatibilitas; nilai aktual tidak dibaca dari sini. */
   function sessionToken() {
-    const kader = kaderToken();
-    if (kader) return kader;
-    return TOKEN_KEY_STAF.map((key) => localStorage.getItem(key) || '').find(Boolean) || '';
+    // Token ada di HttpOnly cookie, tidak bisa dibaca JS.
+    // Return empty string; backend akan baca dari cookie otomatis.
+    return '';
   }
 
   /** Dipakai halaman lain: "token" = sesi aktif peran apa pun. */
   const token = sessionToken;
 
   function buangToken(nilai) {
-    [TOKEN_KEY, ...TOKEN_KEY_STAF].forEach((key) => {
-      if (nilai && localStorage.getItem(key) === nilai) localStorage.removeItem(key);
-    });
+    // No-op: cookies are HttpOnly, cleared by server on logout
   }
 
   /** Tautan Drive langsung sering ditolak browser (kunjungan lintas akun Google),
@@ -88,10 +114,14 @@
   }
 
   async function api(body) {
+    const headers = { 'Content-Type': 'application/json' };
+    const csrf = getCsrfToken();
+    if (csrf) headers['X-CSRF-Token'] = csrf;
     const response = await fetch(API, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
+      headers,
+      body: JSON.stringify(body),
+      credentials: 'include' // Important: send cookies with request
     });
     const result = await response.json().catch(() => null);
     if (!result || !result.ok) {
@@ -116,20 +146,13 @@
   }
 
   async function refresh() {
-    const stored = sessionToken();
-    if (!stored) {
-      account = { role: 'tamu', name: '' };
-      emit();
-      return account;
-    }
     try {
-      const who = await api({ action: 'whoami', token: stored });
-      if (who.role === 'tamu') buangToken(stored);
-      account = { ...who, token: who.role === 'tamu' ? '' : stored };
+      const who = await api({ action: 'whoami' });
+      account = { ...who };
     } catch (error) {
       // Server belum versi baru: jangan paksa pengunjung login berulang kali.
       console.warn('Cek akun gagal:', error.message);
-      account = { role: 'tamu', name: '', unknown: true, token: stored };
+      account = { role: 'tamu', name: '', unknown: true };
     }
     emit();
     return account;
@@ -137,13 +160,12 @@
 
   /** Isi sesi yang baru saja dibuat server, lalu tutup panel. */
   function applySession(data) {
-    localStorage.setItem(TOKEN_KEY, data.token);
+    // Token is set via HttpOnly cookie by server; we just update account state
     account = {
       role: data.role || 'kader',
-      id: data.kader?.id || '',
-      name: data.kader?.name || '',
-      picture: data.kader?.picture || '',
-      token: data.token
+      id: data.kader?.id || data.org?.id || '',
+      name: data.kader?.name || data.org?.name || '',
+      picture: data.kader?.picture || data.org?.picture || ''
     };
     emit();
     // Jawaban Turnstile sekali pakai: jangan dipakai ulang pada login berikutnya.
@@ -165,8 +187,12 @@
     }));
   }
 
-  function signOut() {
-    [TOKEN_KEY, ...TOKEN_KEY_STAF].forEach((key) => localStorage.removeItem(key));
+  async function signOut() {
+    try {
+      await api({ action: 'logout' }); // Server will clear cookies
+    } catch (e) {
+      console.warn('Logout API call failed:', e);
+    }
     account = { role: 'tamu', name: '' };
     if (window.google?.accounts?.id) window.google.accounts.id.disableAutoSelect();
     emit();
@@ -505,9 +531,6 @@
   /** Dipakai tombol suka/komentar: kembalikan akun, atau buka login dulu. */
   async function requireAccount(notice) {
     if (account.role !== 'tamu') return account;
-    /* Server versi lama tidak menjawab whoami; sesi yang ada jangan dibuang,
-       kalau tidak pengunjung disuruh login ulang di setiap fitur. */
-    if (account.unknown && account.token) return { role: 'kader', name: '', token: account.token };
     if (!openPanel(notice)) throw new Error('Masuk kader belum dibuka.');
     return new Promise((resolve) => {
       const stop = onChange((current) => {
@@ -590,6 +613,8 @@ function paintChip() {
   }
 
   async function init() {
+    // Bootstrap CSRF cookie (GET route sets it) before state-changing calls.
+    try { await fetch(API + '?csrf=1', { credentials: 'include' }); } catch (e) { /* offline */ }
     const slots = document.querySelectorAll('[data-account]');
     if (!slots.length) return;
 

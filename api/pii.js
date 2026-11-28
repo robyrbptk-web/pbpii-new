@@ -8,6 +8,8 @@
  * can do: cap request size, drop abusive action/IP pairs fast, and forward the
  * real client IP downstream.
  */
+import { createHash } from 'node:crypto';
+
 /** Dipertahankan hanya sebagai pengenal kompatibel; tidak pernah dipanggil. */
 export const DEFAULT_GAS_WEB_APP_URL = '';
 
@@ -162,9 +164,9 @@ async function cobaGambarBerskala(id) {
 async function berkasStorage(id) {
   if (!pakaiSupabase()) return null;
   const modul = await import('../server/gas.mjs');
-  const baris = modul.berkasRow(id);
-  if (!baris) return null;
   try {
+    const baris = modul.berkasRow(id);
+    if (!baris) return null;
     const hasil = modul.simpan('GET', baris.emberas, baris.id);
     const bytes = Buffer.from(String(hasil.b64 || ''), 'base64');
     return bytes.length ? bytes : null;
@@ -249,9 +251,11 @@ async function serveDriveImage(req, res) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     return res.end(bytes);
   } catch (error) {
+    // Detail internal hanya di log server, bukan di badan respons.
+    console.error('[api/pii] gambar Drive error:', error?.message || error);
     const tooLarge = /melebihi batas/.test(String(error && error.message));
     return res.status(tooLarge ? 413 : 502)
-      .json({ ok: false, error: error.message || 'Gagal memuat gambar Drive.' });
+      .json({ ok: false, error: tooLarge ? 'Gambar terlalu besar untuk ditampilkan.' : 'Gambar sedang tidak dapat dimuat.' });
   }
 }
 
@@ -350,13 +354,16 @@ async function serveDrivePdf(req, res) {
     res.setHeader('Content-Length', String(blok.bytes.length));
     return res.end(blok.bytes);
   } catch (error) {
-    const status = error.status || 502;
-    return res.status(status).json({
-      ok: false,
-      error: status === 403
-        ? 'Akses berkas Pustaka ditolak. Silakan masuk ulang.'
-        : (error.message || 'Gagal memuat berkas Pustaka.')
-    });
+    console.error('[api/pii] pustaka pdf error:', error?.message || error);
+    const status = [400, 403, 404, 413].includes(error?.status) ? error.status : 502;
+    const pesan = status === 403
+      ? 'Akses berkas Pustaka ditolak. Silakan masuk ulang.'
+      : status === 404
+        ? 'Berkas Pustaka tidak ditemukan.'
+        : status === 413
+          ? 'Berkas Pustaka terlalu besar.'
+          : 'Gagal memuat berkas Pustaka. Silakan coba lagi sebentar.';
+    return res.status(status).json({ ok: false, error: pesan });
   }
 }
 
@@ -449,6 +456,52 @@ function bersihkanBody(body, action) {
 }
 
 /**
+ * H8 — pesan galat backend hanya diteruskan bila memang kalimat yang sengaja
+ * ditulis untuk pembaca manusia di gas/Code.gs. Galat tak terduga (PostgREST,
+ * stack trace, jalur berkas, kunci API) diganti kalimat umum. Kode dan
+ * retryAfter yang dikenal tetap diteruskan supaya widget captcha, pesan
+ * "terlalu sering", dan sesi berakhir tidak kehilangan perilakunya.
+ */
+const SAFE_ERROR_CODES = new Set(['captcha', 'bot', 'login_locked', 'rate_limited']);
+const SAFE_ERROR_PREFIX = new RegExp('^(?:' + [
+  'Acara', 'Aksi', 'Akun', 'Alamat', 'Alasan', 'Anda', 'Artikel', 'Balasan', 'Batas',
+  'Belum', 'Berkas', 'Captcha', 'Cerita', 'Data', 'Definisi', 'Email', 'Feed', 'Field',
+  'Formulir', 'Foto', 'Gambar', 'Google', 'Gunakan', 'Hanya', 'ID', 'Identitas', 'Isi',
+  'Jenis', 'Jenjang', 'Judul', 'Kata', 'Kategori', 'Kegiatan', 'Keputusan', 'Komentar',
+  'Konfirmasi', 'Kuota', 'Label', 'Lampiran', 'Layanan', 'Lembaga', 'Maksimal', 'Masa',
+  'Masuk', 'Nama', 'Pakai', 'Password', 'Pendaftaran', 'Penerima', 'Percakapan',
+  'Permintaan', 'Pertanyaan', 'Pesan', 'Peserta', 'Pilih', 'Postingan', 'Profil',
+  'Provinsi', 'Pustaka', 'Satu', 'Semua', 'Sesi', 'Setiap', 'Standar', 'Status', 'Story',
+  'Subjek', 'Sumber', 'Surat', 'Tahap', 'Tanggal', 'Tanya', 'Tautan', 'Terlalu', 'Tidak',
+  'Token', 'Topik', 'Total', 'Tulis', 'URL', 'Ukuran', 'Username', 'Verifikasi', 'Video', 'Waktu'
+].join('|') + ')\\b', 'i');
+const ERROR_INTERNAL = /(?:https?:\/\/|[A-Za-z]:\\|\/(?:home|users|var|tmp)\/|\.gs(?::|\b)|\.mjs:|\.cjs:|\.js:|apps[ -]?script|supabase|postgrest|PGRST|service_role|passwordHash|passwordSalt|apikey|authorization|bearer |token=|secret=|stack|TypeError|ReferenceError|SyntaxError|ECONN|ENOTFOUND|fetch failed|permission denied|relation )/i;
+const ERROR_EXACT = new Set([
+  'Tautan SK harus diawali https://',
+  'URL gambar harus diawali https://',
+  'URL gambar harus menggunakan https://',
+  'Tautan sumber harus alamat https yang lengkap, misalnya https://pbpii.or.id/berita.'
+]);
+const GENERIC_ERROR = 'Permintaan tidak dapat diproses. Silakan coba lagi.';
+
+export function bersihkanGalat(payload) {
+  if (!payload || typeof payload !== 'object' || payload.ok !== false) return payload;
+  const mentah = String(payload.error || '').trim();
+  const aman = mentah.length <= 240 && (
+    ERROR_EXACT.has(mentah) ||
+    (SAFE_ERROR_PREFIX.test(mentah) && !ERROR_INTERNAL.test(mentah))
+  );
+  const kodeMentah = String(payload.code || '');
+  const kode = SAFE_ERROR_CODES.has(kodeMentah) ? kodeMentah : '';
+  const detik = Number(payload.retryAfter);
+  const retryAfter = Number.isFinite(detik) && detik > 0 && detik <= 3600 ? Math.ceil(detik) : 0;
+  const bersih = { ok: false, error: aman ? mentah : GENERIC_ERROR };
+  if (kode) bersih.code = kode;
+  if (retryAfter) bersih.retryAfter = retryAfter;
+  return bersih;
+}
+
+/**
  * Pastikan balasan tidak pernah membocorkan Secret Key / Client Secret.
  * Site Key dan Client ID memang konfigurasi publik, jadi boleh dikirim ke
  * halaman yang memang membutuhkannya — bukan ke panel pengaturan admin.
@@ -516,6 +569,46 @@ function allow(key, rule) {
   return { ok: true };
 }
 
+/**
+ * H2 — pembatas laju awet via RPC Supabase (migrasi 0010). Map dalam proses
+ * tetap dipakai sebagai cadangan bila Supabase sedang tidak dapat dijangkau:
+ * lebih baik membatasi secara lokal daripada mengunci semua pengguna karena
+ * gangguan infrastruktur. Kunci di-hash supaya alamat IP tidak tersimpan
+ * apa-adanya di tabel pembatas.
+ */
+async function allowPersistent(key, rule) {
+  const url = String(process.env.SUPABASE_URL || '').replace(/\/+$/, '');
+  const secret = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+  if (!url || !secret) return allow(key, rule);
+
+  try {
+    const response = await fetch(`${url}/rest/v1/rpc/pii_rate_limit`, {
+      method: 'POST',
+      headers: {
+        apikey: secret,
+        Authorization: `Bearer ${secret}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json'
+      },
+      body: JSON.stringify({
+        p_key: createHash('sha256').update(key).digest('hex'),
+        p_limit: rule.limit,
+        p_window_ms: rule.windowMs
+      }),
+      signal: AbortSignal.timeout(2500)
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const result = await response.json();
+    return {
+      ok: result?.ok === true,
+      retryAfter: Math.max(1, Number(result?.retry_after) || 1)
+    };
+  } catch (error) {
+    console.error('[api/pii] durable limiter unavailable:', error?.message || error);
+    return allow(key, rule);
+  }
+}
+
 /** Lampiran formulir bersifat privat: hanya backend yang boleh mengambilnya. */
 async function serveFormFile(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
@@ -525,7 +618,7 @@ async function serveFormFile(req, res) {
   }
   const ip = clientIp(req);
   const token = String(req.headers['x-pii-sesi'] || '').slice(0, 160);
-  const decision = allow('form-file|' + ip, RULES.read);
+  const decision = await allowPersistent('form-file|' + ip, RULES.read);
   if (!decision.ok) {
     res.setHeader('Retry-After', String(decision.retryAfter));
     return res.status(429).json({ ok: false, error: 'Terlalu sering membuka lampiran. Coba lagi sebentar.' });
@@ -534,9 +627,13 @@ async function serveFormFile(req, res) {
   try {
     const hasil = await kirimAksi({ action: 'formFile', id, token, ip });
     if (!hasil?.ok) {
-      const pesan = String(hasil?.error || 'Lampiran tidak dapat diakses.');
+      const pesan = String(hasil?.error || '');
+      console.error('[api/pii] formFile ditolak:', pesan);
       const ditolak = /sesi|akses|milik|ditemukan/i.test(pesan);
-      return res.status(ditolak ? 403 : 502).json({ ok: false, error: pesan });
+      return res.status(ditolak ? 403 : 502).json({
+        ok: false,
+        error: ditolak ? 'Lampiran tidak dapat diakses.' : 'Lampiran sedang bermasalah. Silakan coba lagi.'
+      });
     }
     const data = hasil.data || {};
     const bytes = Buffer.from(String(data.b64 || ''), 'base64');
@@ -550,12 +647,92 @@ async function serveFormFile(req, res) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     return res.end(bytes);
   } catch (error) {
-    return res.status(502).json({ ok: false, error: error.message || 'Gagal membuka lampiran.' });
+    console.error('[api/pii] formFile error:', error?.message || error);
+    return res.status(502).json({ ok: false, error: 'Gagal membuka lampiran. Silakan coba lagi.' });
   }
+}
+
+/** Cookie name prefixes and CSRF header (double-submit pattern). */
+const CSRF_COOKIE = '__Host-csrf';
+const CSRF_HEADER = 'x-csrf-token';
+
+/** Parse a Cookie header into a plain object. */
+function parseCookies(req) {
+  const header = String(req.headers.cookie || '');
+  const out = {};
+  header.split(';').forEach((part) => {
+    const index = part.indexOf('=');
+    if (index < 0) return;
+    const key = part.slice(0, index).trim();
+    if (key) out[key] = part.slice(index + 1).trim();
+  });
+  return out;
+}
+
+/** Append a Set-Cookie header safely (multiple cookies allowed). */
+function appendCookie(res, value) {
+  const existing = res.getHeader('Set-Cookie');
+  if (!existing) {
+    res.setHeader('Set-Cookie', value);
+  } else if (Array.isArray(existing)) {
+    res.setHeader('Set-Cookie', [...existing, value]);
+  } else {
+    res.setHeader('Set-Cookie', [String(existing), value]);
+  }
+}
+
+/** Generate a cryptographically secure CSRF token (Web Crypto, ESM-safe). */
+function generateCsrfToken() {
+  if (globalThis.crypto?.randomUUID) {
+    return globalThis.crypto.randomUUID() + globalThis.crypto.randomUUID();
+  }
+  // Node 18 Web Crypto fallback
+  const bytes = new Uint8Array(32);
+  globalThis.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Issue CSRF cookie (readable by JS so it can be echoed in the header). */
+function setCsrfCookie(res, token) {
+  appendCookie(res, `${CSRF_COOKIE}=${token}; Path=/; Secure; SameSite=Strict; Max-Age=2592000`);
+}
+
+/** Set a session cookie (HttpOnly, Secure, SameSite=Strict). */
+function setSessionCookie(res, kind, token) {
+  appendCookie(res, `pbpii_${kind}_token=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=2592000`);
+}
+
+/** Clear all session cookies on logout. */
+function clearSessionCookies(res) {
+  ['kader', 'org', 'admin'].forEach((kind) => {
+    appendCookie(res, `pbpii_${kind}_token=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`);
+  });
+}
+
+/** Read session token from cookie (priority: admin > org > kader). */
+function getSessionTokenFromCookie(req) {
+  const cookies = parseCookies(req);
+  return cookies.pbpii_admin_token || cookies.pbpii_org_token || cookies.pbpii_kader_token || '';
+}
+
+/** Validate CSRF double-submit token (header must match cookie). */
+function validateCsrf(req) {
+  const cookies = parseCookies(req);
+  const cookieToken = cookies[CSRF_COOKIE] || '';
+  const headerToken = String(req.headers[CSRF_HEADER] || '');
+  return Boolean(cookieToken && headerToken && cookieToken === headerToken);
 }
 
 export default async function handler(req, res) {
   if (req.method === 'GET') {
+    // Bootstrap CSRF cookie on any GET so pages have it before first POST.
+    if (!parseCookies(req)[CSRF_COOKIE]) {
+      setCsrfCookie(res, generateCsrfToken());
+    }
+    // Lightweight CSRF bootstrap endpoint used by pages on load.
+    if (req.query?.csrf === '1') {
+      return res.status(200).json({ ok: true });
+    }
     if (req.query?.berkas) return serveFormFile(req, res);
     return req.query?.pdf ? serveDrivePdf(req, res) : serveDriveImage(req, res);
   }
@@ -565,6 +742,11 @@ export default async function handler(req, res) {
   // Jawaban autentikasi tidak boleh disimpan perantara, apa pun konfigurasi
   // hostingnya. Header vercel.json tetap dipertahankan sebagai lapis kedua.
   res.setHeader('Cache-Control', 'no-store');
+
+  // Ensure CSRF cookie exists for browser clients
+  if (!parseCookies(req)[CSRF_COOKIE]) {
+    setCsrfCookie(res, generateCsrfToken());
+  }
   if (!originDiperbolehkan(req)) {
     return res.status(403).json({
       ok: false,
@@ -577,7 +759,7 @@ export default async function handler(req, res) {
   const action = String(body.action || '');
   const ip = clientIp(req);
   const rule = ruleFor(action);
-  const decision = allow(`${action || 'kosong'}|${ip}`, rule);
+  const decision = await allowPersistent(`${action || 'kosong'}|${ip}`, rule);
 
   if (!decision.ok) {
     res.setHeader('Retry-After', String(decision.retryAfter));
@@ -599,18 +781,61 @@ export default async function handler(req, res) {
         ? action === 'uploadFormFile'
           ? 'Lampiran formulir terlalu besar (maksimal 3 MB).'
           : action === 'orgUploadPdf'
-            ? 'Lampiran PDF terlalu besar untuk diunggah (maksimal 2,5 MB).'
+            ? 'Lampinan PDF terlalu besar untuk diunggah (maksimal 2,5 MB).'
             : 'Berkas terlalu besar untuk diunggah (maksimal sekitar 3 MB).'
         : 'Permintaan terlalu besar untuk diproses.'
     });
   }
 
+  // CSRF validation for write actions (mutating state)
+  const isWriteAction = WRITE_ACTIONS.has(action) || LOGIN_ACTIONS.has(action) || action === 'logout';
+  if (isWriteAction && !validateCsrf(req)) {
+    return res.status(403).json({
+      ok: false,
+      code: 'csrf_invalid',
+      error: 'Validasi keamanan gagal. Muat ulang halaman lalu coba lagi.'
+    });
+  }
+
+  // Actions that bypass cookie-token injection (login/registration use their own credentials).
+  const NO_TOKEN_ACTIONS = new Set([
+    'health', 'public', 'captcha', 'login', 'orgLogin', 'kaderLogin', 'kaderEmailLogin',
+    'kaderRegister', 'orgRegister', 'publicRegister', 'orgLookup', 'publicForm'
+  ]);
+
   const url = process.env.GAS_WEB_APP_URL || DEFAULT_GAS_WEB_APP_URL;
   try {
     // Apps Script never sees the visitor's IP, so the durable limiter needs it here.
-    const data = await kirimAksi({ ...bersihkanBody(body, action), ip }, url);
-    return res.status(200).json(rapikanRespons(rewriteDriveImages(data), action));
+    const requestBody = { ...bersihkanBody(body, action), ip };
+
+    // Inject session from HttpOnly cookie for all authenticated actions (including whoami).
+    if (!NO_TOKEN_ACTIONS.has(action) && !requestBody.token) {
+      requestBody.token = getSessionTokenFromCookie(req);
+    }
+
+    const data = await kirimAksi(requestBody, url);
+
+    // Set session cookie on successful login. Role from the backend decides the
+    // cookie kind (ssoLogin can return either kader or org).
+    if (LOGIN_ACTIONS.has(action) && data?.token) {
+      const role = String(data.role || '');
+      const kind = role === 'admin' ? 'admin' : role === 'org' ? 'org' :
+        action === 'login' ? 'admin' : action === 'orgLogin' ? 'org' : 'kader';
+      setSessionCookie(res, kind, data.token);
+    }
+
+    // Clear session cookies on logout
+    if (action === 'logout') {
+      clearSessionCookies(res);
+    }
+
+    // Never return raw session tokens or unexpected upstream error text.
+    const rapi = bersihkanGalat(rapikanRespons(rewriteDriveImages(data), action));
+    if (rapi && rapi.data && typeof rapi.data === 'object') delete rapi.data.token;
+    return res.status(200).json(rapi);
   } catch (e) {
-    return res.status(502).json({ ok: false, error: e.message || 'Gagal menghubungi Apps Script.' });
+    // Sanitized error — never leak stack traces, PostgREST errors, or internal paths.
+    console.error('[api/pii] upstream error:', e && e.message ? e.message : e);
+    return res.status(502).json({ ok: false, error: 'Layanan data sedang bermasalah. Silakan coba lagi beberapa saat lagi.' });
   }
 }

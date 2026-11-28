@@ -95,6 +95,33 @@ function keKolom(nilai, tipe) {
 
 let aktif = null;
 
+/**
+ * Migrasi bisa dipasang setelah kode baru tayang. Selama kolom baru belum ada
+ * di database, jangan gagalkan seluruh permintaan hanya karena SELECT/PATCH
+ * menyebut nama kolom itu. Daftar ini diisi dari galat 42703 PostgREST dan
+ * bersih saat proses dimulai ulang (setelah migrasi dipasang).
+ */
+const KOLOM_HILANG = new Set();
+const TABEL_HILANG = new Set();
+/** Tabel pendukung yang memang belum ada sebelum migrasinya dipasang. */
+const TABEL_OPSIONAL = new Set(['audit_log']);
+
+function tabelTersedia(tabel) {
+  return !TABEL_HILANG.has(tabel);
+}
+
+function kolomTersedia(tabel, kolom) {
+  return !KOLOM_HILANG.has(`${tabel}.${kolom}`);
+}
+
+function tanpaKolomHilang(tabel, nilai) {
+  const bersih = {};
+  Object.keys(nilai || {}).forEach((kolom) => {
+    if (kolomTersedia(tabel, kolom)) bersih[kolom] = nilai[kolom];
+  });
+  return bersih;
+}
+
 export function sesi() {
   if (!aktif) aktif = { memo: new Map(), antre: [] };
   return aktif;
@@ -132,18 +159,23 @@ export function simpanSesi() {
   s.antre.length = 0;
   let ditulis = 0;
   for (const ubah of antre) {
+    if (!tabelTersedia(ubah.tabel)) continue;
     const alamat = `${encodeURIComponent(ubah.kunci)}=eq.${encodeURIComponent(ubah.pk)}`;
     if (ubah.op === 'ubah') {
-      rest(ubah.tabel, { metode: 'PATCH', kueri: alamat, badan: ubah.nilai });
+      const nilai = tanpaKolomHilang(ubah.tabel, ubah.nilai);
+      if (!Object.keys(nilai).length) continue;
+      rest(ubah.tabel, { metode: 'PATCH', kueri: alamat, badan: nilai });
       ditulis++;
     } else if (ubah.op === 'hapus') {
       rest(ubah.tabel, { metode: 'DELETE', kueri: alamat });
       ditulis++;
     } else if (ubah.op === 'tambah' && ubah.baris.length) {
-      const perluWakil = ubah.olehPk && ubah.baris.length <= MAKS_WAKIL;
+      const baris = ubah.baris.map((nilai) => tanpaKolomHilang(ubah.tabel, nilai));
+      if (!baris.some((nilai) => Object.keys(nilai).length)) continue;
+      const perluWakil = ubah.olehPk && baris.length <= MAKS_WAKIL;
       const hasil = rest(ubah.tabel, {
         metode: 'POST',
-        badan: ubah.baris,
+        badan: baris,
         kepala: { Prefer: `return=${perluWakil ? 'representation' : 'minimal'}` },
       });
       if (perluWakil) {
@@ -152,7 +184,7 @@ export function simpanSesi() {
           if (baru[i]) row.pk = baru[i][ubah.kunci];
         });
       }
-      ditulis += ubah.baris.length;
+      ditulis += baris.length;
     }
   }
   return { ditulis };
@@ -252,9 +284,34 @@ class Lembar {
     const s = sesi();
     const sudah = s.memo.get(this.meta.tabel);
     if (sudah) return sudah;
-    const hasil = rest(this.meta.tabel, {
-      kueri: `select=${this.meta.ambil.join(',')}&order=seq.asc.nullslast`,
-    });
+    if (!tabelTersedia(this.meta.tabel)) {
+      s.memo.set(this.meta.tabel, []);
+      return [];
+    }
+    let ambil = this.meta.ambil.filter((kolom) => kolomTersedia(this.meta.tabel, kolom));
+    let hasil = null;
+    for (;;) {
+      try {
+        hasil = rest(this.meta.tabel, {
+          kueri: `select=${ambil.join(',')}&order=seq.asc.nullslast`,
+        });
+        break;
+      } catch (galat) {
+        const pesan = String(galat && galat.message ? galat.message : galat);
+        if (/PGRST205|Could not find the table/i.test(pesan) && TABEL_OPSIONAL.has(this.meta.tabel)) {
+          TABEL_HILANG.add(this.meta.tabel);
+          s.memo.set(this.meta.tabel, []);
+          return [];
+        }
+        const cocok = /column\s+(?:(\w+)\.)?(\w+)\s+does not exist/i.exec(pesan);
+        const nama = cocok && (cocok[1] || this.meta.tabel);
+        const kolom = cocok && cocok[2];
+        if (!cocok || nama !== this.meta.tabel || ambil.indexOf(kolom) < 0) throw galat;
+        // Kolom migrasi baru belum dipasang: baca tanpa dia dan anggap kosong.
+        KOLOM_HILANG.add(`${this.meta.tabel}.${kolom}`);
+        ambil = ambil.filter((item) => item !== kolom);
+      }
+    }
     const baris = JSON.parse(hasil.teks || '[]').map((row) => ({
       pk: row[this.meta.pk],
       sel: this.meta.headers.map((_, i) => keSel(row, this.meta, i)),

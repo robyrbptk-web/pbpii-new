@@ -81,7 +81,20 @@
   <script src="/captcha.js"></script>
   <script src="akun.js"></script>
   <script>
+    // Bootstrap CSRF cookie before any state-changing request.
+    fetch('/api/pii?csrf=1', { credentials: 'include' }).catch(() => {});
+
     const API_ENDPOINT = '/api/pii';
+
+    function getCsrfToken() {
+      const cookies = (document.cookie || '').split(';');
+      for (const part of cookies) {
+        const [k, ...v] = part.trim().split('=');
+        if (k === '__Host-csrf') return v.join('=');
+      }
+      return '';
+    }
+
     const message = document.getElementById('loginMessage');
     const sesiAktif = document.getElementById('sesiAktif');
 
@@ -115,10 +128,13 @@
       if (akun.role === 'kader') {
         tautan.push('Kader: <b>' + (bersihkan(akun.name) || 'Kader PII') + '</b> — <a href="' + KAMBALI('/app') + '">' + (TUJUAN ? 'lanjut ke halaman tadi' : 'lanjut ke Beranda') + '</a>');
       }
-      if (localStorage.getItem('pbpii_org_token')) {
-        tautan.push('Lembaga: <b>' + (bersihkan(localStorage.getItem('pbpii_org_name')) || 'Lembaga PII') + '</b> — <a href="' + KAMBALI('/lembaga.html') + '">' + (TUJUAN ? 'lanjut ke halaman tadi' : 'lanjut ke dasbor') + '</a>');
+      // Staff sessions are tracked via the account module (HttpOnly cookies);
+      // tokens are no longer readable from localStorage.
+      const peran = akun.role || 'tamu';
+      if (peran === 'org') {
+        tautan.push('Lembaga: <b>' + (bersihkan(akun.name) || 'Lembaga PII') + '</b> — <a href="' + KAMBALI('/lembaga.html') + '">' + (TUJUAN ? 'lanjut ke halaman tadi' : 'lanjut ke dasbor') + '</a>');
       }
-      if (localStorage.getItem('pbpii_admin_token')) {
+      if (peran === 'admin') {
         tautan.push('Admin PB PII — <a href="/admin.html">lanjut ke dasbor</a>');
       }
       sesiAktif.classList.toggle('isi', tautan.length > 0);
@@ -163,16 +179,20 @@
       button.textContent = 'Memeriksa akun…';
       message.className = 'sso-msg';
       try {
+        const headers = { 'Content-Type': 'application/json' };
+        const csrf = getCsrfToken();
+        if (csrf) headers['X-CSRF-Token'] = csrf;
         const response = await fetch(API_ENDPOINT, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({
             action: 'ssoLogin',
             email: document.getElementById('loginEmail').value.trim(),
             password: document.getElementById('loginPassword').value,
             pii_hp: document.getElementById('loginForm').elements.pii_hp.value,
             ...(verifikasi ? verifikasi.fields() : {})
-          })
+          }),
+          credentials: 'include'
         });
         const result = await response.json();
         if (!response.ok || !result.ok) {
@@ -181,14 +201,11 @@
           throw error;
         }
         const data = result.data;
-        if (!data || !data.token) throw new Error('Server tidak mengembalikan token sesi.');
+        if (!data) throw new Error('Server tidak mengembalikan sesi.');
         if (data.role === 'kader') {
-          localStorage.setItem('pbpii_kader_token', data.token);
           tampilPesan(message, TUJUAN ? 'Masuk berhasil. Membuka halaman tadi…' : 'Masuk berhasil. Membuka Beranda kader…', 'success');
           setTimeout(() => { window.location.href = KAMBALI('/app'); }, 700);
         } else {
-          localStorage.setItem('pbpii_org_token', data.token);
-          localStorage.setItem('pbpii_org_name', (data.org && data.org.name) || '');
           tampilPesan(message, TUJUAN ? 'Masuk berhasil. Membuka halaman tadi…' : 'Masuk berhasil. Membuka dasbor lembaga…', 'success');
           setTimeout(() => { window.location.href = KAMBALI('/lembaga.html'); }, 700);
         }

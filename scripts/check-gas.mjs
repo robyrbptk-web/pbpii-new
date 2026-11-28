@@ -23,7 +23,7 @@ const HEADERS = {
   Forms: ['id', 'orgId', 'activityId', 'title', 'description', 'status', 'createdAt', 'updatedAt', 'fields'],
   Participants: ['id', 'formId', 'orgId', 'name', 'institution', 'phone', 'email', 'note', 'createdAt', 'answers', 'status', 'updatedAt', 'registrationKey'],
   Letters: ['id', 'fromOrgId', 'toOrgId', 'category', 'subject', 'body', 'status', 'createdAt', 'readAt', 'replyToId', 'threadId', 'attachmentId', 'attachmentName'],
-  Sessions: ['token', 'kind', 'subject', 'createdAt', 'expiresAt'],
+  Sessions: ['token', 'kind', 'subject', 'createdAt', 'expiresAt', 'lastActivity'],
   Chat: ['createdAt', 'kind', 'subject', 'question', 'answer', 'provider', 'status'],
   ChatKader: ['id', 'obrolan', 'dari', 'kepada', 'isi', 'createdAt', 'dibaca', 'status'],
   Standards: ['id', 'orgId', 'minPerMonth', 'setByOrgId', 'setByName', 'note', 'updatedAt'],
@@ -40,6 +40,7 @@ const HEADERS = {
   Notifikasi: ['id', 'untuk', 'jenis', 'judul', 'isi', 'tautan', 'dibuat', 'dibaca',
     'actorKey', 'actorName', 'actorPicture', 'targetType', 'targetId', 'grupKunci'],
   CeritaTonton: ['id', 'storyId', 'actorKey', 'ip', 'dibuat'],
+  Audit: ['id', 'createdAt', 'action', 'actor', 'role', 'target', 'result', 'ip', 'detail'],
   Fakta: ['id', 'topik', 'pernyataan', 'sumber', 'tautan', 'terbit',
     'berlakuSejak', 'berlakuSampai', 'status', 'diperbarui', 'peran'],
   PustakaBerkas: ['id', 'judul', 'kategori', 'ringkas', 'halaman', 'potong', 'byte', 'berkas', 'versi', 'tanggal', 'visibel'],
@@ -383,6 +384,7 @@ const exported = [
   'pustakaKonteksCocok_', 'pustakaJendela_',
   'ensureDefaultSettings_', 'sanitizeArticleHtml_', 'sanitizeLetterHtml_', 'saveArticle_', 'uploadImage_', 'driveImageUrl_',
   'orgUploadPdf_', 'orgUploadLetterImage_', 'orgSendLetter_', 'orgReadLetterAttachment_', 'orgReadLetterImage_',
+  'lampiranKind_', 'uploadFormFile_',
   'perbaikiFotoDrive', 'bytesDariTeksAngka_',
   'pustakaDaftar_',
   'feedAksi_', 'feedList_', 'feedKonteks_', 'feedSkor_', 'feedTautanMedia_', 'videoKind_', 'feedCekIsi_', 'FEED_TAB', 'FEED_JENIS', 'SHEET_SCHEMA', 'POST_HEADERS',
@@ -596,6 +598,35 @@ check('upload rejects bytes that fail post-save verification',
     data: Buffer.from([0xFF, 0xD8, 0xFF, 0x00]).toString('base64')
   })),
   'Foto gagal diverifikasi setelah disimpan. Silakan coba unggah ulang.');
+
+// Lampiran formulir: nama objek Storage harus acak dan markup aktif yang
+// menyamar sebagai .txt/.csv harus ditolak sebelum berkas disimpan.
+const lampiranAman = gas.uploadFormFile_({
+  name: 'catatan rapat.txt',
+  data: Buffer.from('Catatan rapat biasa.', 'utf8').toString('base64'),
+  ip: 'form-file-fixture-aman'
+});
+const berkasLampiran = driveFiles.find((file) => file.id === lampiranAman.fileId);
+check('lampiran formulir disimpan dengan nama acak', [
+  /^form-[a-z0-9-]+\.txt$/i.test(berkasLampiran?.name),
+  berkasLampiran?.name !== lampiranAman.name,
+  berkasLampiran?.description
+], [true, true, 'lampiran-formulir']);
+check('nama asli lampiran tetap dipakai untuk tampilan', lampiranAman.name, 'catatan rapat.txt');
+check('SVG yang menyamar sebagai .txt ditolak',
+  captureError(() => gas.uploadFormFile_({
+    name: 'virus.txt',
+    data: Buffer.from('<svg onload="alert(1)">', 'utf8').toString('base64'),
+    ip: 'form-file-fixture-svg'
+  })),
+  'Isi berkas tidak sesuai dengan ekstensinya.');
+check('HTML yang menyamar sebagai .csv ditolak',
+  captureError(() => gas.uploadFormFile_({
+    name: 'virus.csv',
+    data: Buffer.from('<!doctype html><script>alert(1)</script>', 'utf8').toString('base64'),
+    ip: 'form-file-fixture-html'
+  })),
+  'Isi berkas tidak sesuai dengan ekstensinya.');
 
 const senderOrg = rowsOf('Orgs').find((row) => row.id === 'pk-untan');
 const receiverOrg = rowsOf('Orgs').find((row) => row.id === 'pd-pontianak');
@@ -890,18 +921,48 @@ check('field nama wajib tidak dapat dihapus', captureError(() => gas.orgSaveForm
 
 // -------------------------------------- keamanan: pembatas laju, captcha, akun
 
-const sesiBerlaku = new Date(Date.now() + 3600 * 1000).toISOString();
+const sekarang = Date.now();
+const sesiBerlaku = new Date(sekarang + 3600 * 1000).toISOString();
+const idleTerlaluLama = new Date(sekarang - 31 * 60 * 1000).toISOString();
+const idleMenengah = new Date(sekarang - 20 * 60 * 1000).toISOString();
 seed('Sessions', [
-  { token: 'ses-rozak', kind: 'kader', subject: 'kader-rozak', createdAt: `${today}T07:00:00.000Z`, expiresAt: sesiBerlaku },
-  { token: 'ses-admin-kader', kind: 'kader', subject: 'kader-admin', createdAt: `${today}T07:00:00.000Z`, expiresAt: sesiBerlaku },
-  { token: 'ses-kuota', kind: 'kader', subject: 'kader-kuota', createdAt: `${today}T07:00:00.000Z`, expiresAt: sesiBerlaku },
-  { token: 'ses-panjang', kind: 'kader', subject: 'kader-panjang', createdAt: `${today}T07:00:00.000Z`, expiresAt: sesiBerlaku },
-  { token: 'ses-pd', kind: 'org', subject: 'pd-pontianak', createdAt: `${today}T07:00:00.000Z`, expiresAt: sesiBerlaku },
-  { token: 'ses-poltek', kind: 'org', subject: 'pk-poltek', createdAt: `${today}T07:00:00.000Z`, expiresAt: sesiBerlaku },
-  { token: 'ses-pb', kind: 'org', subject: 'pb-pii', createdAt: `${today}T07:00:00.000Z`, expiresAt: sesiBerlaku },
-  { token: 'ses-admin', kind: 'admin', subject: 'admin', createdAt: `${today}T07:00:00.000Z`, expiresAt: sesiBerlaku },
-  { token: 'ses-kedaluwarsa', kind: 'kader', subject: 'kader-rozak', createdAt: `${ancient}T07:00:00.000Z`, expiresAt: `${ancient}T07:00:00.000Z` }
+  { token: 'ses-rozak', kind: 'kader', subject: 'kader-rozak', createdAt: `${today}T07:00:00.000Z`, expiresAt: sesiBerlaku, lastActivity: sesiBerlaku },
+  { token: 'ses-admin-kader', kind: 'kader', subject: 'kader-admin', createdAt: `${today}T07:00:00.000Z`, expiresAt: sesiBerlaku, lastActivity: sesiBerlaku },
+  { token: 'ses-kuota', kind: 'kader', subject: 'kader-kuota', createdAt: `${today}T07:00:00.000Z`, expiresAt: sesiBerlaku, lastActivity: sesiBerlaku },
+  { token: 'ses-panjang', kind: 'kader', subject: 'kader-panjang', createdAt: `${today}T07:00:00.000Z`, expiresAt: sesiBerlaku, lastActivity: sesiBerlaku },
+  { token: 'ses-pd', kind: 'org', subject: 'pd-pontianak', createdAt: `${today}T07:00:00.000Z`, expiresAt: sesiBerlaku, lastActivity: sesiBerlaku },
+  { token: 'ses-poltek', kind: 'org', subject: 'pk-poltek', createdAt: `${today}T07:00:00.000Z`, expiresAt: sesiBerlaku, lastActivity: sesiBerlaku },
+  { token: 'ses-pb', kind: 'org', subject: 'pb-pii', createdAt: `${today}T07:00:00.000Z`, expiresAt: sesiBerlaku, lastActivity: sesiBerlaku },
+  { token: 'ses-admin', kind: 'admin', subject: 'admin', createdAt: `${today}T07:00:00.000Z`, expiresAt: sesiBerlaku, lastActivity: sesiBerlaku },
+  { token: 'ses-kedaluwarsa', kind: 'kader', subject: 'kader-rozak', createdAt: `${ancient}T07:00:00.000Z`, expiresAt: `${ancient}T07:00:00.000Z`, lastActivity: `${ancient}T07:00:00.000Z` },
+  { token: 'ses-idle', kind: 'kader', subject: 'kader-rozak', createdAt: `${ancient}T07:00:00.000Z`, expiresAt: sesiBerlaku, lastActivity: idleTerlaluLama },
+  { token: 'ses-aktif', kind: 'kader', subject: 'kader-rozak', createdAt: `${ancient}T07:00:00.000Z`, expiresAt: sesiBerlaku, lastActivity: idleMenengah }
 ]);
+
+// H7 — BOLA/IDOR: ID tujuan datang dari browser, jadi setiap aksi lembaga
+// harus mengulang pemeriksaan kepemilikan terhadap sesi yang dipakai.
+check('PD tidak dapat menghapus kegiatan PK di bawahnya', request({
+  action: 'orgDeleteActivity', token: 'ses-pd', id: 'act-kadaria'
+}).error, 'Kegiatan ini bukan milik lembaga Anda.');
+check('PD tidak dapat mengubah status formulir PK di bawahnya', request({
+  action: 'orgSetFormStatus', token: 'ses-pd', id: 'form-lk-open', status: 'closed'
+}).error, 'Formulir ini bukan milik lembaga Anda.');
+check('PD tidak dapat menghapus peserta formulir PK di bawahnya', request({
+  action: 'orgDeleteParticipant', token: 'ses-pd', id: 'p1'
+}).error, 'Peserta ini bukan milik formulir lembaga Anda.');
+check('lembaga di luar percakapan tidak dapat menandai surat', request({
+  action: 'orgMarkLetter', token: 'ses-poltek', id: sentLetter.id, status: 'read'
+}).error, 'Surat ini bukan milik lembaga Anda.');
+check('PK tidak dapat memverifikasi PK lain di luar bawahannya', request({
+  action: 'orgVerify', token: 'ses-poltek', id: 'pk-untan', decision: 'verified'
+}).error, 'Hanya atasan langsung atau PB yang dapat memverifikasi lembaga ini.');
+const formDariAtasan = request({ action: 'orgParticipants', token: 'ses-pd', formId: 'form-lk-open' });
+check('atasan dapat membaca peserta bawahan tanpa hak mengubah', [
+  formDariAtasan.ok,
+  formDariAtasan.data.canEdit,
+  formDariAtasan.data.canDelete
+], [true, false, false]);
+
 seed('Kaders', [
   { id: 'kader-kuota', email: 'kuota@example.com', name: 'Kader Kuota', picture: '', googleSub: 'sub-kuota', createdAt: `${today}T04:00:00.000Z`, lastLoginAt: `${today}T04:00:00.000Z`, note: '' },
   { id: 'kader-panjang', email: 'panjang@example.com', name: 'Kader Panjang', picture: '', googleSub: 'sub-panjang', createdAt: `${today}T04:00:00.000Z`, lastLoginAt: `${today}T04:00:00.000Z`, note: '' }
@@ -1067,6 +1128,12 @@ check('whoami mengenali kader', siapa.data.role, 'kader');
 check('kader tidak punya jenjang pengurus', 'jenjang' in siapa.data, false);
 check('tamu tanpa token dikenali sebagai tamu', request({ action: 'whoami' }).data.role, 'tamu');
 check('sesi kader kedaluwarsa tidak dianggap kader', request({ action: 'whoami', token: 'ses-kedaluwarsa' }).data.role, 'tamu');
+check('sesi idle lebih dari 30 menit ditolak', request({ action: 'whoami', token: 'ses-idle' }).data.role, 'tamu');
+request({ action: 'whoami', token: 'ses-aktif' });
+const aktifTersimpan = rowsOf('Sessions').find((row) => row.token === 'ses-aktif');
+check('aktivitas sesi diperbaharui setelah melewati setengah jendela idle',
+  Date.parse(aktifTersimpan.lastActivity) >= sekarang - 60000, true);
+check('sesi yang baru digunakan tetap dikenali', request({ action: 'whoami', token: 'ses-aktif' }).data.role, 'kader');
 check('kader lolos sebagai identitas Tanya PII', gas.chatIdentity_({ token: 'ses-rozak' }).kind, 'kader');
 check('token rusak ditolak sebelum diverifikasi', request({ action: 'kaderLogin', idToken: 'abc', ip: '198.51.100.5' }).ok, false);
 http.google = { ...klaimGoogle, aud: 'klien-punya-orang-lain' };
@@ -1075,6 +1142,10 @@ http.google = { ...klaimGoogle, exp: Math.floor(Date.now() / 1000) - 60 };
 check('token Google kedaluwarsa ditolak', request({ action: 'kaderLogin', idToken: 'head.payload.sig', ip: '198.51.100.6' }).error, 'Token login sudah kedaluwarsa. Silakan masuk ulang.');
 http.google = { ...klaimGoogle, email_verified: false };
 check('email Google belum terverifikasi ditolak', request({ action: 'kaderLogin', idToken: 'head.payload.sig', ip: '198.51.100.7' }).ok, false);
+http.google = { ...klaimGoogle, azp: 'klien-punya-orang-lain' };
+check('azp Google yang tidak cocok ditolak', request({ action: 'kaderLogin', idToken: 'head.payload.sig', ip: '198.51.100.9' }).error, 'Token login tidak dibuat untuk website ini.');
+http.google = { ...klaimGoogle, exp: undefined };
+check('token Google tanpa batas waktu ditolak', request({ action: 'kaderLogin', idToken: 'head.payload.sig', ip: '198.51.100.10' }).error, 'Token login sudah kedaluwarsa. Silakan masuk ulang.');
 http.google = { ...klaimGoogle, name: 'Bilal Baru' };
 const masukKedua = request({ action: 'kaderLogin', idToken: 'head.payload.sig', ip: '198.51.100.8' });
 check('login ulang memakai baris kader yang sama', rowsOf('Kaders').filter((row) => row.googleSub === 'sub-baru').length, 1);

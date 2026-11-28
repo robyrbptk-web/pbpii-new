@@ -20,7 +20,7 @@ const sumber = readFileSync(join(AKAR, 'gas', 'Code.gs'), 'utf8');
 const DISEDIAKAN = [
   'Utilities', 'PropertiesService', 'CacheService', 'LockService', 'Session',
   'ScriptApp', 'ContentService', 'HtmlService', 'SpreadsheetApp', 'DriveApp',
-  'UrlFetchApp', 'Logger', 'tautanMedia_', 'polaMedia_',
+  'UrlFetchApp', 'Logger', 'PiiPassword', 'tautanMedia_', 'polaMedia_',
   'Buffer', 'process', 'require', 'module', 'exports', 'global', 'globalThis',
 ];
 const bertabrakan = DISEDIAKAN.filter((nama) =>

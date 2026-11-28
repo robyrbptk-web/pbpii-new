@@ -811,12 +811,26 @@
   <script src="/editor.js"></script>
   <script src="/form-builder.js"></script>
   <script>
+    // Bootstrap CSRF cookie before any state-changing request.
+    fetch('/api/pii?csrf=1', { credentials: 'include' }).catch(() => {});
+
     const API_ENDPOINT = '/api/pii';
     let state = {settings:{}, articles:[], gallery:[], orgs:[], activities:[]};
     let busy = false;
 
     const $ = id => document.getElementById(id);
-    const token = () => localStorage.getItem('pbpii_admin_token') || '';
+
+    // CSRF token from cookie
+    function getCsrfToken() {
+      const cookieHeader = document.cookie || '';
+      const cookies = Object.fromEntries(
+        cookieHeader.split(';').map(c => {
+          const [k, ...v] = c.trim().split('=');
+          return [k, v.join('=')];
+        })
+      );
+      return cookies['__Host-csrf'] || '';
+    }
 
     function escapeHTML(value) {
       return String(value == null ? '' : value).replace(/[&<>"']/g, c =>
@@ -891,17 +905,19 @@
     }
 
     async function api(action, extra={}) {
+      const headers = {'Content-Type':'application/json'};
+      const csrf = getCsrfToken();
+      if (csrf) headers['X-CSRF-Token'] = csrf;
       const response = await fetch(API_ENDPOINT, {
         method:'POST',
-        headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({action, token:token(), ...extra})
+        headers,
+        body:JSON.stringify({action, ...extra}),
+        credentials: 'include'
       });
       const result = await response.json();
       if (!response.ok || !result.ok) {
         const error = new Error(result.error || 'Permintaan gagal.');
         if (/sesi berakhir|token tidak valid/i.test(error.message)) {
-          localStorage.removeItem('pbpii_admin_token');
-          localStorage.removeItem('pbpii_admin_username');
           window.location.replace('/login.html');
         }
         throw error;
@@ -2516,13 +2532,15 @@
     });
 
     async function start() {
-      if (!token()) {
+      try {
+        // Verify session via whoami - will redirect to login if invalid
+        await api('whoami');
+        await loadData();
+        const halaman = new URLSearchParams(window.location.search).get('halaman');
+        if (halaman && document.getElementById('page-' + halaman)) showPage(halaman);
+      } catch (e) {
         window.location.replace('/login.html');
-        return;
       }
-      await loadData();
-      const halaman = new URLSearchParams(window.location.search).get('halaman');
-      if (halaman && document.getElementById('page-' + halaman)) showPage(halaman);
     }
 
     start();

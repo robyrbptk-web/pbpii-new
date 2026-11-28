@@ -507,14 +507,16 @@ export const META = {
       "kind",
       "subject",
       "createdAt",
-      "expiresAt"
+      "expiresAt",
+      "lastActivity"
     ],
     "peta": [
       "token",
       "kind",
       "subject",
       "created_at",
-      "expires_at"
+      "expires_at",
+      "last_activity_at"
     ],
     "pk": "token",
     "tipe": [
@@ -522,7 +524,8 @@ export const META = {
       "text not null",
       "text not null",
       "timestamptz not null default now()",
-      "timestamptz not null"
+      "timestamptz not null",
+      "timestamptz not null default now()"
     ],
     "ambil": [
       "token",
@@ -530,6 +533,7 @@ export const META = {
       "subject",
       "created_at",
       "expires_at",
+      "last_activity_at",
       "seq"
     ]
   },
@@ -1410,6 +1414,55 @@ export const META = {
       "actor_key",
       "ip",
       "dibuat",
+      "seq"
+    ]
+  },
+  "Audit": {
+    "tabel": "audit_log",
+    "headers": [
+      "id",
+      "createdAt",
+      "action",
+      "actor",
+      "role",
+      "target",
+      "result",
+      "ip",
+      "detail"
+    ],
+    "peta": [
+      "id",
+      "created_at",
+      "action",
+      "actor",
+      "role",
+      "target",
+      "result",
+      "ip",
+      "detail"
+    ],
+    "pk": "id",
+    "tipe": [
+      "text primary key",
+      "timestamptz not null default now()",
+      "text not null",
+      "text not null default ''",
+      "text not null default ''",
+      "text not null default ''",
+      "text not null default ''",
+      "text not null default ''",
+      "text not null default ''"
+    ],
+    "ambil": [
+      "id",
+      "created_at",
+      "action",
+      "actor",
+      "role",
+      "target",
+      "result",
+      "ip",
+      "detail",
       "seq"
     ]
   }
