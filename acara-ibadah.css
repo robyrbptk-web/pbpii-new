@@ -1,0 +1,745 @@
+/* ==========================================================================
+   Penyempurnaan tampilan halaman Acara dan Ruang Ibadah.
+   Berkas ini dimuat setelah theme-unified.css supaya aturan khusus halaman
+   menang tanpa !important. Warna tetap mengikuti tema navy–biru–putih.
+   ========================================================================== */
+
+/* --------------------------------------------------------------- hero art */
+
+body.acara-page .acara-hero-image.hero-art,
+body.ibadah-page .ibadah-hero-image.hero-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+body.acara-page .acara-hero-image.hero-art::before,
+body.ibadah-page .ibadah-hero-image.hero-art::before {
+  display: none;
+}
+
+.hero-art-card {
+  position: relative;
+  width: min(100%, 390px);
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 24%);
+  border-radius: 26px;
+  padding: 18px 18px 16px;
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgb(126 201 244 / 24%), transparent 60%),
+    linear-gradient(160deg, rgb(255 255 255 / 17%), rgb(255 255 255 / 5%));
+  box-shadow: 0 30px 70px rgb(3 20 38 / 38%), inset 0 1px 0 rgb(255 255 255 / 40%);
+  color: #fff;
+  backdrop-filter: blur(10px);
+  transform: rotate(-1.1deg);
+}
+
+.hero-art-card::before {
+  position: absolute;
+  top: -46%;
+  right: -22%;
+  width: 230px;
+  height: 230px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(126 201 244 / 30%), transparent 72%);
+  content: '';
+  pointer-events: none;
+}
+
+.hero-art-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.hero-art-eyebrow {
+  color: #bfe2fb;
+  font-size: .64rem;
+  font-weight: 800;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+
+.hero-art-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 999px;
+  padding: 4px 9px;
+  background: rgb(255 255 255 / 9%);
+  color: #eaf6ff;
+  font-size: .62rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.hero-art-live i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #7fe0a8;
+  box-shadow: 0 0 0 3px rgb(127 224 168 / 18%);
+}
+
+.hero-art-list {
+  position: relative;
+  display: grid;
+  gap: 8px;
+}
+
+.hero-art-item {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  border: 1px solid rgb(255 255 255 / 13%);
+  border-radius: 14px;
+  padding: 9px 11px;
+  background: rgb(255 255 255 / 7%);
+}
+
+.hero-art-item b,
+.hero-art-feature b {
+  display: block;
+  font-size: .82rem;
+  letter-spacing: -.01em;
+}
+
+.hero-art-item small,
+.hero-art-feature small {
+  display: block;
+  margin-top: 2px;
+  color: #b9d7ee;
+  font-size: .66rem;
+  line-height: 1.35;
+}
+
+.hero-art-ico {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 11px;
+  background: linear-gradient(145deg, rgb(242 193 78 / 28%), rgb(126 201 244 / 18%));
+  color: #ffe3a3;
+}
+
+.hero-art-ico svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.hero-art-foot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 13px;
+  border-top: 1px solid rgb(255 255 255 / 14%);
+  padding-top: 11px;
+  color: #bcd9ee;
+  font-size: .68rem;
+}
+
+.hero-art-foot b {
+  color: #fff;
+  font-size: .72rem;
+}
+
+.hero-art-feature {
+  position: relative;
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  align-items: center;
+  gap: 11px;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 16px;
+  padding: 11px;
+  background: rgb(255 255 255 / 8%);
+}
+
+.hero-art-feature .hero-art-ico {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+}
+
+.hero-art-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 9px;
+}
+
+.hero-art-grid span {
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 12px;
+  padding: 8px 10px;
+  background: rgb(255 255 255 / 6%);
+}
+
+.hero-art-grid b {
+  display: block;
+  font-size: .74rem;
+}
+
+.hero-art-grid small {
+  display: block;
+  margin-top: 1px;
+  color: #b9d7ee;
+  font-size: .62rem;
+}
+
+/* --------------------------------------------------------------- hero acara */
+
+body.acara-page .acara-hero {
+  grid-template-columns: minmax(0, 1fr) minmax(280px, .68fr);
+  gap: clamp(24px, 4vw, 54px);
+  padding: clamp(42px, 5vw, 66px) max(6vw, 24px);
+}
+
+body.acara-page .acara-hero h1 {
+  max-width: 17ch;
+  font-size: clamp(1.9rem, 3.5vw, 2.9rem);
+}
+
+body.acara-page .acara-hero-copy > p:not(.eyebrow) {
+  max-width: 58ch;
+}
+
+.acara-hero-points {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.acara-hero-points li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 999px;
+  padding: 6px 11px;
+  background: rgb(255 255 255 / 7%);
+  color: #dcecf9;
+  font-size: .72rem;
+  font-weight: 600;
+}
+
+.acara-hero-points svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+/* ------------------------------------------------------------- papan acara */
+
+body.acara-page .acara-board {
+  max-width: 1180px;
+  padding-top: clamp(34px, 4vw, 54px);
+  padding-bottom: clamp(44px, 5vw, 68px);
+}
+
+body.acara-page .acara-board .section-heading {
+  margin-bottom: 24px;
+}
+
+body.acara-page .acara-filters {
+  display: grid;
+  grid-template-columns: auto minmax(210px, 1fr) minmax(176px, auto);
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 10px;
+  background: #fff;
+  box-shadow: 0 10px 30px rgb(16 43 73 / 5%);
+}
+
+body.acara-page .acara-chips {
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+body.acara-page .acara-chips::-webkit-scrollbar {
+  display: none;
+}
+
+body.acara-page .acara-chips button {
+  white-space: nowrap;
+}
+
+body.acara-page .acara-search {
+  position: relative;
+  min-width: 0;
+}
+
+body.acara-page .acara-search svg {
+  position: absolute;
+  left: 14px;
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: #7d8fa1;
+  stroke-linecap: round;
+  stroke-width: 1.8;
+  pointer-events: none;
+}
+
+body.acara-page .acara-search input {
+  width: 100%;
+  padding-left: 40px;
+  background: #f8fbfe;
+}
+
+body.acara-page .acara-level,
+body.acara-page .acara-level select {
+  width: 100%;
+}
+
+body.acara-page .acara-feed-status {
+  max-width: none;
+  margin-bottom: 12px;
+  padding: 0 4px;
+}
+
+body.acara-page .acara-list {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+body.acara-page .acara-card {
+  display: grid;
+  grid-template-columns: minmax(230px, 34%) minmax(0, 1fr);
+  border-radius: 22px;
+}
+
+body.acara-page .acara-cover {
+  width: 100%;
+  height: 100%;
+  min-height: 230px;
+  aspect-ratio: auto;
+}
+
+body.acara-page .acara-cover::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 46%;
+  background: linear-gradient(transparent, rgb(6 27 51 / 34%));
+  content: '';
+  pointer-events: none;
+}
+
+body.acara-page .acara-date {
+  top: 14px;
+  left: 14px;
+  z-index: 1;
+  border-radius: 14px;
+  padding: 8px 10px;
+}
+
+body.acara-page .acara-tag-lampau {
+  z-index: 1;
+  right: 14px;
+  bottom: 14px;
+}
+
+body.acara-page .acara-body {
+  gap: 8px;
+  padding: 22px 24px 22px;
+}
+
+body.acara-page .acara-meta > span:first-child {
+  border-radius: 999px;
+  padding: 4px 10px;
+  background: #e8f3fc;
+  color: #145a8a;
+  font-size: .68rem;
+  letter-spacing: .06em;
+}
+
+body.acara-page .acara-jenjang {
+  border-color: #e4ebf2;
+  background: #f4f7fa;
+  color: #5a6d80;
+  font-size: .68rem;
+}
+
+body.acara-page .acara-body h3 {
+  font-size: 1.2rem;
+  line-height: 1.25;
+}
+
+body.acara-page .acara-actions {
+  gap: 10px 14px;
+  padding-top: 14px;
+}
+
+body.acara-page .acara-social {
+  margin-top: 16px;
+}
+
+body.acara-page .acara-social button {
+  min-height: 44px;
+}
+
+/* ------------------------------------------------------------- panduan acara */
+
+body.acara-page .acara-guide {
+  max-width: 1180px;
+  margin: 0 auto;
+  gap: 18px;
+}
+
+body.acara-page .guide-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  background: linear-gradient(160deg, #f6fbff, #fff 58%);
+  box-shadow: 0 14px 36px rgb(16 43 73 / 6%);
+}
+
+body.acara-page .guide-card::before {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+  height: 4px;
+  background: linear-gradient(90deg, var(--navy), #2f8bc9 58%, transparent);
+  content: '';
+}
+
+body.acara-page #keaktifanGuide::before {
+  background: linear-gradient(90deg, #b8842a, #f2c14e 58%, transparent);
+}
+
+body.acara-page .guide-steps > div {
+  transition: border-color .18s ease, transform .18s ease;
+}
+
+body.acara-page .guide-steps > div:hover {
+  border-color: #c3d9ea;
+  transform: translateX(2px);
+}
+
+/* --------------------------------------------------------------- ruang ibadah */
+
+body.ibadah-page .ibadah-app {
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px 20px 16px;
+}
+
+body.ibadah-page .ibadah-app > .ibadah-hero {
+  grid-template-columns: minmax(0, 1fr) minmax(260px, .62fr);
+  gap: clamp(18px, 3vw, 40px);
+  overflow: hidden;
+  border-radius: 24px;
+  padding: clamp(16px, 2.2vw, 26px) clamp(20px, 3vw, 36px);
+}
+
+body.ibadah-page .ibadah-hero .eyebrow {
+  margin: 0;
+  font-size: .64rem;
+}
+
+body.ibadah-page .ibadah-hero h1 {
+  max-width: 26ch;
+  margin: 6px 0 8px;
+  font-size: clamp(1.35rem, 2.3vw, 2rem);
+  line-height: 1.14;
+}
+
+body.ibadah-page .ibadah-hero-copy > p:not(.eyebrow) {
+  max-width: 62ch;
+  margin-bottom: 0;
+  color: #cfe4f4;
+  font-size: .84rem;
+  line-height: 1.55;
+}
+
+body.ibadah-page .ibadah-hero-actions {
+  gap: 8px;
+  margin-top: 12px;
+}
+
+body.ibadah-page .ibadah-hero-actions .button {
+  min-height: 44px;
+  padding: 9px 16px;
+  font-size: .8rem;
+}
+
+body.ibadah-page .ibadah-hero-image.hero-art .hero-art-card {
+  width: min(100%, 330px);
+  transform: rotate(-.8deg);
+}
+
+body.ibadah-page .ib-app-tabs {
+  gap: 8px;
+}
+
+body.ibadah-page .ib-app-tabs .ib-tile {
+  min-height: 56px;
+  border-color: #e4edf5;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgb(16 43 73 / 4%);
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease, background .18s ease, color .18s ease;
+}
+
+body.ibadah-page .ib-app-tabs .ib-tile:hover {
+  border-color: #bcd8ec;
+  box-shadow: 0 10px 24px rgb(16 43 73 / 8%);
+  transform: translateY(-2px);
+}
+
+body.ibadah-page .ib-app-tabs .ib-tile.is-active,
+body.ibadah-page .ib-app-tabs .ib-tile[aria-selected="true"] {
+  border-color: #176da8;
+  background: linear-gradient(135deg, #176da8, #0f3f66);
+  box-shadow: 0 10px 24px rgb(20 73 111 / 22%);
+}
+
+body.ibadah-page .ib-app-tabs .ib-tile.is-active:hover,
+body.ibadah-page .ib-app-tabs .ib-tile[aria-selected="true"]:hover {
+  border-color: #176da8;
+  transform: translateY(-2px);
+}
+
+body.ibadah-page .ib-app-panels {
+  border-radius: 24px;
+}
+
+body.ibadah-page .ib-panel {
+  border: 1px solid rgb(255 255 255 / 8%);
+  scrollbar-color: rgb(242 193 78 / 45%) transparent;
+}
+
+body.ibadah-page .ib-row {
+  transition: background .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+
+body.ibadah-page .ib-row:hover {
+  border-color: rgb(255 255 255 / 16%);
+  background: rgb(255 255 255 / 9%);
+}
+
+body.ibadah-page .ib-row.is-next {
+  box-shadow: inset 0 0 0 1px rgb(242 193 78 / 22%);
+}
+
+/* --------------------------------------------------------------- responsif */
+
+@media (min-width: 901px) {
+  body.ibadah-page .ib-app-tabs {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  body.acara-page .acara-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+
+  body.acara-page .acara-hero-image.hero-art {
+    display: none;
+  }
+
+  body.ibadah-page .ibadah-app > .ibadah-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body.ibadah-page .ibadah-hero-image.hero-art {
+    display: none;
+  }
+}
+
+@media (max-width: 860px) {
+  body.acara-page .acara-filters {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  body.acara-page .acara-chips {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 820px) {
+  body.acara-page .acara-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body.acara-page .acara-cover {
+    height: 210px;
+    min-height: 210px;
+  }
+}
+
+@media (max-width: 680px) {
+  body.acara-page .acara-hero {
+    padding: 34px 18px 38px;
+  }
+
+  body.acara-page .acara-hero h1 {
+    max-width: none;
+    font-size: clamp(1.8rem, 7.4vw, 2.3rem);
+  }
+
+  body.acara-page .acara-hero-image.hero-art {
+    display: none;
+  }
+
+  body.acara-page .acara-hero-points {
+    margin-top: 14px;
+  }
+
+  body.acara-page .acara-board {
+    padding-top: 28px;
+  }
+
+  body.acara-page .acara-board .section-heading {
+    margin-bottom: 18px;
+  }
+
+  body.acara-page .acara-filters {
+    grid-template-columns: minmax(0, 1fr);
+    border-radius: 16px;
+    padding: 8px;
+  }
+
+  body.acara-page .acara-chips {
+    grid-column: auto;
+    width: 100%;
+    border-radius: 14px;
+  }
+
+  body.acara-page .acara-chips button {
+    flex: 1 0 auto;
+    padding: 0 13px;
+  }
+
+  body.acara-page .acara-cover {
+    height: 184px;
+    min-height: 184px;
+  }
+
+  body.acara-page .acara-body {
+    padding: 18px 17px 19px;
+  }
+
+  body.acara-page .acara-body h3 {
+    font-size: 1.1rem;
+  }
+
+  body.acara-page .acara-guide {
+    gap: 14px;
+  }
+
+  body.ibadah-page .ibadah-app {
+    gap: 8px;
+    padding: 8px 10px calc(70px + env(safe-area-inset-bottom));
+  }
+
+  body.ibadah-page .ibadah-app > .ibadah-hero {
+    border-radius: 18px;
+    padding: 12px 14px;
+  }
+
+  body.ibadah-page .ibadah-hero h1 {
+    max-width: none;
+    margin: 4px 0 0;
+    font-size: 1.1rem;
+  }
+
+  body.ibadah-page .ibadah-hero-copy > p:not(.eyebrow) {
+    display: none;
+  }
+
+  body.ibadah-page .ibadah-hero-actions {
+    display: none;
+  }
+
+  body.ibadah-page .ib-app-tabs .ib-tile {
+    min-height: 54px;
+  }
+
+  body.ibadah-page .ib-app-panels {
+    border-radius: 20px;
+  }
+}
+
+@media (max-height: 840px) and (min-width: 681px) {
+  body.ibadah-page .ibadah-hero-copy > p:not(.eyebrow) {
+    display: none;
+  }
+
+  body.ibadah-page .ibadah-hero-image.hero-art {
+    display: none;
+  }
+
+  body.ibadah-page .ibadah-app > .ibadah-hero {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px clamp(18px, 3vw, 30px);
+  }
+
+  body.ibadah-page .ibadah-hero .eyebrow {
+    font-size: .58rem;
+  }
+
+  body.ibadah-page .ibadah-hero h1 {
+    margin: 3px 0 8px;
+    font-size: clamp(1.15rem, 2vw, 1.5rem);
+  }
+
+  body.ibadah-page .ibadah-hero-actions {
+    margin-top: 8px;
+  }
+}
+
+@media (max-width: 520px) {
+  body.acara-page .acara-cover {
+    height: 168px;
+    min-height: 168px;
+  }
+
+  body.acara-page .acara-actions {
+    align-items: stretch;
+  }
+
+  body.acara-page .acara-actions .acara-cta,
+  body.acara-page .acara-actions .acara-calendar {
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-art-card,
+  body.ibadah-page .ib-app-tabs .ib-tile,
+  body.ibadah-page .ib-row,
+  body.acara-page .guide-steps > div {
+    transform: none;
+    transition: none;
+  }
+}

@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="/design.css">
   <link rel="stylesheet" href="/redesign.css">
   <link rel="stylesheet" href="/theme-unified.css?v=2026-11-28.6">
+  <link rel="stylesheet" href="/acara-ibadah.css?v=2026-11-30.4">
   </head>
 <body class="acara-page">
   <header class="site-header">
@@ -66,9 +67,37 @@
         <div class="acara-hero-actions">
           <a class="button button-primary" href="#acara">Lihat agenda</a>
         </div>
+        <ul class="acara-hero-points">
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="2.2"/><path d="M4 10h16M8.5 3.5v3.4M15.5 3.5v3.4"/></svg>Jadwal terdekat lebih dulu</li>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s6.4-5.3 6.4-10a6.4 6.4 0 1 0-12.8 0c0 4.7 6.4 10 6.4 10z"/><circle cx="12" cy="10.3" r="2.3"/></svg>PB · PW · PD · PK</li>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.75h14v14.5H5zM8 8h8M8 11.5h8M8 15h5"/></svg>Formulir panitia</li>
+        </ul>
       </div>
-      <div class="acara-hero-image" aria-hidden="true">
-        <img src="/assets/hero-acara.jpg" alt="Acara PB PII" loading="lazy">
+      <div class="acara-hero-image hero-art" aria-hidden="true">
+        <div class="hero-art-card">
+          <div class="hero-art-head">
+            <span class="hero-art-eyebrow">Agenda lembaga</span>
+            <span class="hero-art-live"><i></i>Terpusat</span>
+          </div>
+          <div class="hero-art-list">
+            <div class="hero-art-item">
+              <span class="hero-art-ico"><svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="2.2"/><path d="M4 10h16M8.5 3.5v3.4M15.5 3.5v3.4"/></svg></span>
+              <span><b>Kajian &amp; ta'lim</b><small>Agenda rutin lembaga</small></span>
+            </div>
+            <div class="hero-art-item">
+              <span class="hero-art-ico"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.5-3.1 2.4-5 5.5-5s5 1.9 5.5 5"/><circle cx="17" cy="9.5" r="2.4"/><path d="M16 14.2c2.6.1 4.1 1.7 4.5 4.3"/></svg></span>
+              <span><b>Latihan kepemimpinan</b><small>LBT · LIT · LAT</small></span>
+            </div>
+            <div class="hero-art-item">
+              <span class="hero-art-ico"><svg viewBox="0 0 24 24"><path d="M12 20.2s-7.4-4.5-7.4-9.4A4.1 4.1 0 0 1 12 8.1a4.1 4.1 0 0 1 7.4 2.7c0 4.9-7.4 9.4-7.4 9.4Z"/></svg></span>
+              <span><b>Aksi sosial</b><small>Dokumentasi kegiatan</small></span>
+            </div>
+          </div>
+          <div class="hero-art-foot">
+            <span>Formulir panitia</span>
+            <b>Daftar langsung</b>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -89,6 +118,7 @@
         </div>
         <label class="acara-search">
           <span class="sr-only">Cari acara</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.4 4.4"/></svg>
           <input id="acaraSearch" type="search" placeholder="Cari kegiatan…" autocomplete="off">
         </label>
         <label class="acara-level">
