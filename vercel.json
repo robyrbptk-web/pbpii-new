@@ -6,6 +6,9 @@
     "api/pii.js": {
       "maxDuration": 30
     },
+    "api/kaderisasi.js": {
+      "maxDuration": 60
+    },
     "api/chat.js": {
       "maxDuration": 60
     }
@@ -256,6 +259,14 @@
       "destination": "/admin.html"
     },
     {
+      "source": "/kaderisasi",
+      "destination": "/kaderisasi.html"
+    },
+    {
+      "source": "/app/kaderisasi",
+      "destination": "/kaderisasi.html"
+    },
+    {
       "source": "/daftar",
       "destination": "/daftar.html"
     },
@@ -338,6 +349,13 @@
     },
     {
       "source": "/(login|admin|lembaga|sso)\\.html",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store, no-cache, must-revalidate, private" },
+        { "key": "Referrer-Policy", "value": "no-referrer" }
+      ]
+    },
+    {
+      "source": "/(kaderisasi|kaderisasi\\.html|app/kaderisasi)",
       "headers": [
         { "key": "Cache-Control", "value": "no-store, no-cache, must-revalidate, private" },
         { "key": "Referrer-Policy", "value": "no-referrer" }
