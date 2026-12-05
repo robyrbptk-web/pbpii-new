@@ -162,9 +162,11 @@
       { id: 'talim', label: "Riwayat Ta'lim", ikon: 'book', judul: "Riwayat Ta'lim", sub: "Ta'lim Awwal, Wusthom, Ali" },
       { id: 'kursus', label: 'Riwayat Kursus', ikon: 'award', judul: 'Riwayat Kursus', sub: 'KP2M, PID, Brigade, Isteecomah' },
       { id: 'lembaga', label: 'Kelembagaan', ikon: 'building', judul: 'Kelembagaan', sub: 'Riwayat kepengurusan PK, PD, PW, PB' },
+      { id: 'organisasi', label: 'Manajemen Organisasi', ikon: 'building', judul: 'Manajemen Organisasi', sub: 'Struktur PB/PW/PD/PK dan penugasan pengelola' },
+      { id: 'undangan', label: 'Manajemen Undangan', ikon: 'inbox', judul: 'Manajemen Undangan', sub: 'Undangan pengelola Kaderisasi bertingkat' },
       { id: 'program', label: 'Program Kaderisasi', ikon: 'calendar', judul: 'Program Kaderisasi', sub: 'Kegiatan berkategori Kaderisasi' },
       { id: 'pendaftar', label: 'Pendaftar Program', ikon: 'inbox', judul: 'Pendaftar Program', sub: 'Verifikasi dan pemetaan peserta ke kader' },
-      { id: 'peta', label: 'Peta Persebaran Kader', ikon: 'map', judul: 'Peta Persebaran Kader', sub: 'Agregat administrasi provinsi dan kabupaten/kota' },
+      { id: 'peta', label: 'Peta Persebaran Kader', ikon: 'map', judul: 'Peta Persebaran Kader', sub: 'Marker lokasi kader, pencarian, dan kartu profil' },
       { id: 'impor', label: 'Import & Ekspor Data', ikon: 'upload', judul: 'Import & Ekspor Data', sub: 'XLSX/CSV dengan pratinjau dan laporan' },
       { id: 'laporan', label: 'Laporan dan Statistik', ikon: 'chart', judul: 'Laporan dan Statistik', sub: 'Rekap TTK, kelembagaan, dan program' },
       { id: 'akun', label: 'Pengaturan Akun', ikon: 'shield', judul: 'Pengaturan Akun', sub: 'Kata sandi dan keamanan akun' }

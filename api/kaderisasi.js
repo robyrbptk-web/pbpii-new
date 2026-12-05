@@ -44,6 +44,15 @@ const TINGKAT_LEMBAGA = ['PK', 'PD', 'PW', 'PB'];
 const STATUS_TTK = ['selesai', 'lulus', 'tidak_lulus', 'mengikuti', 'terdaftar'];
 const STATUS_PENDAFTAR = ['terdaftar', 'diverifikasi', 'diterima', 'mengikuti', 'lulus', 'tidak_lulus', 'tidak_hadir'];
 
+const ROLE_KADERISASI_HIERARKI = ['KADERISASI_PK', 'KADERISASI_PD', 'KADERISASI_PW', 'KADERISASI_PB'];
+const TIER_LEVEL = { KADERISASI_PK: 1, KADERISASI_PD: 2, KADERISASI_PW: 3, KADERISASI_PB: 4 };
+const ROLE_CAN_INVITE = {
+  KADERISASI_PB: ['KADERISASI_PW'],
+  KADERISASI_PW: ['KADERISASI_PD'],
+  KADERISASI_PD: ['KADERISASI_PK'],
+  KADERISASI_PK: []
+};
+
 class Galat extends Error {
   constructor(pesan, kode = '') {
     super(pesan);
@@ -399,6 +408,44 @@ async function captchaSah(req, token) {
 }
 
 /* --------------------------------------------------------------------- bantu */
+
+async function geocodeAlamat(alamat) {
+  const hash = createHash('sha256').update(alamat.toLowerCase().trim()).digest('hex').slice(0, 32);
+  const { data: cache } = await sb(`kaderisasi_geocache?query_hash=eq.${hash}&select=latitude,longitude,response_json`);
+  if (cache && cache[0]) {
+    await sb(`kaderisasi_geocache?query_hash=eq.${hash}`, { metode: 'PATCH', prefer: 'return=minimal', badan: { digunakan_pada: new Date().toISOString() } }).catch(() => {});
+    return { latitude: cache[0].latitude, longitude: cache[0].longitude, dariCache: true };
+  }
+
+  const url = 'https://nominatim.openstreetmap.org/search?' + new URLSearchParams({
+    q: alamat,
+    format: 'json',
+    limit: '1',
+    'accept-language': 'id',
+    countrycodes: 'id'
+  });
+  try {
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'PB-PII-Kaderisasi/1.0 (dashboard@pbpii.or.id)' },
+      signal: AbortSignal.timeout(10000)
+    });
+    const data = await res.json();
+    if (data && data[0]) {
+      const lat = Number(data[0].lat);
+      const lon = Number(data[0].lon);
+      if (Number.isFinite(lat) && Number.isFinite(lon)) {
+        await sb('kaderisasi_geocache', {
+          metode: 'POST', prefer: 'return=minimal',
+          badan: { id: 'gc-' + randomUUID().replace(/-/g, ''), query_hash: hash, query_teks: alamat, latitude: lat, longitude: lon, provider: 'nominatim', response_json: data[0] }
+        }).catch(() => {});
+        return { latitude: lat, longitude: lon, dariCache: false };
+      }
+    }
+  } catch (e) {
+    console.error('[geocode] gagal:', e.message);
+  }
+  return null;
+}
 
 function profilDari(body) {
   const kelamin = String(body.jenis_kelamin || '').toUpperCase().slice(0, 1);
@@ -1682,6 +1729,375 @@ const AKSI = {
     }).catch(() => {});
     await catatAudit(ctx, 'kaderisasi.resetSandi', id, 'ok');
     return { id, direset: true };
+  },
+
+  /* ------------------------------- organisasi & undangan ------------------------------- */
+
+  async organisasiList(req) {
+    const ctx = await wajibSesi(req);
+    const { data } = await sb('kaderisasi_organisasi?select=*&order=tingkat.asc,nama.asc');
+    return { baris: data || [] };
+  },
+
+  async organisasiDetail(req, body) {
+    const ctx = await wajibSesi(req);
+    const id = teks(body.id, 90);
+    if (!idSah(id)) throw new Galat('Organisasi tidak valid.');
+    const { data } = await sb(`kaderisasi_organisasi?id=eq.${encodeURIComponent(id)}&select=*`);
+    const org = data && data[0];
+    if (!org) throw new Galat('Organisasi tidak ditemukan.');
+    const { data: users } = await sb(`kaderisasi_pengguna?organisasi_id=eq.${encodeURIComponent(id)}&aktif=eq.true&select=*,kader:kader_id(name,email)`);
+    return { organisasi: org, pengguna: users || [] };
+  },
+
+  async organisasiSimpan(req, body) {
+    const ctx = await wajibSesi(req, { superadmin: true });
+    const id = teks(body.id, 90);
+    const nama = teks(body.nama, 160);
+    const tingkat = String(body.tingkat || '').toUpperCase();
+    const induk_id = teks(body.induk_id, 90) || null;
+    const kode_wilayah = teks(body.kode_wilayah, 10);
+    const aktif = body.aktif === true || body.aktif === 'true';
+    if (!['PB', 'PW', 'PD', 'PK'].includes(tingkat)) throw new Galat('Tingkat organisasi tidak valid.');
+    if (!nama) throw new Galat('Nama organisasi wajib diisi.');
+
+    let orgId = id;
+    const baru = !id;
+    if (baru) {
+      const prefix = { PB: 'org-pb', PW: 'org-pw', PD: 'org-pd', PK: 'org-pk' }[tingkat];
+      orgId = prefix + '-' + randomUUID().replace(/-/g, '').slice(0, 12);
+      await sb('kaderisasi_organisasi', {
+        metode: 'POST', prefer: 'return=minimal',
+        badan: { id: orgId, nama, tingkat, induk_id, kode_wilayah, aktif }
+      });
+    } else {
+      await sb(`kaderisasi_organisasi?id=eq.${encodeURIComponent(id)}`, {
+        metode: 'PATCH', prefer: 'return=minimal',
+        badan: { nama, tingkat, induk_id, kode_wilayah, aktif, diubah_pada: new Date().toISOString() }
+      });
+    }
+    await catatAudit(ctx, baru ? 'kaderisasi.orgBaru' : 'kaderisasi.orgUbah', orgId, 'ok', nama);
+    return { id: orgId, baru };
+  },
+
+  async organisasiHapus(req, body) {
+    const ctx = await wajibSesi(req, { superadmin: true });
+    const id = teks(body.id, 90);
+    if (!idSah(id)) throw new Galat('Organisasi tidak valid.');
+    if (id === 'org-pb-pii') throw new Galat('PB PII tidak dapat dihapus.');
+    await sb(`kaderisasi_organisasi?id=eq.${encodeURIComponent(id)}`, { metode: 'DELETE', prefer: 'return=minimal' });
+    await catatAudit(ctx, 'kaderisasi.orgHapus', id, 'ok');
+    return { id, dihapus: true };
+  },
+
+  async undanganBuat(req, body) {
+    const ctx = await wajibSesi(req);
+    const email = teks(body.email, 254).toLowerCase();
+    const nama = teks(body.nama, 120);
+    const organisasi_id = teks(body.organisasi_id, 90);
+    const role = String(body.role || '').toUpperCase();
+    if (!emailSah(email)) throw new Galat('Email tidak valid.');
+    if (!idSah(organisasi_id)) throw new Galat('Organisasi tidak valid.');
+    if (!ROLE_CAN_INVITE[ctx.role]?.includes(role)) throw new Galat('Anda tidak berwenang mengundang peran ini.');
+
+    // Validasi hierarki: organisasi target harus anak dari organisasi pengundang
+    const { data: orgTarget } = await sb(`kaderisasi_organisasi?id=eq.${encodeURIComponent(organisasi_id)}&select=id,tingkat,induk_id`);
+    const target = orgTarget && orgTarget[0];
+    if (!target) throw new Galat('Organisasi target tidak ditemukan.');
+    const { data: orgActor } = await sb(`kaderisasi_pengguna?kader_id=eq.${encodeURIComponent(ctx.subject)}&aktif=eq.true&select=organisasi_id,organisasi:organisasi_id(tingkat,induk_id)`);
+    const actorOrg = orgActor && orgActor[0];
+    if (!actorOrg) throw new Galat('Anda tidak memiliki penugasan organisasi aktif.');
+
+    const boleh = await rpc('pii_kaderisasi_cek_akses_organisasi', { p_actor_id: ctx.subject, p_target_org_id: organisasi_id });
+    if (!boleh) throw new Galat('Organisasi target tidak berada di bawah kewenangan Anda.');
+
+    // Cek apakah sudah ada undangan menunggu untuk email & organisasi ini
+    const { data: existing } = await sb(`kaderisasi_undangan?email=eq.${encodeURIComponent(email)}&organisasi_id=eq.${encodeURIComponent(organisasi_id)}&status=eq.menunggu&select=id`);
+    if (existing && existing[0]) throw new Galat('Sudah ada undangan menunggu untuk email ini ke organisasi yang sama.');
+
+    const token = randomUUID() + randomUUID();
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const kedaluwarsa = new Date(Date.now() + 7 * 24 * 3600_000).toISOString(); // 7 hari
+    const id = 'inv-' + randomUUID().replace(/-/g, '');
+
+    await sb('kaderisasi_undangan', {
+      metode: 'POST', prefer: 'return=minimal',
+      badan: {
+        id, email, nama, organisasi_id, role,
+        token, token_hash: tokenHash,
+        pengundang_id: ctx.subject,
+        organisasi_pengundang_id: actorOrg.organisasi_id,
+        kedaluwarsa_pada: kedaluwarsa
+      }
+    });
+    await catatAudit(ctx, 'kaderisasi.undanganBuat', id, 'ok', `${role} -> ${organisasi_id} (${email})`);
+    // TODO: kirim email undangan dengan token
+    return { id, token }; // token dikembalikan untuk testing; produksi hapus token dari response
+  },
+
+  async undanganTerima(req, body) {
+    const token = teks(body.token, 160);
+    if (!token) throw new Galat('Token undangan tidak valid.');
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const { data } = await sb(`kaderisasi_undangan?token_hash=eq.${tokenHash}&status=eq.menunggu&select=*`);
+    const undangan = data && data[0];
+    if (!undangan) throw new Galat('Undangan tidak ditemukan, sudah digunakan, atau kedaluwarsa.');
+    if (new Date(undangan.kedaluwarsa_pada).getTime() < Date.now()) {
+      await sb(`kaderisasi_undangan?id=eq.${encodeURIComponent(undangan.id)}`, { metode: 'PATCH', prefer: 'return=minimal', badan: { status: 'kedaluwarsa' } });
+      throw new Galat('Undangan sudah kedaluwarsa.');
+    }
+
+    // Cek apakah email sudah punya akun kader
+    const { data: kaderExisting } = await sb(`kader?email=eq.${encodeURIComponent(undangan.email)}&select=id,name,email,role,aktif,password_hash`);
+    let kaderId;
+    if (kaderExisting && kaderExisting[0]) {
+      kaderId = kaderExisting[0].id;
+      // Pastikan role sudah BIDANG_KADERISASI atau SUPERADMIN
+      if (!['BIDANG_KADERISASI', 'SUPERADMIN'].includes(kaderExisting[0].role)) {
+        await sb(`kader?id=eq.${encodeURIComponent(kaderId)}`, { metode: 'PATCH', prefer: 'return=minimal', badan: { role: 'BIDANG_KADERISASI' } });
+      }
+    } else {
+      // Buat akun baru dengan password dummy (wajib ganti saat login)
+      kaderId = 'kd-' + randomUUID().replace(/-/g, '');
+      const dummyHash = await hashSandiBaru('Temporary' + randomUUID().slice(0, 8) + '2026!');
+      await sb('kader', { metode: 'POST', prefer: 'return=minimal', badan: { id: kaderId, name: undangan.nama || 'Pengelola Baru', email: undangan.email, role: 'BIDANG_KADERISASI', aktif: true, password_hash: dummyHash, password_salt: 'bcrypt', must_change_password: true, note: 'Dibuat via undangan kaderisasi' } });
+    }
+
+    // Buat penugasan
+    const pengId = 'usr-' + randomUUID().replace(/-/g, '');
+    await sb('kaderisasi_pengguna', { metode: 'POST', prefer: 'return=minimal', badan: { id: pengId, kader_id: kaderId, organisasi_id: undangan.organisasi_id, role: undangan.role, cakupan_wilayah: '', dapat_undang: true, aktif: true, ditugaskan_oleh: undangan.pengundang_id } });
+
+    await sb(`kaderisasi_undangan?id=eq.${encodeURIComponent(undangan.id)}`, {
+      metode: 'PATCH', prefer: 'return=minimal',
+      badan: { status: 'diterima', diterima_pada: new Date().toISOString(), diterima_oleh: kaderId }
+    });
+    await catatAudit({ subject: kaderId, role: 'BIDANG_KADERISASI', ip: ipDari(req) }, 'kaderisasi.undanganTerima', undangan.id, 'ok', `${undangan.role} @ ${undangan.organisasi_id}`);
+    return { kader_id: kaderId, organisasi_id: undangan.organisasi_id, role: undangan.role };
+  },
+
+  async undanganTolak(req, body) {
+    const token = teks(body.token, 160);
+    if (!token) throw new Galat('Token undangan tidak valid.');
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const { data } = await sb(`kaderisasi_undangan?token_hash=eq.${tokenHash}&status=eq.menunggu&select=id`);
+    const undangan = data && data[0];
+    if (!undangan) throw new Galat('Undangan tidak ditemukan atau sudah diproses.');
+    await sb(`kaderisasi_undangan?id=eq.${encodeURIComponent(undangan.id)}`, { metode: 'PATCH', prefer: 'return=minimal', badan: { status: 'ditolak' } });
+    return { id: undangan.id, ditolak: true };
+  },
+
+  async undanganList(req) {
+    const ctx = await wajibSesi(req);
+    const { data: myOrgs } = await sb(`kaderisasi_pengguna?kader_id=eq.${encodeURIComponent(ctx.subject)}&aktif=eq.true&select=organisasi_id`);
+    const orgIds = (myOrgs || []).map(o => o.organisasi_id);
+    if (!orgIds.length) return { baris: [] };
+    const { data } = await sb(`kaderisasi_undangan?organisasi_id=in.(${orgIds.join(',')})&select=*&order=dibuat_pada.desc&limit=100`);
+    return { baris: data || [] };
+  },
+
+  async undanganCabut(req, body) {
+    const ctx = await wajibSesi(req);
+    const id = teks(body.id, 90);
+    if (!idSah(id)) throw new Galat('Undangan tidak valid.');
+    const { data } = await sb(`kaderisasi_undangan?id=eq.${encodeURIComponent(id)}&select=*,organisasi:organisasi_id(*)`);
+    const undangan = data && data[0];
+    if (!undangan) throw new Galat('Undangan tidak ditemukan.');
+    if (undangan.status !== 'menunggu') throw new Galat('Hanya undangan menunggu yang dapat dicabut.');
+    // Validasi pengundang
+    if (undangan.pengundang_id !== ctx.subject && !ctx.superadmin) throw new Galat('Anda tidak berwenang mencabut undangan ini.');
+    await sb(`kaderisasi_undangan?id=eq.${encodeURIComponent(id)}`, { metode: 'PATCH', prefer: 'return=minimal', badan: { status: 'dicabut', dicabut_pada: new Date().toISOString(), dicabut_oleh: ctx.subject } });
+    await catatAudit(ctx, 'kaderisasi.undanganCabut', id, 'ok');
+    return { id, dicabut: true };
+  },
+
+  async penggunaKaderisasiList(req) {
+    const ctx = await wajibSesi(req);
+    const { data: myOrgs } = await sb(`kaderisasi_pengguna?kader_id=eq.${encodeURIComponent(ctx.subject)}&aktif=eq.true&select=organisasi_id,role,organisasi:organisasi_id(*)`);
+    if (!myOrgs || !myOrgs.length) return { baris: [], organisasi: [] };
+    const orgIds = myOrgs.map(o => o.organisasi_id).filter(Boolean);
+    const { data } = await sb(`kaderisasi_pengguna?organisasi_id=in.(${orgIds.join(',')})&aktif=eq.true&select=*,kader:kader_id(name,email),organisasi:organisasi_id(*)`);
+    return { baris: data || [], organisasi: myOrgs.map(o => o.organisasi) };
+  },
+
+  async penggunaKaderisasiNonaktifkan(req, body) {
+    const ctx = await wajibSesi(req);
+    const id = teks(body.id, 90);
+    if (!idSah(id)) throw new Galat('Penugasan tidak valid.');
+    const { data } = await sb(`kaderisasi_pengguna?id=eq.${encodeURIComponent(id)}&select=*`);
+    const penugasan = data && data[0];
+    if (!penugasan) throw new Galat('Penugasan tidak ditemukan.');
+    // Hanya pengundang atau superadmin yang bisa nonaktifkan
+    if (penugasan.ditugaskan_oleh !== ctx.subject && !ctx.superadmin) throw new Galat('Anda tidak berwenang menonaktifkan penugasan ini.');
+    await sb(`kaderisasi_pengguna?id=eq.${encodeURIComponent(id)}`, { metode: 'PATCH', prefer: 'return=minimal', badan: { aktif: false, dicabut_pada: new Date().toISOString(), dicabut_oleh: ctx.subject } });
+    await catatAudit(ctx, 'kaderisasi.penggunaNonaktif', id, 'ok', `${penugasan.role} @ ${penugasan.organisasi_id}`);
+    return { id, dinonaktifkan: true };
+  },
+
+  /* ------------------------------- lokasi kader ------------------------------- */
+
+  async lokasiGeocode(req, body) {
+    const ctx = await wajibSesi(req);
+    const alamat = teks(body.alamat, 500);
+    if (!alamat) throw new Galat('Alamat wajib diisi untuk geocoding.');
+    const hasil = await geocodeAlamat(alamat);
+    if (!hasil) throw new Galat('Geocoding gagal. Periksa alamat atau coba lagi nanti.');
+    return { latitude: hasil.latitude, longitude: hasil.longitude, dariCache: hasil.dariCache };
+  },
+
+  async lokasiSimpan(req, body) {
+    const ctx = await wajibSesi(req);
+    const kaderId = teks(body.kader_id, 90);
+    if (!idSah(kaderId)) throw new Galat('ID kader tidak valid.');
+    const latitude = Number(body.latitude);
+    const longitude = Number(body.longitude);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) throw new Galat('Koordinat tidak valid.');
+    if (latitude < -11 || latitude > 6 || longitude < 95 || longitude > 141) throw new Galat('Koordinat di luar wilayah Indonesia.');
+
+    const alamat = teks(body.alamat_lengkap, 500);
+    const akurasi = ['alamat', 'kelurahan', 'kecamatan', 'kabupaten', 'manual'].includes(body.akurasi) ? body.akurasi : 'manual';
+    const sumber = ['geocoding', 'manual', 'import'].includes(body.sumber) ? body.sumber : 'manual';
+
+    // Ambil info wilayah dari kader_profil jika ada
+    const { data: profil } = await sb(`kader_profil?kader_id=eq.${encodeURIComponent(kaderId)}&select=provinsi_kode,provinsi_nama,kabupaten_kode,kabupaten_nama,kecamatan_kode,kecamatan_nama,kelurahan_kode,kelurahan_nama`);
+    const p = profil && profil[0];
+
+    const { data: existing } = await sb(`kader_lokasi?kader_id=eq.${encodeURIComponent(kaderId)}&select=*`);
+    const ada = existing && existing[0];
+    const id = ada ? ada.id : 'loc-' + randomUUID().replace(/-/g, '');
+    const baru = !ada;
+
+    if (baru) {
+      await sb('kader_lokasi', { metode: 'POST', prefer: 'return=minimal', badan: {
+        id, kader_id: kaderId, latitude, longitude, akurasi, sumber, alamat_lengkap: alamat,
+        provinsi_kode: p?.provinsi_kode || '', provinsi_nama: p?.provinsi_nama || '',
+        kabupaten_kode: p?.kabupaten_kode || '', kabupaten_nama: p?.kabupaten_nama || '',
+        kecamatan_kode: p?.kecamatan_kode || '', kecamatan_nama: p?.kecamatan_nama || '',
+        kelurahan_kode: p?.kelurahan_kode || '', kelurahan_nama: p?.kelurahan_nama || '',
+        diverifikasi: false, dibuat_pada: new Date().toISOString(), diubah_pada: new Date().toISOString(), diubah_oleh: ctx.subject
+      }});
+    } else {
+      // Simpan riwayat perubahan
+      await sb('kader_lokasi_riwayat', { metode: 'POST', prefer: 'return=minimal', badan: {
+        id: 'lcr-' + randomUUID().replace(/-/g, ''), kader_id: kaderId,
+        latitude_lama: ada.latitude, longitude_lama: ada.longitude,
+        latitude_baru: latitude, longitude_baru: longitude,
+        alasan: 'Diperbarui via dashboard', diubah_oleh: ctx.subject
+      }});
+      await sb(`kader_lokasi?id=eq.${encodeURIComponent(id)}`, { metode: 'PATCH', prefer: 'return=minimal', badan: {
+        latitude, longitude, akurasi, sumber, alamat_lengkap: alamat,
+        provinsi_kode: p?.provinsi_kode || '', provinsi_nama: p?.provinsi_nama || '',
+        kabupaten_kode: p?.kabupaten_kode || '', kabupaten_nama: p?.kabupaten_nama || '',
+        kecamatan_kode: p?.kecamatan_kode || '', kecamatan_nama: p?.kecamatan_nama || '',
+        kelurahan_kode: p?.kelurahan_kode || '', kelurahan_nama: p?.kelurahan_nama || '',
+        diubah_pada: new Date().toISOString(), diubah_oleh: ctx.subject
+      }});
+    }
+    await catatAudit(ctx, baru ? 'kaderisasi.lokasiBaru' : 'kaderisasi.lokasiUbah', kaderId, 'ok', `${latitude},${longitude}`);
+    return { id, kader_id: kaderId, latitude, longitude, baru };
+  },
+
+  async lokasiDetail(req, body) {
+    const ctx = await wajibSesi(req);
+    const kaderId = teks(body.kader_id, 90);
+    if (!idSah(kaderId)) throw new Galat('ID kader tidak valid.');
+    const { data } = await sb(`kader_lokasi?kader_id=eq.${encodeURIComponent(kaderId)}&select=*`);
+    const lok = data && data[0];
+    if (!lok) return { lokasi: null };
+    // Catat akses lokasi
+    await sb('kaderisasi_akses_log', { metode: 'POST', prefer: 'return=minimal', badan: {
+      id: 'acc-' + randomUUID().replace(/-/g, ''), kader_id: kaderId, akses_oleh: ctx.subject,
+      akses_role: ctx.role, jenis_akses: 'lokasi'
+    }}).catch(() => {});
+    return { lokasi: lok };
+  },
+
+  async lokasiHapus(req, body) {
+    const ctx = await wajibSesi(req);
+    const kaderId = teks(body.kader_id, 90);
+    if (!idSah(kaderId)) throw new Galat('ID kader tidak valid.');
+    await sb(`kader_lokasi?kader_id=eq.${encodeURIComponent(kaderId)}`, { metode: 'DELETE', prefer: 'return=minimal' });
+    await catatAudit(ctx, 'kaderisasi.lokasiHapus', kaderId, 'ok');
+    return { kader_id: kaderId, dihapus: true };
+  },
+
+  /* ------------------------------- peta marker kader ------------------------------- */
+
+  async petaKaderList(req, body) {
+    const ctx = await wajibSesi(req);
+    const provinsi = teks(body.provinsi, 10) || null;
+    const kabupaten = teks(body.kabupaten, 12) || null;
+    const q = bersihkanCari(body.q);
+    const jenis = String(body.jenis || '').toLowerCase();
+    const jenjang = teks(body.jenjang, 60);
+    const lembaga = String(body.lembaga || '').toUpperCase();
+    const tahun = tahunSah(body.tahun, null);
+    const hanyaBersedia = body.hanyaBersedia === true; // hanya yang punya koordinat
+    const limit = Math.min(Math.max(Number(body.limit) || 500, 10), 2000);
+
+    // Dapatkan organisasi yang bisa diakses
+    const { data: orgs } = await rpc('pii_kaderisasi_organisasi_terjangkau', { p_actor_id: ctx.subject });
+    const orgIds = (orgs || []).map(o => o.id).filter(Boolean);
+    if (!orgIds.length) return { baris: [], total: 0 };
+
+    // Query kader yang terlihat + lokasi
+    let filter = 'kader_lokasi.latitude.not.is.null,kader_lokasi.longitude.not.is.null';
+    if (provinsi) filter += ',kader_profil.provinsi_kode=eq.' + encodeURIComponent(provinsi);
+    if (kabupaten) filter += ',kader_profil.kabupaten_kode=eq.' + encodeURIComponent(kabupaten);
+    if (q) filter += `,or=(kader.name.ilike.*${encodeURIComponent(q)}*,kader.email.ilike.*${encodeURIComponent(q)}*)`;
+    if (jenis && JENJANG[jenis]) {
+      if (jenjang) filter += `,kader_riwayat.jenis=eq.${encodeURIComponent(jenis)},kader_riwayat.jenjang=eq.${encodeURIComponent(jenjang)}`;
+      else filter += `,kader_riwayat.jenis=eq.${encodeURIComponent(jenis)}`;
+    }
+    if (tahun != null) filter += `,kader_riwayat.tahun=eq.${tahun}`;
+    if (lembaga && TINGKAT_LEMBAGA.includes(lembaga)) filter += `,kader_lembaga.tingkat=eq.${encodeURIComponent(lembaga)}`;
+
+    const select = `kader_lokasi:kader_id(id,latitude,longitude,akurasi,alamat_lengkap,provinsi_kode,provinsi_nama,kabupaten_kode,kabupaten_nama,kecamatan_kode,kecamatan_nama,kelurahan_nama,diverifikasi),kader:id(name,email,picture,role,aktif,kader_profil(provinsi_nama,kabupaten_nama,kecamatan_nama,kelurahan_nama,telepon,foto))`;
+    const { data, total } = await sb(`kaderisasi_pengguna?organisasi_id=in.(${orgIds.join(',')})&aktif=eq.true&${filter}&select=${select}&limit=${limit}`, { hitung: true });
+
+    const baris = (data || []).map(row => {
+      const k = row.kader || {};
+      const l = row.kader_lokasi || {};
+      return {
+        kader_id: k.id,
+        nama: k.name || '',
+        email: k.email || '',
+        foto: k.picture || k.kader_profil?.foto || '',
+        role: k.role || 'kader',
+        latitude: l.latitude,
+        longitude: l.longitude,
+        akurasi: l.akurasi,
+        alamat: l.alamat_lengkap,
+        provinsi: l.provinsi_nama,
+        kabupaten: l.kabupaten_nama,
+        kecamatan: l.kecamatan_nama,
+        kelurahan: l.kelurahan_nama,
+        telepon: k.kader_profil?.telepon || '',
+        diverifikasi: l.diverifikasi
+      };
+    }).filter(b => b.latitude != null && b.longitude != null);
+
+    await sb('kaderisasi_akses_log', { metode: 'POST', prefer: 'return=minimal', badan: {
+      id: 'acc-' + randomUUID().replace(/-/g, ''), kader_id: 'multi', akses_oleh: ctx.subject,
+      akses_role: ctx.role, jenis_akses: 'lokasi'
+    }}).catch(() => {});
+
+    return { baris, total: baris.length };
+  },
+
+  async petaKaderStatistik(req, body) {
+    const ctx = await wajibSesi(req);
+    const provinsi = teks(body.provinsi, 10) || null;
+    const { data } = await sb(`kader_lokasi?select=kader_id,provinsi_kode,provinsi_nama,kabupaten_kode,kabupaten_nama&${provinsi ? 'provinsi_kode=eq.' + encodeURIComponent(provinsi) + '&' : ''}limit=5000`);
+    const total = (data || []).length;
+    const byProv = {};
+    const byKab = {};
+    (data || []).forEach(l => {
+      const pk = l.provinsi_kode || 'xx';
+      byProv[pk] = (byProv[pk] || 0) + 1;
+      const kk = l.kabupaten_kode || 'xx';
+      byKab[kk] = (byKab[kk] || 0) + 1;
+    });
+    return { total, byProvinsi: byProv, byKabupaten: byKab };
   }
 };
 
@@ -1738,7 +2154,10 @@ export default async function handler(req, res) {
   }
 
   // Pembatas umum untuk seluruh aksi (menulis jauh lebih ketat dari membaca).
-  const menulis = !['aku', 'ringkasan', 'peta', 'kaderList', 'kaderDetail', 'kaderJejak', 'riwayatList', 'lembagaList', 'programList', 'pendaftarList', 'ekspor', 'imporRiwayat', 'auditList', 'penggunaList', 'konfig'].includes(action);
+  const menulis = !['aku', 'ringkasan', 'peta', 'kaderList', 'kaderDetail', 'kaderJejak', 'riwayatList', 'lembagaList', 'programList', 'pendaftarList', 'ekspor', 'imporRiwayat', 'auditList', 'penggunaList', 'konfig',
+    'organisasiList', 'organisasiDetail', 'undanganList', 'penggunaKaderisasiList',
+    'lokasiDetail', 'lokasiGeocode', 'petaKaderList', 'petaKaderStatistik'
+  ].includes(action);
   const jendela = await batasLaju(
     req,
     'aksi:' + action,

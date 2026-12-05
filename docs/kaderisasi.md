@@ -12,11 +12,11 @@ akun baru yang menduplikasi sistem lama.
 | --- | --- |
 | Halaman | `/kaderisasi` dan `/app/kaderisasi` → `kaderisasi.html` |
 | Backend | `api/kaderisasi.js` (satu-satunya pintu data) |
-| Migrasi | `supabase/migrations/0014_kaderisasi.sql` |
+| Migrasi | `supabase/migrations/0014_kaderisasi.sql`, `supabase/migrations/0015_kaderisasi_organisasi_lokasi.sql` |
 | Provisi akun | `scripts/buat-akun-kaderisasi.mjs` |
 | Klien API | `kaderisasi-api.js` |
 | Kerangka aplikasi | `kaderisasi-app.js` |
-| Modul tampilan | `kaderisasi-ringkasan.js`, `kaderisasi-kader.js`, `kaderisasi-riwayat.js`, `kaderisasi-program.js`, `kaderisasi-peta.js`, `kaderisasi-impor.js`, `kaderisasi-laporan.js`, `kaderisasi-superadmin.js` |
+| Modul tampilan | `kaderisasi-ringkasan.js`, `kaderisasi-kader.js`, `kaderisasi-riwayat.js`, `kaderisasi-program.js`, `kaderisasi-peta.js`, `kaderisasi-organisasi.js`, `kaderisasi-impor.js`, `kaderisasi-laporan.js`, `kaderisasi-superadmin.js` |
 | Baca/tulis CSV & XLSX | `kaderisasi-berkas.js` |
 | Gaya | `kaderisasi-dashboard.css` (+ `aksen-pii.css` untuk warna PII) |
 
@@ -26,8 +26,10 @@ tertahan cache lama.
 
 ## 2. Arsitektur data
 
-Migrasi `0014` hanya **menambah**. Tidak ada kolom/tabel lama yang dihapus atau
+Migrasi `0014` dan `0015` hanya **menambah**. Tidak ada kolom/tabel lama yang dihapus atau
 diganti namanya.
+
+### 2.1 Migrasi 0014 (dasar kaderisasi)
 
 - `kader` (tabel lama, akun login) mendapat kolom:
   `role`, `must_change_password`, `password_changed_at`, `aktif`,
@@ -49,15 +51,28 @@ diganti namanya.
   `status` yang sudah ada.
 - `audit_log` (dari `0011`) menampung jejak `kaderisasi.*`.
 
-RLS diaktifkan pada tabel baru tanpa policy, `anon`/`authenticated` dicabut,
+### 2.2 Migrasi 0015 (organisasi, undangan, lokasi, audit)
+
+- `kaderisasi_organisasi` — identitas PB/PW/PD/PK dengan `tingkat`, `induk_id`, `kode_wilayah`.
+- `kaderisasi_pengguna` — penugasan akun ke organisasi (`role`, `cakupan_wilayah`, `dapat_undang`, `ditugaskan_oleh`).
+- `kaderisasi_undangan` — undangan pengelola dengan `token_hash`, `kedaluwarsa_pada`, `status`, hierarki validasi.
+- `kader_lokasi` — koordinat kader (`latitude`, `longitude`, `akurasi`, `sumber`, alamat lengkap, kode wilayah, `diverifikasi`).
+- `kader_lokasi_riwayat` — riwayat perubahan lokasi.
+- `kaderisasi_audit_log` — audit detail organisasi (`actor_organisasi`, `target_type`).
+- `kaderisasi_akses_log` — log akses koordinat/biodata sensitif (`jenis_akses`: `lokasi`/`biodata`/`profil_lengkap`).
+- `kaderisasi_geocache` — cache geocoding (Nominatim) dengan `query_hash`, `latitude`, `longitude`, `provider`.
+
+RLS diaktifkan pada semua tabel baru tanpa policy, `anon`/`authenticated` dicabut,
 dan hanya `service_role` (dipakai server) yang boleh mengakses — pola yang sama
 dengan migrasi `0002`.
 
-Fungsi agregat:
+Fungsi agregat & bantuan:
 
-- `pii_kader_peta(...)` — seluruh angka peta (provinsi, kabupaten/kota, jenis,
-  kelembagaan) dihitung di SQL, bukan dengan mengunduh seluruh baris kader.
-- `pii_kader_ringkasan(...)` — angka kartu ringkasan.
+- `pii_kader_peta(...)` — angka peta agregat per provinsi/kabupaten (dari 0014).
+- `pii_kader_ringkasan(...)` — angka kartu ringkasan (dari 0014).
+- `pii_kaderisasi_cek_akses_organisasi(p_actor_id, p_target_org_id)` — validasi hierarki (PB→semua, PW→PD/PK di bawahnya, PD→PK di bawahnya, PK→sendiri).
+- `pii_kaderisasi_organisasi_terjangkau(p_actor_id)` — daftar organisasi yang bisa diakses user.
+- `pii_kaderisasi_kader_terlihat(p_actor_id, p_provinsi, p_kabupaten)` — kader yang terlihat user berdasarkan organisasi penugasan.
 
 ## 3. Autentikasi, sesi, dan RBAC
 
@@ -95,8 +110,9 @@ Fungsi agregat:
    supabase db push
    ```
 
-   Atau jalankan isi `supabase/migrations/0014_kaderisasi.sql` lewat SQL Editor
+   Atau jalankan isi `supabase/migrations/0014_kaderisasi.sql` lalu `supabase/migrations/0015_kaderisasi_organisasi_lokasi.sql` lewat SQL Editor
    proyek Supabase. Migrasi bersifat idempoten (`if not exists`), aman diulang.
+   **0015 harus dijalankan setelah 0014** karena merujuk tabel `kader`, `kader_profil`, dsb.
 
 2. **Variabel lingkungan** di Vercel (Production & Preview):
    `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (atau `SUPABASE_SERVICE_ROLE_KEY`),
@@ -120,8 +136,13 @@ Fungsi agregat:
    `SUPERADMIN`). Skrip hanya mencetak status, bukan sandi atau hash.
    Akun dibuat dengan `must_change_password = true`.
 
-5. **Verifikasi**: masuk di `/kaderisasi`, ganti kata sandi saat diminta,
-   periksa Database Kader, Riwayat, Program, Pendaftar, Peta, Impor, Laporan,
+5. **Setup organisasi awal** (opsional, sudah ada data seed di 0015):
+   - PB PII sudah dibuat otomatis (`org-pb-pii`).
+   - 38 PW disiapkan (Aceh s.d. Papua Barat Daya).
+   - Superadmin/PB dapat menambah PD/PK via modul "Manajemen Organisasi".
+
+6. **Verifikasi**: masuk di `/kaderisasi`, ganti kata sandi saat diminta,
+   periksa Database Kader, Riwayat, Program, Pendaftar, **Peta (marker)**, **Organisasi**, **Undangan**, Impor, Laporan,
    dan (untuk Superadmin) Manajemen Pengguna + Audit.
 
 ## 5. Aksi backend
@@ -129,7 +150,7 @@ Fungsi agregat:
 `api/kaderisasi.js` memakai router aksi pada `POST /api/kaderisasi`:
 
 - Sesi/akun: `masuk`, `keluar`, `aku`, `gantiSandi`.
-- Ringkasan & peta: `ringkasan`, `peta`.
+- Ringkasan & peta (agregat): `ringkasan`, `peta`.
 - Kader: `kaderList`, `kaderDetail`, `kaderSimpan`, `kaderArsip`,
   `kaderJejak`.
 - Riwayat/lembaga: `riwayatList`, `riwayatSimpan`, `riwayatHapus`,
@@ -139,19 +160,33 @@ Fungsi agregat:
 - Impor/ekspor: `ekspor`, `impor`, `imporRiwayat`.
 - Superadmin: `auditList`, `penggunaList`, `penggunaSetRole`,
   `penggunaResetSandi`.
+- **Organisasi & Undangan** (baru):
+  - `organisasiList`, `organisasiDetail`, `organisasiSimpan`, `organisasiHapus` (Superadmin/PB)
+  - `undanganBuat`, `undanganTerima`, `undanganTolak`, `undanganList`, `undanganCabut`
+  - `penggunaKaderisasiList`, `penggunaKaderisasiNonaktifkan`
+- **Lokasi Kader** (baru):
+  - `lokasiGeocode` — geocoding alamat → koordinat (dengan cache)
+  - `lokasiSimpan` — simpan/perbarui koordinat kader (dengan riwayat)
+  - `lokasiDetail` — ambil detail lokasi (catat akses)
+  - `lokasiHapus` — hapus lokasi kader
+- **Peta Marker** (baru):
+  - `petaKaderList` — daftar kader dengan koordinat untuk marker (filter, search, clustering-ready, batas 2000)
+  - `petaKaderStatistik` — statistik real-time untuk panel samping
 
 `GET /api/kaderisasi?csrf=1` menyiapkan token CSRF; `?konfig=1` mengirim site
 key captcha publik saja.
 
-## 6. Peta persebaran
+## 6. Peta persebaran (versi marker + clustering)
 
-- Geometri provinsi memakai aset yang sudah ada di repo; agregat berasal dari
-  `kader_profil` (provinsi + kabupaten/kota).
-- Tidak ada koordinat rumah, alamat, atau titik acak. Peta hanya menampilkan
-  agregat.
-- Filter: pencarian, tahun riwayat, jenis riwayat, jenjang, dan kelembagaan.
-- Provinsi tanpa polygon tetap muncul di panel samping dengan angka, tanpa
-  bentuk yang dikarang.
+- **Tampilan peta modern**: Leaflet + OpenStreetMap, zoom/pan lancar, tombol kembali ke tampilan nasional.
+- **Marker per kader**: Setiap kader dengan koordinat valid ditampilkan sebagai marker (foto profil atau avatar inisial berwarna sesuai tier organisasi).
+- **Clustering otomatis**: Area padat (mis. 50 kader di Pontianak) digabung menjadi cluster berangka; klik cluster → zoom dan pecah ke marker individual.
+- **Kartu profil interaktif**: Klik marker → panel samping menampilkan kartu profil dengan foto, nama, ID, domisili, riwayat Training/Ta'lim/Kursus, kelembagaan, tombol "Lihat Profil Lengkap".
+- **Pencarian & filter**: Search bar untuk nama/ID/wilayah; filter jenis riwayat, jenjang, kelembagaan, tahun; hanya kader dengan koordinat.
+- **Statistik real-time**: Total kader terpetakan, jumlah provinsi/kabupaten, distribusi per tier organisasi, top 5 provinsi.
+- **Geocoding dengan cache**: Alamat dikonversi ke koordinat via Nominatim (OpenStreetMap); hasil disimpan di `kaderisasi_geocache` untuk menghindari permintaan berulang.
+- **Privasi lokasi**: Koordinat hanya dapat diakses oleh pengguna dengan izin (catat akses di `kaderisasi_akses_log`). Kader tanpa koordinat tidak muncul di peta (daftar "belum terpetakan" tersedia).
+- **Provinsi tanpa polygon**: Tetap dihitung angkanya di statistik, ditampilkan di daftar tanpa batas peta.
 
 ## 7. Impor dan ekspor
 
@@ -163,6 +198,60 @@ key captcha publik saja.
   diam-diam. Modus `tambah` atau `perbarui` dipilih eksplisit.
 - Deteksi duplikat memakai email dan telepon ternormalisasi.
 - Ekspor dibatasi maksimum 5.000 baris per berkas.
+
+## 7. Organisasi Bertingkat & Sistem Undangan
+
+### 7.1 Struktur Hierarki
+
+```
+PB PII (KADERISASI_PB)
+├── PW PII Provinsi (KADERISASI_PW)
+│   ├── PD PII Kabupaten/Kota (KADERISASI_PD)
+│   │   ├── PK PII Komisariat (KADERISASI_PK)
+│   │   └── PK lainnya
+│   └── PD lainnya
+└── PW lainnya
+```
+
+Data organisasi disimpan di `kaderisasi_organisasi` dengan kolom `tingkat` (PB/PW/PD/PK) dan `induk_id` untuk hubungan parent-child. Data awal 38 PW disertakan di migrasi 0015.
+
+### 7.2 Peran & Kewenangan
+
+| Peran | Label | Dapat mengundang | Cakupan akses |
+|-------|-------|------------------|---------------|
+| `KADERISASI_PB` | Kaderisasi PB | `KADERISASI_PW` | Nasional (semua kader, semua organisasi) |
+| `KADERISASI_PW` | Kaderisasi PW | `KADERISASI_PD` | Provinsi (hanya kader & org di bawah PW ini) |
+| `KADERISASI_PD` | Kaderisasi PD | `KADERISASI_PK` | Kabupaten/Kota (hanya kader & org di bawah PD ini) |
+| `KADERISASI_PK` | Kaderisasi PK | — | Komisariat (hanya kader di PK ini) |
+
+- **Validasi backend**: Setiap aksi undangan/CRUD organisasi divalidasi hierarki di server (`pii_kaderisasi_cek_akses_organisasi`). Frontend hanya menyembunyikan tombol; keamanan ada di API.
+- **Satu akun, banyak penugasan**: Akun bisa punya penugasan di beberapa organisasi (`kaderisasi_pengguna`), tapi setiap penugasan punya `role` dan `cakupan_wilayah` eksplisit.
+- **Tidak bisa naikkan role sendiri**: `penggunaSetRole` hanya Superadmin; user biasa tidak punya akses mengubah role/aktif sendiri.
+
+### 7.3 Alur Undangan
+
+1. **Pengundang** (mis. PB) membuka modul "Manajemen Undangan" → "Undang Pengelola".
+2. Isi: email, nama, organisasi target (harus anak dari organisasi pengundang), role target.
+3. Sistem buat record `kaderisasi_undangan` dengan `token` (hash disimpan, token asli dikembalikan untuk testing; produksi kirim via email).
+4. Token berlaku 7 hari, sekali pakai, status `menunggu`.
+5. **Penerima** buka tautan undangan → sistem verifikasi token hash → status jadi `diterima`.
+6. Jika email belum punya akun kader → buat akun baru (`role: BIDANG_KADERISASI`, `must_change_password: true`, password dummy).
+7. Buat penugasan di `kaderisasi_pengguna` dengan `organisasi_id`, `role`, `ditugaskan_oleh`.
+8. Penerima login → wajib ganti sandi → dashboard terbuka sesuai organisasi penugasan.
+
+### 7.4 Manajemen Undangan
+
+Modul "Manajemen Undangan" menampilkan: email, nama, organisasi, role, pengundang, status (menunggu/diterima/ditolak/kedaluwarsa/dicabut), tanggal. Aksi: cabut (hanya menunggu), detail. Semua tertulis ke `kaderisasi_audit_log`.
+
+### 7.5 Dashboard per Tingkat
+
+Login otomatis arahkan ke dashboard dengan judul sesuai organisasi penugasan:
+- PB: "MANAJEMEN KADERISASI — PB PII"
+- PW: "MANAJEMEN KADERISASI — PW PII [NAMA PROVINSI]"
+- PD: "MANAJEMEN KADERISASI — PD PII [NAMA KABUPATEN/KOTA]"
+- PK: "MANAJEMEN KADERISASI — PK PII [NAMA KOMISARIAT]"
+
+Filter kader/riwayat/program otomatis terbatas pada wilayah organisasi penugasan (via `pii_kaderisasi_kader_terlihat`).
 
 ## 8. Batas integrasi (yang tidak dikerjakan di dashboard)
 
@@ -205,8 +294,45 @@ npm run check:tanya
 npm run check:images
 npm run check:paritas
 node --check api/kaderisasi.js
+node --check kaderisasi-organisasi.js
+node --check kaderisasi-peta.js
 ```
 
 `check:backend` memerlukan URL Apps Script yang aktif; tanpa itu pemeriksaan
 dilewati. `check:gas` memiliki batas waktu yang bergantung tanggal dan tidak
 terkait dashboard ini.
+
+### Pengujian manual wajib (setelah deploy & migrasi)
+
+1. **Peta marker**:
+   - Buka modul Peta → klik "Terapkan Filter" → marker muncul.
+   - Klik marker → kartu profil tampil dengan foto/avatar, nama, domisili, riwayat TTK, kelembagaan.
+   - Klik "Lihat Profil Lengkap" → navigasi ke Database Kader dengan filter ID.
+   - Cari nama kader di search bar → peta zoom ke marker, buka kartu.
+   - Filter jenis riwayat/jenjang/kelembagaan → marker tersaring.
+   - Cluster: zoom out di area padat → cluster berangka; klik → zoom in & pecah.
+
+2. **Organisasi & Undangan**:
+   - Login sebagai PB/Superadmin → buka "Manajemen Organisasi" → tambah PD/PK.
+   - Buka "Manajemen Undangan" → undang pengelola PW/PD/PK.
+   - Cek validasi: PK tidak bisa undang PD; PD tidak bisa undang PW; PW tidak bisa undang PB.
+   - Terima undangan via token → akun terbuat/penugasan terbentuk → login wajib ganti sandi.
+   - Cabut undangan menunggu → status jadi dicabut.
+
+3. **Hierarki akses**:
+   - PW Kalbar login → hanya lihat kader Kalbar, hanya kelola PD di Kalbar.
+   - PD Pontianak login → hanya lihat kader Pontianak, hanya kelola PK di Pontianak.
+   - PK login → hanya lihat/kelola kader komisariat sendiri.
+   - PB login → lihat nasional, kelola semua.
+
+4. **Lokasi kader**:
+   - Di detail kader → tombol "Atur Lokasi" → geocoding alamat → preview koordinat → simpan.
+   - Kembali ke Peta → marker kader tersebut muncul.
+
+5. **Audit log akses**:
+   - Klik marker → cek `kaderisasi_akses_log` bertambah (`jenis_akses: lokasi`).
+   - Lihat profil lengkap → `jenis_akses: profil_lengkap`.
+
+6. **Tidak ada kebocoran lintas wilayah**:
+   - PW Jawa Barat login → tidak melihat kader Kalimantan Barat di peta/daftar.
+   - PD Pontianak login → tidak mengakses data PD Kubu Raya.

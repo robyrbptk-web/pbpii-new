@@ -1,317 +1,327 @@
 /**
- * Modul Peta Persebaran Kader.
- *
- * Sumber titik: agregat administrasi dari RPC pii_kader_peta (provinsi dan
- * kabupaten/kota). Tidak ada titik koordinat pribadi, alamat rumah, atau lokasi
- * acak. Batas provinsi memakai assets/geo/idn-prov.geo.json yang sudah ada.
- *
- * Lima provinsi baru belum memiliki poligon pada berkas geo tersebut. Provinsi
- * itu tetap ditampilkan angka dan namanya di panel samping, tanpa menggambar
- * bentuk palsu.
+ * Modul Peta Persebaran Kader (versi marker + clustering + kartu profil).
+ * - Menampilkan marker per kader (dengan foto/avatar)
+ * - Clustering untuk area padat
+ * - Kartu profil saat marker diklik
+ * - Pencarian nama/ID/wilayah/TTK/kelembagaan
+ * - Statistik real-time
  */
 (function () {
   const KD = window.KD;
   const api = KD.api;
-  const { esc, angka, opsi, toast } = KD;
+  const { esc, angka, opsi, toast, bukaModal, tutupModal, debounce } = KD;
 
-  const GEO_URL = '/assets/geo/idn-prov.geo.json';
-
-  const ALIAS = {
-    jakartaraya: 'dkijakarta',
-    jakarta: 'dkijakarta',
-    dkijakarta: 'dkijakarta',
-    yogyakarta: 'diyogyakarta',
-    diyogyakarta: 'diyogyakarta',
-    bangkabelitung: 'kepulauanbangkabelitung',
-    kepulauanbangkabelitung: 'kepulauanbangkabelitung',
-    kepulauanriau: 'kepulauanriau',
-    nusatenggarabarat: 'nusatenggarabarat',
-    nusatenggaratimur: 'nusatenggaratimur'
-  };
-
-  function normal(nama) {
-    const dasar = String(nama || '')
-      .toLowerCase()
-      .replace(/provinsi|propinsi/g, '')
-      .replace(/[^a-z]/g, '');
-    return ALIAS[dasar] || dasar;
-  }
-
+  const TIER_LABEL = { PB: 'PB PII', PW: 'PW PII', PD: 'PD PII', PK: 'PK PII' };
   const JENJANG = {
     training: ['LBT', 'LIT', 'LAT'],
     talim: ["Ta'lim Awwal", "Ta'lim Wusthom", "Ta'lim Ali"],
-    kursus: [
-      'KP2M/KP3M', 'Pendidikan Instruktur Dasar', 'Latihan Brigade Tingkat Dasar',
-      'Isteecomah 1', 'Isteecomah 2', 'Isteecomah 3'
-    ]
+    kursus: ['KP2M/KP3M', 'Pendidikan Instruktur Dasar', 'Latihan Brigade Tingkat Dasar', 'Isteecomah 1', 'Isteecomah 2', 'Isteecomah 3']
   };
-
-  const ui = { tahun: '', jenis: '', jenjang: '', lembaga: '', aktif: '', q: '' };
+  const ROLE_LABEL = {
+    KADERISASI_PB: 'Kaderisasi PB',
+    KADERISASI_PW: 'Kaderisasi PW',
+    KADERISASI_PD: 'Kaderisasi PD',
+    KADERISASI_PK: 'Kaderisasi PK'
+  };
 
   function modulPeta() {
     let wadah = null;
     let peta = null;
-    let lapisan = null;
-    let data = { total: 0, provinsi: [], kabupaten: [] };
-    let fiturPeta = [];
-    let namaGeo = new Set();
-    let provinsiAktif = '';
+    let markers = L.layerGroup();
+    let clusterLayer = null;
+    let dataKader = [];
+    let filterAktif = { provinsi: '', kabupaten: '', q: '', jenis: '', jenjang: '', lembaga: '', tahun: '', hanyaBersedia: true };
 
-    function warna(total, maks) {
-      if (!total) return '#e7edf4';
-      const rasio = maks > 0 ? total / maks : 0;
-      if (rasio > 0.66) return '#a92b23';
-      if (rasio > 0.4) return '#c7352b';
-      if (rasio > 0.2) return '#df7a4f';
-      if (rasio > 0.08) return '#eab664';
-      return '#f1d79a';
+    function warnaTier(tier) {
+      if (tier === 'KADERISASI_PB') return '#c7352b';
+      if (tier === 'KADERISASI_PW') return '#91251d';
+      if (tier === 'KADERISASI_PD') return '#f2c14e';
+      if (tier === 'KADERISASI_PK') return '#805407';
+      return '#176da8';
     }
 
-    function semuaProvinsi() {
-      const hasil = new Map();
-      (data.provinsi || []).forEach((p) => {
-        hasil.set(normal(p.nama) || p.kode, {
-          kode: p.kode, nama: p.nama, total: Number(p.total) || 0,
-          training: Number(p.training) || 0, talim: Number(p.talim) || 0,
-          kursus: Number(p.kursus) || 0, lembaga: Number(p.lembaga) || 0
+    function iconKader(k) {
+      const warna = warnaTier(k.role);
+      const ukuran = 36;
+      if (k.foto) {
+        return L.divIcon({
+          className: 'kd-marker-foto',
+          html: `<div style="width:${ukuran}px;height:${ukuran}px;border-radius:50%;overflow:hidden;border:2px solid ${warna};box-shadow:0 2px 6px rgba(0,0,0,.3);background:#fff">
+            <img src="${esc(k.foto)}" alt="" style="width:100%;height:100%;object-fit:cover">
+          </div>`,
+          iconSize: [ukuran, ukuran],
+          iconAnchor: [ukuran / 2, ukuran / 2]
         });
-      });
-      fiturPeta.forEach((f) => {
-        const kunci = normal(f.properties.name);
-        if (!hasil.has(kunci)) {
-          hasil.set(kunci, { kode: '', nama: f.properties.name, total: 0, training: 0, talim: 0, kursus: 0, lembaga: 0 });
-        }
-      });
-      return [...hasil.values()].sort((a, b) => b.total - a.total || a.nama.localeCompare(b.nama, 'id'));
-    }
-
-    function gambarPeta() {
-      if (!window.L) {
-        KD.el('kdPeta').innerHTML = `<div class="kd-kosong" style="padding:40px 20px"><b>Peta tidak dapat dimuat</b>Pustaka peta gagal dimuat. Periksa koneksi lalu muat ulang.</div>`;
-        return;
       }
-      const maks = Math.max(...(data.provinsi || []).map((p) => Number(p.total) || 0), 1);
-      const petaData = new Map();
-      (data.provinsi || []).forEach((p) => petaData.set(normal(p.nama), p));
-
-      if (!peta) {
-        peta = L.map('kdPeta', {
-          zoomControl: true, attributionControl: true,
-          minZoom: 3, maxZoom: 9, scrollWheelZoom: true
-        }).setView([-2.5, 118], 5);
-        peta.attributionControl.setPrefix('');
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          maxZoom: 18,
-          attribution: '&copy; OpenStreetMap'
-        }).addTo(peta);
-      }
-      if (lapisan) { lapisan.remove(); lapisan = null; }
-
-      lapisan = L.geoJSON({ type: 'FeatureCollection', features: fiturPeta }, {
-        style: (f) => {
-          const d = petaData.get(normal(f.properties.name));
-          const total = d ? Number(d.total) || 0 : 0;
-          return {
-            fillColor: warna(total, maks),
-            weight: 1,
-            color: '#ffffff',
-            dashArray: '',
-            fillOpacity: total ? 0.88 : 0.55
-          };
-        },
-        onEachFeature: (f, layer) => {
-          const d = petaData.get(normal(f.properties.name));
-          const nama = d ? d.nama : f.properties.name;
-          const total = d ? Number(d.total) || 0 : 0;
-          layer.bindTooltip(`${esc(nama)} · ${angka(total)} kader`, { sticky: true });
-          layer.on('mouseover', () => layer.setStyle({ weight: 2.4, color: '#0b2743' }));
-          layer.on('mouseout', () => layer.setStyle({ weight: 1, color: '#ffffff' }));
-          layer.on('click', () => {
-            if (d) pilihProvinsi(d.kode, true);
-            else {
-              KD.el('kdPetaDetail').innerHTML = `<h3>${esc(nama)}</h3><p>Belum ada kader dengan wilayah terisi di provinsi ini.</p>`;
-            }
-          });
-        }
-      }).addTo(peta);
-
-      if (fiturPeta.length) {
-        try { peta.fitBounds(lapisan.getBounds(), { padding: [10, 10] }); } catch (e) { /* diabaikan */ }
-      }
-    }
-
-    function gambarDaftar() {
-      const daftar = semuaProvinsi();
-      const maks = Math.max(...daftar.map((p) => p.total), 1);
-      const cocok = ui.q ? daftar.filter((p) => p.nama.toLowerCase().includes(ui.q.toLowerCase())) : daftar;
-      const denganGeo = cocok.filter((p) => namaGeo.has(normal(p.nama)) || (p.kode && namaGeo.has(p.kode)));
-      const tanpaGeo = cocok.filter((p) => !namaGeo.has(normal(p.nama)) && !(p.kode && namaGeo.has(p.kode)));
-
-      const baris = (p, adaPeta) => `<button type="button" data-prov="${esc(p.kode || p.nama)}" data-nama="${esc(p.nama)}" ${adaPeta ? '' : 'data-tanpa-peta="1"'}>
-        <span class="dot" style="background:${warna(p.total, maks)}"></span>
-        <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.nama)}${adaPeta ? '' : ' <span class="kd-sel">(tanpa poligon)</span>'}</span>
-        <b>${angka(p.total)}</b>
-      </button>`;
-
-      KD.el('kdDaftarProvinsi').innerHTML = denganGeo.map((p) => baris(p, true)).join('') ||
-        '<div class="kd-sel" style="padding:10px">Tidak ada provinsi yang cocok.</div>';
-      const kotakTanpa = KD.el('kdTanpaPeta');
-      if (tanpaGeo.length) {
-        kotakTanpa.hidden = false;
-        kotakTanpa.innerHTML = `<h3>Tanpa batas peta</h3>
-          <p>Provinsi berikut punya data tetapi belum ada poligon pada berkas batas administrasi. Angka tetap dihitung.</p>
-          <div class="kd-daerah-list">${tanpaGeo.map((p) => baris(p, false)).join('')}</div>`;
-      } else {
-        kotakTanpa.hidden = true;
-      }
-      KD.el('kdPetaJumlah').textContent = angka(data.total);
-
-      KD.$$('#kdDaftarProvinsi [data-prov], #kdTanpaPeta [data-prov]').forEach((b) => {
-        b.onclick = () => {
-          if (b.dataset.tanpaPeta) {
-            pilihProvinsi(b.dataset.prov, false, b.dataset.nama);
-          } else {
-            pilihProvinsi(b.dataset.prov, true, b.dataset.nama);
-          }
-        };
+      // Avatar inisial
+      const inisial = KD.inisial(k.nama);
+      return L.divIcon({
+        className: 'kd-marker-avatar',
+        html: `<div style="width:${ukuran}px;height:${ukuran}px;border-radius:50%;background:${warna};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">${esc(inisial)}</div>`,
+        iconSize: [ukuran, ukuran],
+        iconAnchor: [ukuran / 2, ukuran / 2]
       });
     }
 
-    function pilihProvinsi(kode, zoom, nama) {
-      provinsiAktif = kode;
-      const prov = (data.provinsi || []).find((p) => String(p.kode) === String(kode)) ||
-        { nama: nama || kode, total: 0 };
-      const kab = (data.kabupaten || []).filter((k) => String(k.kode).slice(0, 2) === String(kode).slice(0, 2));
-      const maksKab = Math.max(...kab.map((k) => Number(k.total) || 0), 1);
-
-      KD.el('kdPetaDetail').innerHTML = `
-        <h3>${esc(prov.nama || nama || kode)}</h3>
-        <p>${angka(prov.total)} kader terdata di provinsi ini.</p>
-        <div class="kd-ikan" style="margin-bottom:10px">
-          <span>Training ${angka(prov.training || 0)}</span>
-          <span>Ta'lim ${angka(prov.talim || 0)}</span>
-          <span>Kursus ${angka(prov.kursus || 0)}</span>
-          <span>Kelembagaan ${angka(prov.lembaga || 0)}</span>
-        </div>
-        <h3 style="font-size:12px;margin-top:12px">Kabupaten/Kota</h3>
-        ${kab.length ? `<div class="kd-daerah-list">${kab.sort((a, b) => b.total - a.total).map((k) => `
-          <div style="display:flex;gap:8px;align-items:center;padding:5px 2px;font-size:12px">
-            <span class="dot" style="width:8px;height:8px;border-radius:50%;background:${warna(k.total, maksKab)}"></span>
-            <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(k.nama)}</span>
-            <b style="margin-left:auto;color:#0b2743">${angka(k.total)}</b>
-          </div>`).join('')}</div>` : '<p class="kd-sel">Belum ada data kabupaten/kota untuk provinsi ini.</p>'}`;
-
-      if (zoom && peta && lapisan) {
-        let batas = null;
-        lapisan.eachLayer((layer) => {
-          if (layer.feature && normal(layer.feature.properties.name) === normal(prov.nama)) batas = layer;
-        });
-        if (batas) peta.fitBounds(batas.getBounds(), { padding: [20, 20] });
-      }
+    function iconCluster(jumlah) {
+      const ukuran = Math.min(40 + Math.log10(jumlah) * 10, 60);
+      return L.divIcon({
+        className: 'kd-marker-cluster',
+        html: `<div style="width:${ukuran}px;height:${ukuran}px;border-radius:50%;background:linear-gradient(135deg,#0b2743,#176da8);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:${Math.max(11, ukuran * 0.35)}px;box-shadow:0 2px 8px rgba(0,0,0,.4);border:3px solid #fff">${angka(jumlah)}</div>`,
+        iconSize: [ukuran, ukuran],
+        iconAnchor: [ukuran / 2, ukuran / 2]
+      });
     }
 
-    async function muat() {
+    function buatKartuProfil(k) {
+      const riwayat = [];
+      if (k.training) riwayat.push({ label: 'Training', nilai: k.training });
+      if (k.talim) riwayat.push({ label: "Ta'lim", nilai: k.talim });
+      if (k.kursus) riwayat.push({ label: 'Kursus', nilai: k.kursus });
+      if (k.lembaga) riwayat.push({ label: 'Kelembagaan', nilai: k.lembaga });
+
+      return `
+        <div class="kd-kartu-profil">
+          <div class="kd-kartu-kopf" style="background:linear-gradient(135deg,${warnaTier(k.role)},${warnaTier(k.role)}dd)">
+            <div style="display:flex;gap:12px;align-items:flex-start">
+              <div class="kd-avatar-besar" style="width:56px;height:56px;border-radius:50%;overflow:hidden;background:#fff;flex:0 0 56px;border:3px solid rgba(255,255,255,.3)">
+                ${k.foto ? `<img src="${esc(k.foto)}" alt="" style="width:100%;height:100%;object-fit:cover">` : `<span style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;color:${warnaTier(k.role)}">${KD.inisial(k.nama)}</span>`}
+              </div>
+              <div style="flex:1;min-width:0">
+                <h3 style="margin:0 0 2px;color:#fff;font-size:16px">${esc(k.nama)}</h3>
+                <p style="margin:0;color:rgba(255,255,255,.9);font-size:12px">${esc(k.kader_id)}</p>
+              </div>
+            </div>
+          </div>
+          <div class="kd-kartu-badan" style="padding:12px;display:grid;gap:8px">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:12px">
+              <span class="kd-badge" style="background:${warnaTier(k.role)}22;color:${warnaTier(k.role)};border-color:${warnaTier(k.role)}44">${ROLE_LABEL[k.role] || k.role}</span>
+              <span class="kd-badge hijau">${k.diverifikasi ? 'Lokasi diverifikasi' : 'Lokasi belum diverifikasi'}</span>
+              <span class="kd-badge abu">Akurasi: ${esc(k.akurasi || '—')}</span>
+            </div>
+            <div style="font-size:13px;color:#3b4b5a;line-height:1.6">
+              <div><b>Domisili:</b> ${esc(k.kelurahan || '')}${k.kecamatan ? ', ' + esc(k.kecamatan) : ''}${k.kabupaten ? ', ' + esc(k.kabupaten) : ''}${k.provinsi ? ', ' + esc(k.provinsi) : ''}</div>
+              <div><b>Alamat:</b> ${esc(k.alamat || '—')}</div>
+              <div><b>No. HP:</b> ${esc(k.telepon || '—')}</div>
+            </div>
+            ${riwayat.length ? `<div style="border-top:1px solid #e3eaf1;padding-top:8px">
+              <div style="font-weight:700;color:#0b2743;margin-bottom:6px">Riwayat TTK & Kelembagaan</div>
+              ${riwayat.map(r => `<div style="font-size:12px;margin-bottom:3px"><b>${esc(r.label)}:</b> ${esc(r.nilai || '—')}</div>`).join('')}
+            </div>` : ''}
+            <div style="display:flex;gap:8px;margin-top:4px">
+              <button class="kd-btn merah" type="button" data-lihat-profil="${esc(k.kader_id)}" style="flex:1">Lihat Profil Lengkap</button>
+              <button class="kd-btn garis" type="button" data-tutup-kartu style="flex:1">Tutup</button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    async function muatKader() {
       const tombol = wadah.querySelector('#kdMuatPeta');
       if (tombol) { tombol.disabled = true; tombol.textContent = 'Memuat…'; }
       try {
-        const badan = {};
-        if (ui.tahun) badan.tahun = ui.tahun;
-        if (ui.jenis) badan.jenis = ui.jenis;
-        if (ui.jenjang) badan.jenjang = ui.jenjang;
-        if (ui.lembaga) badan.lembaga = ui.lembaga;
-        if (ui.aktif === '1') badan.lembagaAktif = true;
-        if (ui.aktif === '0') badan.lembagaAktif = false;
-        data = await api('peta', badan);
-        gambarPeta();
-        gambarDaftar();
-        KD.el('kdPetaDetail').innerHTML = `<h3>Ringkasan Peta</h3>
-          <p>${angka(data.total)} kader pada filter ini, tersebar di ${angka((data.provinsi || []).length)} provinsi.</p>
-          <p class="kd-sel">Pilih provinsi pada peta atau daftar untuk melihat kabupaten/kota.</p>`;
-        if (provinsiAktif) {
-          const ada = (data.provinsi || []).find((p) => String(p.kode) === String(provinsiAktif));
-          if (ada) pilihProvinsi(ada.kode, false);
-        }
+        const badan = { ...filterAktif };
+        if (!badan.hanyaBersedia) delete badan.hanyaBersedia;
+        const hasil = await api('petaKaderList', badan);
+        dataKader = hasil.baris || [];
+        gambarMarker();
+        updateStatistik();
       } catch (error) {
         if (error.kode === 'sesi_berakhir') return KD.paksaMasuk();
         toast(error.message, true);
       } finally {
-        if (tombol) { tombol.disabled = false; tombol.textContent = 'Terapkan'; }
+        if (tombol) { tombol.disabled = false; tombol.textContent = 'Terapkan Filter'; }
       }
+    }
+
+    function gambarMarker() {
+      if (!window.L || !peta) return;
+      markers.clearLayers();
+      if (clusterLayer) { peta.removeLayer(clusterLayer); clusterLayer = null; }
+
+      const mLayer = L.markerClusterGroup({
+        maxClusterRadius: 50,
+        iconCreateFunction: (cluster) => iconCluster(cluster.getChildCount()),
+        spiderfyOnMaxZoom: true,
+        showCoverageOnHover: false,
+        zoomToBoundsOnClick: true,
+        singleMarkerMode: false
+      });
+
+      dataKader.forEach(k => {
+        const marker = L.marker([k.latitude, k.longitude], { icon: iconKader(k) });
+        marker.bindTooltip(`${esc(k.nama)} · ${esc(k.kabupaten || k.provinsi || '')}`, { sticky: true, direction: 'top', offset: [0, -18] });
+        marker.on('click', () => tampilkanKartu(k));
+        mLayer.addLayer(marker);
+      });
+
+      clusterLayer = mLayer;
+      peta.addLayer(clusterLayer);
+
+      if (dataKader.length) {
+        try { peta.fitBounds(clusterLayer.getBounds(), { padding: [20, 20] }); } catch (e) {}
+      }
+      updateStatistik();
+    }
+
+    function tampilkanKartu(k) {
+      const panel = wadah.querySelector('#kdPetaPanel');
+      if (!panel) return;
+      panel.innerHTML = buatKartuProfil(k);
+      panel.hidden = false;
+      panel.querySelector('[data-lihat-profil]').onclick = () => {
+        tutupModal();
+        // Navigasi ke modul kader dengan filter ID
+        KD.pindah('kader', true);
+        setTimeout(() => {
+          const input = document.querySelector('#kdCariKader');
+          if (input) { input.value = k.kader_id; input.dispatchEvent(new Event('input')); }
+        }, 200);
+      };
+      panel.querySelector('[data-tutup-kartu]').onclick = () => { panel.hidden = true; panel.innerHTML = ''; };
+    }
+
+    function updateStatistik() {
+      const stat = wadah.querySelector('#kdPetaStatistik');
+      if (!stat) return;
+      const total = dataKader.length;
+      const byProv = {};
+      const byKab = {};
+      const byRole = {};
+      dataKader.forEach(k => {
+        byProv[k.provinsi] = (byProv[k.provinsi] || 0) + 1;
+        byKab[k.kabupaten] = (byKab[k.kabupaten] || 0) + 1;
+        byRole[k.role] = (byRole[k.role] || 0) + 1;
+      });
+      const provLengkap = Object.entries(byProv).sort((a, b) => b[1] - a[1]).slice(0, 5);
+      stat.innerHTML = `
+        <div class="kd-stat-grid">
+          <div class="kd-stat"><b>${angka(total)}</b><span>Kader Terpetakan</span></div>
+          <div class="kd-stat"><b>${angka(Object.keys(byProv).length)}</b><span>Provinsi</span></div>
+          <div class="kd-stat"><b>${angka(Object.keys(byKab).length)}</b><span>Kab/Kota</span></div>
+        </div>
+        <div style="margin-top:10px;font-size:12px">
+          ${Object.entries(byRole).map(([r, j]) => `<span class="kd-badge" style="background:${warnaTier(r)}22;color:${warnaTier(r)};border-color:${warnaTier(r)}44">${ROLE_LABEL[r] || r}: ${angka(j)}</span>`).join(' ')}
+        </div>
+        ${provLengkap.length ? `<div style="margin-top:10px;font-size:12px;color:#3b4b5a">Top Provinsi: ${provLengkap.map(([n, j]) => `${esc(n)} (${angka(j)})`).join(', ')}</div>` : ''}
+      `;
+    }
+
+    function resetPeta() {
+      if (peta) {
+        peta.setView([-2.5, 118], 5);
+        filterAktif = { provinsi: '', kabupaten: '', q: '', jenis: '', jenjang: '', lembaga: '', tahun: '', hanyaBersedia: true };
+        wadah.querySelector('#kdPetaProvinsi').value = '';
+        wadah.querySelector('#kdPetaKabupaten').value = '';
+        wadah.querySelector('#kdPetaCari').value = '';
+        wadah.querySelector('#kdPetaJenis').value = '';
+        wadah.querySelector('#kdPetaJenjang').value = '';
+        wadah.querySelector('#kdPetaLembaga').value = '';
+        wadah.querySelector('#kdPetaTahun').value = '';
+        wadah.querySelector('#kdPetaHanyaBersedia').checked = true;
+        muatKader();
+      }
+    }
+
+    async function isiProvinsiKabupaten() {
+      const prov = await KD.daerah.provinsi();
+      wadah.querySelector('#kdPetaProvinsi').innerHTML = opsi(prov.map(p => ({ nilai: p.kode, label: p.nama })), filterAktif.provinsi, '— Semua provinsi —');
+      const muatKab = async () => {
+        const kode = wadah.querySelector('#kdPetaProvinsi').value;
+        if (!kode) { wadah.querySelector('#kdPetaKabupaten').innerHTML = '<option value="">— Semua kabupaten/kota —</option>'; return; }
+        const kab = await KD.daerah.kabupaten(kode);
+        wadah.querySelector('#kdPetaKabupaten').innerHTML = opsi(kab.map(k => ({ nilai: k.kode, label: k.nama })), filterAktif.kabupaten, '— Semua kabupaten/kota —');
+      };
+      wadah.querySelector('#kdPetaProvinsi').onchange = () => { filterAktif.provinsi = wadah.querySelector('#kdPetaProvinsi').value; muatKab(); muatKader(); };
+      await muatKab();
     }
 
     async function render(container) {
       wadah = container;
       container.innerHTML = `
-        <div class="kd-kartu">
-          <div class="kd-bar-judul">
-            <div><h2>Peta Persebaran Kader</h2><p>Agregat per provinsi dan kabupaten/kota. Tidak ada lokasi pribadi atau titik acak.</p></div>
+        <div class="kd-kartu" style="display:grid;grid-template-rows:auto 1fr;min-height:100%;height:100%">
+          <div class="kd-bar-judul" style="padding:14px 18px;border-bottom:1px solid var(--kd-line)">
+            <div><h2>Peta Persebaran Kader</h2><p>Marker lokasi kader, clustering, pencarian, dan kartu profil interaktif.</p></div>
             <div class="kd-spacer"></div>
-            <div class="kd-aksi"><button class="kd-btn merah" type="button" id="kdMuatPeta">Terapkan</button></div>
+            <div class="kd-aksi"><button class="kd-btn merah" type="button" id="kdMuatPeta">Terapkan Filter</button><button class="kd-btn garis" type="button" id="kdResetPeta">Reset Peta</button></div>
           </div>
-          <div class="kd-toolbar">
-            <div class="kd-field"><label>Tahun riwayat</label><input id="kdPetaTahun" inputmode="numeric" maxlength="4" placeholder="Semua tahun" value="${esc(ui.tahun)}"></div>
-            <div class="kd-field"><label>Jenis riwayat</label><select id="kdPetaJenis">${opsi([{ nilai: 'training', label: 'Training' }, { nilai: 'talim', label: "Ta'lim" }, { nilai: 'kursus', label: 'Kursus' }], ui.jenis, 'Semua jenis')}</select></div>
+          <div class="kd-toolbar" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;padding:12px 18px;border-bottom:1px solid var(--kd-line);overflow-x:auto">
+            <div class="kd-field"><label>Cari nama / ID / wilayah</label><input type="search" id="kdPetaCari" placeholder="Nama, ID, kabupaten, provinsi…" style="width:100%"></div>
+            <div class="kd-field"><label>Provinsi</label><select id="kdPetaProvinsi"><option value="">Memuat…</option></select></div>
+            <div class="kd-field"><label>Kabupaten / Kota</label><select id="kdPetaKabupaten"><option value="">— Pilih provinsi dulu —</option></select></div>
+            <div class="kd-field"><label>Jenis riwayat</label><select id="kdPetaJenis">${opsi([{ nilai: 'training', label: 'Training' }, { nilai: 'talim', label: "Ta'lim" }, { nilai: 'kursus', label: 'Kursus' }], '', 'Semua jenis')}</select></div>
             <div class="kd-field"><label>Jenjang</label><select id="kdPetaJenjang"><option value="">Semua jenjang</option></select></div>
-            <div class="kd-field"><label>Kelembagaan</label><select id="kdPetaLembaga">${opsi(['PK', 'PD', 'PW', 'PB'], ui.lembaga, 'Semua tingkat')}</select></div>
-            <div class="kd-field"><label>Status jabatan</label><select id="kdPetaAktif"><option value="">Semua</option><option value="1">Masih menjabat</option><option value="0">Sudah selesai</option></select></div>
+            <div class="kd-field"><label>Kelembagaan</label><select id="kdPetaLembaga">${opsi(['PK','PD','PW','PB'], '', 'Semua tingkat')}</select></div>
+            <div class="kd-field"><label>Tahun</label><input type="number" id="kdPetaTahun" min="1900" max="2200" placeholder="Semua tahun" style="width:100%"></div>
+            <div class="kd-field" style="align-self:end"><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="kdPetaHanyaBersedia" checked> Hanya yang punya koordinat</label></div>
           </div>
-          <div class="kd-peta-layout">
-            <div class="kd-peta-kotak">
-              <div id="kdPeta"></div>
-              <div class="kd-peta-legenda"><i></i><span>Rendah</span><span style="color:#a92b23;font-weight:800">Tinggi</span></div>
+          <div style="display:grid;grid-template-columns:1fr 340px;min-height:0;height:100%">
+            <div style="position:relative;min-height:0;height:100%">
+              <div id="kdPeta" style="width:100%;height:100%"></div>
+              <div id="kdPetaPanel" class="kd-peta-panel" hidden></div>
             </div>
-            <div class="kd-sisi-peta">
+            <div class="kd-sisi-peta" style="border-left:1px solid var(--kd-line);overflow-y:auto;padding:14px;display:grid;gap:14px">
+              <div class="kd-sisi-kartu" id="kdPetaStatistik"></div>
               <div class="kd-sisi-kartu">
-                <h3>Total pada filter</h3>
-                <p><b id="kdPetaJumlah" style="font-size:26px;color:#0b2743">0</b> kader</p>
-                <div class="kd-field" style="margin:0"><label>Cari provinsi</label><input id="kdCariProvinsi" type="search" placeholder="Nama provinsi…" value="${esc(ui.q)}"></div>
+                <h3>Petunjuk</h3>
+                <ul style="margin:0;padding-left:18px;font-size:12px;color:#3b4b5a;line-height:1.7">
+                  <li>Klik marker untuk membuka kartu profil kader.</li>
+                  <li>Cluster (lingkaran berangka) akan pecah saat di-zoom.</li>
+                  <li>Gunakan filter untuk menyaring tampilan marker.</li>
+                  <li>Kartu profil menampilkan riwayat TTK dan kelembagaan.</li>
+                  <li>Tombol "Lihat Profil Lengkap" membuka detail di modul Database Kader.</li>
+                </ul>
               </div>
-              <div class="kd-sisi-kartu">
-                <h3>Daftar Provinsi</h3>
-                <p>Klik untuk menyorot wilayah dan melihat kabupaten/kota.</p>
-                <div class="kd-daerah-list" id="kdDaftarProvinsi"></div>
-              </div>
-              <div class="kd-sisi-kartu" id="kdTanpaPeta" hidden></div>
-              <div class="kd-sisi-kartu" id="kdPetaDetail"></div>
             </div>
           </div>
         </div>`;
 
+      // Inisialisasi peta
+      if (!window.L) {
+        container.querySelector('#kdPeta').innerHTML = `<div class="kd-kosong" style="padding:40px 20px;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center"><b>Peta tidak dapat dimuat</b><p>Pustaka Leaflet gagal dimuat. Periksa koneksi lalu muat ulang.</p></div>`;
+        return;
+      }
+
+      peta = L.map('kdPeta', {
+        zoomControl: true, attributionControl: true,
+        minZoom: 4, maxZoom: 18, scrollWheelZoom: true
+      }).setView([-2.5, 118], 5);
+      peta.attributionControl.setPrefix('');
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(peta);
+
+      // Event listeners
+      const cari = container.querySelector('#kdPetaCari');
       const jenis = container.querySelector('#kdPetaJenis');
       const jenjang = container.querySelector('#kdPetaJenjang');
-      const tahun = container.querySelector('#kdPetaTahun');
       const lembaga = container.querySelector('#kdPetaLembaga');
-      const aktif = container.querySelector('#kdPetaAktif');
-      const cari = container.querySelector('#kdCariProvinsi');
-      aktif.value = ui.aktif;
+      const tahun = container.querySelector('#kdPetaTahun');
+      const hanyaBersedia = container.querySelector('#kdPetaHanyaBersedia');
 
       const isiJenjang = () => {
-        const daftar = ui.jenis ? JENJANG[ui.jenis] || [] : [];
-        jenjang.innerHTML = opsi(daftar, ui.jenjang, 'Semua jenjang');
+        const daftar = filterAktif.jenis ? JENJANG[filterAktif.jenis] || [] : [];
+        jenjang.innerHTML = opsi(daftar, filterAktif.jenjang, 'Semua jenjang');
         jenjang.disabled = !daftar.length;
       };
       isiJenjang();
 
-      jenis.onchange = () => { ui.jenis = jenis.value; ui.jenjang = ''; isiJenjang(); };
-      jenjang.onchange = () => { ui.jenjang = jenjang.value; };
-      tahun.onchange = () => { ui.tahun = tahun.value.trim(); };
-      lembaga.onchange = () => { ui.lembaga = lembaga.value; };
-      aktif.onchange = () => { ui.aktif = aktif.value; };
-      cari.oninput = KD.debounce(() => { ui.q = cari.value.trim(); gambarDaftar(); }, 220);
-      container.querySelector('#kdMuatPeta').onclick = muat;
+      cari.oninput = debounce(() => {
+        filterAktif.q = cari.value.trim();
+        muatKader();
+      }, 300);
+      jenis.onchange = () => { filterAktif.jenis = jenis.value; filterAktif.jenjang = ''; isiJenjang(); muatKader(); };
+      jenjang.onchange = () => { filterAktif.jenjang = jenjang.value; muatKader(); };
+      lembaga.onchange = () => { filterAktif.lembaga = lembaga.value; muatKader(); };
+      tahun.onchange = () => { filterAktif.tahun = tahun.value.trim() || null; muatKader(); };
+      hanyaBersedia.onchange = () => { filterAktif.hanyaBersedia = hanyaBersedia.checked; muatKader(); };
 
-      try {
-        const geo = await fetch(GEO_URL, { credentials: 'same-origin' }).then((r) => {
-          if (!r.ok) throw new Error('Berkas batas wilayah tidak tersedia.');
-          return r.json();
-        });
-        fiturPeta = (geo.features || []).filter((f) => f.geometry);
-        namaGeo = new Set(fiturPeta.map((f) => normal(f.properties.name)));
-      } catch (error) {
-        fiturPeta = [];
-        toast('Batas provinsi gagal dimuat; daftar angka tetap tersedia.', true);
-      }
-      await muat();
+      container.querySelector('#kdMuatPeta').onclick = muatKader;
+      container.querySelector('#kdResetPeta').onclick = resetPeta;
+
+      await isiProvinsiKabupaten();
+      await muatKader();
       setTimeout(() => { if (peta) peta.invalidateSize(); }, 120);
     }
 
@@ -319,5 +329,4 @@
   }
 
   KD.modul.peta = modulPeta();
-  KD.normalProvinsi = normal;
 })();
