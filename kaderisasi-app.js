@@ -148,7 +148,7 @@
   };
 
   function tampilkan(id) {
-    ['kdMasuk', 'kdGanti', 'kdApp'].forEach((bagian) => {
+    ['kdMasuk', 'kdGanti', 'kdUndangan', 'kdApp'].forEach((bagian) => {
       el(bagian).hidden = bagian !== id;
     });
     document.body.classList.toggle('kd-masuk-aktif', id !== 'kdApp');
@@ -297,6 +297,7 @@
       el('kdSandi').value = '';
       await mulaiSesi({
         nama: data.nama, email: data.email, role: data.role,
+        orgRole: data.orgRole, orgTingkat: data.orgTingkat, orgIds: data.orgIds,
         picture: data.picture, superadmin: data.role === 'SUPERADMIN',
         mustChangePassword: data.mustChangePassword
       });
@@ -326,7 +327,15 @@
   function gambarAkun() {
     const akun = state.akun || {};
     el('kdNamaAkun').textContent = akun.nama || 'Bidang Kaderisasi';
-    el('kdPeranAkun').textContent = akun.superadmin ? 'Superadmin' : 'Bidang Kaderisasi';
+    const labelPeran = {
+      KADERISASI_PB: 'Kaderisasi PB',
+      KADERISASI_PW: 'Kaderisasi PW',
+      KADERISASI_PD: 'Kaderisasi PD',
+      KADERISASI_PK: 'Kaderisasi PK'
+    };
+    el('kdPeranAkun').textContent = akun.superadmin
+      ? 'Superadmin'
+      : (labelPeran[akun.orgRole] || 'Bidang Kaderisasi');
     const avatar = el('kdAvatar');
     if (akun.picture) {
       avatar.innerHTML = `<img src="${esc(akun.picture)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`;
@@ -380,6 +389,59 @@
 
   /* ------------------------------------------------------------------- mulai */
 
+  async function bukaUndangan(token) {
+    const pesan = el('kdPesanUndangan');
+    const tombol = el('kdUndanganKirim');
+    pesan.textContent = '';
+    let info;
+    try {
+      info = await api('undanganLihat', { token });
+    } catch (error) {
+      tampilkan('kdMasuk');
+      el('kdPesanMasuk').textContent = error.message || 'Undangan tidak ditemukan.';
+      return;
+    }
+    el('kdUndanganInfo').textContent = `${info.email} → ${info.organisasi} (${info.role})`;
+    el('kdUndanganEmail').value = info.email || '';
+    el('kdUndanganNama').value = info.nama || '';
+    if (!info.bisaDiterima) {
+      pesan.textContent = info.status === 'kedaluwarsa'
+        ? 'Undangan sudah kedaluwarsa. Minta pengelola mengirim ulang.'
+        : `Undangan berstatus "${info.status}" dan tidak dapat diterima.`;
+      tombol.disabled = true;
+    }
+    tampilkan('kdUndangan');
+    el('kdFormTerimaUndangan').onsubmit = async (ev) => {
+      ev.preventDefault();
+      pesan.textContent = '';
+      const sandi = el('kdUndanganSandi').value;
+      const ulang = el('kdUndanganSandi2').value;
+      if (sandi !== ulang) {
+        pesan.textContent = 'Kata sandi dan ulangannya tidak sama.';
+        return;
+      }
+      tombol.disabled = true;
+      tombol.textContent = 'Memproses…';
+      try {
+        const hasil = await api('undanganTerima', {
+          token, sandiBaru: sandi, nama: el('kdUndanganNama').value
+        });
+        el('kdFormTerimaUndangan').reset();
+        history.replaceState(null, '', location.pathname);
+        tampilkan('kdMasuk');
+        el('kdEmail').value = hasil.email || info.email || '';
+        el('kdPesanMasuk').textContent = hasil.akunBaru
+          ? 'Undangan diterima. Silakan masuk dengan email dan kata sandi yang baru Anda buat.'
+          : 'Undangan diterima. Silakan masuk dengan kata sandi akun Anda yang sudah ada.';
+      } catch (error) {
+        pesan.textContent = error.message || 'Undangan gagal diterima.';
+      } finally {
+        tombol.disabled = false;
+        tombol.textContent = 'Terima Undangan';
+      }
+    };
+  }
+
   async function mulai() {
     el('kdFormMasuk').addEventListener('submit', kirimMasuk);
     el('kdFormGanti').addEventListener('submit', kirimGanti);
@@ -400,8 +462,15 @@
 
     siapkanCaptcha();
 
+    await KD.siapkanCsrf();
+    const tokenUndangan = new URLSearchParams(location.search).get('undangan');
+    if (tokenUndangan) {
+      state.siap = true;
+      await bukaUndangan(tokenUndangan);
+      return;
+    }
+
     try {
-      await KD.siapkanCsrf();
       const akun = await api('aku');
       state.siap = true;
       await mulaiSesi(akun);

@@ -31,9 +31,9 @@
 --   alter table public.kader drop column if exists aktif;
 --   alter table public.kader drop column if exists diarsip_pada;
 --   alter table public.participants drop column if exists asal_wilayah;
---   alter table public.participants drop column if exists status_diubah_pada;
+--   alter table public.participants drop column if exists status_diubah_pana;
 --   alter table public.participants drop column if exists status_diubah_oleh;
---   alter table public.participants drop column if exists diverifikasi_pada;
+--   alter table public.participants drop column if exists diverifikasi_pana;
 --   alter table public.participants drop column if exists diverifikasi_oleh;
 
 -- --------------------------------------------------------------- akun kader
@@ -80,6 +80,8 @@ create table if not exists public.kader_profil (
   kabupaten_nama    text not null default '',
   kecamatan_kode    text not null default '',
   kecamatan_nama    text not null default '',
+  kelurahan_kode    text not null default '',
+  kelurahan_nama    text not null default '',
   perguruan_tinggi  text not null default '',
   fakultas          text not null default '',
   program_studi     text not null default '',
@@ -117,15 +119,7 @@ create table if not exists public.kader_riwayat (
   kegiatan_id    text references public.activities(id) on delete set null,
   dibuat_pada    timestamptz not null default now(),
   diubah_pada    timestamptz not null default now(),
-  diubah_oleh    text not null default '',
-  constraint kader_riwayat_jenjang_check check (
-    (jenis = 'training' and jenjang in ('LBT', 'LIT', 'LAT'))
-    or (jenis = 'talim' and jenjang in ('Ta''lim Awwal', 'Ta''lim Wusthom', 'Ta''lim Ali'))
-    or (jenis = 'kursus' and jenjang in (
-      'KP2M/KP3M', 'Pendidikan Instruktur Dasar', 'Latihan Brigade Tingkat Dasar',
-      'Isteecomah 1', 'Isteecomah 2', 'Isteecomah 3'
-    ))
-  )
+  diubah_oleh    text not null default ''
 );
 
 create index if not exists kader_riwayat_kader_idx
@@ -253,16 +247,16 @@ as $$
             'total', count(distinct d.id),
             'training', count(distinct d.id) filter (
               where exists (select 1 from public.kader_riwayat r
-                             where r.kader_id = d.id and r.jenis = 'training')),
+                           where r.kader_id = d.id and r.jenis = 'training')),
             'talim', count(distinct d.id) filter (
               where exists (select 1 from public.kader_riwayat r
-                             where r.kader_id = d.id and r.jenis = 'talim')),
+                           where r.kader_id = d.id and r.jenis = 'talim')),
             'kursus', count(distinct d.id) filter (
               where exists (select 1 from public.kader_riwayat r
-                             where r.kader_id = d.id and r.jenis = 'kursus')),
+                           where r.kader_id = d.id and r.jenis = 'kursus')),
             'lembaga', count(distinct d.id) filter (
               where exists (select 1 from public.kader_lembaga l
-                             where l.kader_id = d.id))
+                           where l.kader_id = d.id))
           ) as x
           from dasar d
          group by d.provinsi_kode, d.provinsi_nama

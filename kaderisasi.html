@@ -86,6 +86,43 @@
     </div>
   </section>
 
+  <!-- ------------------------------------------------------- terima undangan -->
+  <section class="kd-masuk" id="kdUndangan" hidden>
+    <div class="kd-masuk-kartu">
+      <div class="kd-merek">
+        <img src="/assets/logo-pii.webp" alt="Logo PII">
+        <div>
+          <b>Undangan Pengelola</b>
+          <span>Bidang Kaderisasi PB PII</span>
+        </div>
+      </div>
+      <h1>Terima Undangan</h1>
+      <p class="kd-lede" id="kdUndanganInfo">Memeriksa undangan…</p>
+      <form id="kdFormTerimaUndangan" novalidate>
+        <div class="kd-field">
+          <label for="kdUndanganEmail">Email</label>
+          <input id="kdUndanganEmail" type="email" readonly>
+        </div>
+        <div class="kd-field">
+          <label for="kdUndanganNama">Nama lengkap</label>
+          <input id="kdUndanganNama" maxlength="120" placeholder="Nama pengelola">
+        </div>
+        <div class="kd-field">
+          <label for="kdUndanganSandi">Kata sandi baru</label>
+          <input id="kdUndanganSandi" type="password" autocomplete="new-password" minlength="10" placeholder="Minimal 10 karakter, huruf dan angka">
+        </div>
+        <div class="kd-field">
+          <label for="kdUndanganSandi2">Ulangi kata sandi</label>
+          <input id="kdUndanganSandi2" type="password" autocomplete="new-password" minlength="10">
+        </div>
+        <p class="kd-info-kecil">Jika email ini sudah memiliki akun, kata sandi lama tetap berlaku dan kolom kata sandi boleh dikosongkan.</p>
+        <p id="kdPesanUndangan" class="kd-info-kecil" role="alert" style="min-height:18px;color:#91251d"></p>
+        <button class="kd-btn merah" type="submit" id="kdUndanganKirim" style="width:100%">Terima Undangan</button>
+        <a href="/" class="kd-btn garis" style="display:block;text-align:center;margin-top:8px;text-decoration:none">Kembali ke situs</a>
+      </form>
+    </div>
+  </section>
+
   <!-- --------------------------------------------------------------- app -->
   <div class="kd-app" id="kdApp" hidden>
     <div class="kd-tirai" id="kdTirai"></div>

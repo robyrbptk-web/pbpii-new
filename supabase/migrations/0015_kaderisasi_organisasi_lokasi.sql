@@ -1,206 +1,208 @@
 -- Dashboard Kaderisasi PB PII — Migrasi 0015
--- Organisasi bertingkat (PB/PW/PD/PK), undangan, lokasi kader, dan audit.
--- Hanya menambah; tidak menghapus atau mengganti nama kolom/tabel existing.
+-- Organisasi bertingkat (PB/PW/PD/PK), penugasan pengelola, undangan,
+-- lokasi kader, cache geocoding, dan log akses.
+--
+-- Migrasi ini HANYA menambah. Tidak ada kolom/tabel lama yang dihapus atau
+-- diganti namanya. Seluruh tabel baru dikunci RLS dan hanya service_role
+-- (dipakai api/kaderisasi.js di server) yang dapat membacanya.
+--
+-- Rollback aman (hanya objek milik migrasi ini):
+--   drop function if exists public.pii_kaderisasi_cek_akses_organisasi(text,text,text);
+--   drop function if exists public.pii_kaderisasi_organisasi_terjangkau(text);
+--   drop table if exists public.kaderisasi_akses_log;
+--   drop table if exists public.kaderisasi_geocache;
+--   drop table if exists public.kader_lokasi_riwayat;
+--   drop table if exists public.kader_lokasi;
+--   drop table if exists public.kaderisasi_undangan;
+--   drop table if exists public.kaderisasi_pengguna;
+--   drop table if exists public.kaderisasi_organisasi;
 
 -- =====================================================================
 -- 1. ORGANISASI (PB, PW, PD, PK)
 -- =====================================================================
 
 create table if not exists public.kaderisasi_organisasi (
-  id                text primary key,              -- e.g. 'org-pb-pii', 'org-pw-34', 'org-pd-3471', 'org-pk-untan'
-  kode_wilayah      text not null default '',      -- kode provinsi/kabupaten sesuai wilayah
-  nama              text not null,                 -- nama organisasi
-  tingkat           text not null check (tingkat in ('PB', 'PW', 'PD', 'PK')),
-  induk_id          text references public.kaderisasi_organisasi(id) on delete set null,
-  keterangan        text not null default '',
-  aktif             boolean not null default true,
-  dibuat_pada       timestamptz not null default now(),
-  diubah_pada       timestamptz not null default now()
+  id            text primary key,
+  kode_wilayah  text not null default '',
+  nama          text not null,
+  tingkat       text not null check (tingkat in ('PB', 'PW', 'PD', 'PK')),
+  induk_id      text references public.kaderisasi_organisasi(id) on delete set null,
+  keterangan    text not null default '',
+  aktif         boolean not null default true,
+  dibuat_pada   timestamptz not null default now(),
+  diubah_pada   timestamptz
 );
 
+create index if not exists kaderisasi_organisasi_induk_idx
+  on public.kaderisasi_organisasi (induk_id);
 create index if not exists kaderisasi_organisasi_tingkat_idx
   on public.kaderisasi_organisasi (tingkat, aktif);
-create index if not exists kaderisasi_organisasi_induk_idx
-  on public.kaderisasi_organisasi (induk_id) where induk_id is not null;
-create index if not exists kaderisasi_organisasi_kode_idx
-  on public.kaderisasi_organisasi (kode_wilayah);
+create index if not exists kaderisasi_organisasi_nama_idx
+  on public.kaderisasi_organisasi (nama);
 
 -- =====================================================================
--- 2. HUBUNGAN AKUN KADERISASI KE ORGANISASI
--- Satu akun bisa punya banyak penugasan (mis. PB + PW tertentu),
--- tapi setiap penugasan punya cakupan & kewenangan jelas.
+-- 2. PENUGASAN PENGELOLA (kader -> organisasi)
 -- =====================================================================
 
 create table if not exists public.kaderisasi_pengguna (
   id                text primary key,
   kader_id          text not null references public.kader(id) on delete cascade,
   organisasi_id     text not null references public.kaderisasi_organisasi(id) on delete cascade,
-  role              text not null check (role in ('KADERISASI_PB', 'KADERISASI_PW', 'KADERISASI_PD', 'KADERISASI_PK')),
-  cakupan_wilayah   text not null default '',      -- untuk validasi cepat: kode provinsi/kabupaten
-  dapat_undang      boolean not null default true, -- apakah boleh mengundang anak
+  role              text not null default 'KADERISASI_PK'
+                    check (role in ('KADERISASI_PB', 'KADERISASI_PW', 'KADERISASI_PD', 'KADERISASI_PK')),
+  cakupan_wilayah   text not null default '',
+  dapat_undang      boolean not null default false,
+  ditugaskan_oleh   text references public.kader(id) on delete set null,
   aktif             boolean not null default true,
-  ditugaskan_pada   timestamptz not null default now(),
-  ditugaskan_oleh   text not null default '',      -- kader_id pengundang
   dicabut_pada      timestamptz,
-  dicabut_oleh      text not null default '',
-  catatan           text not null default ''
+  dicabut_oleh      text,
+  dibuat_pada       timestamptz not null default now(),
+  diubah_pada       timestamptz,
+  constraint kaderisasi_pengguna_unik unique (kader_id, organisasi_id)
 );
 
 create index if not exists kaderisasi_pengguna_kader_idx
-  on public.kaderisasi_pengguna (kader_id, aktif);
+  on public.kaderisasi_pengguna (kader_id);
 create index if not exists kaderisasi_pengguna_org_idx
-  on public.kaderisasi_pengguna (organisasi_id, aktif);
+  on public.kaderisasi_pengguna (organisasi_id);
 create index if not exists kaderisasi_pengguna_role_idx
   on public.kaderisasi_pengguna (role, aktif);
 
 -- =====================================================================
--- 3. UNDANGAN PENGELOLA
+-- 3. UNDANGAN BERTINGKAT (PB -> PW -> PD -> PK)
 -- =====================================================================
 
 create table if not exists public.kaderisasi_undangan (
-  id                text primary key,
-  email             citext not null,
-  nama              text not null default '',
-  organisasi_id     text not null references public.kaderisasi_organisasi(id) on delete cascade,
-  role              text not null check (role in ('KADERISASI_PW', 'KADERISASI_PD', 'KADERISASI_PK')),
-  token             text not null unique,
-  token_hash        text not null,                 -- hash token untuk verifikasi aman
-  status            text not null default 'menunggu'
-                     check (status in ('menunggu', 'diterima', 'ditolak', 'kedaluwarsa', 'dicabut')),
-  pengundang_id     text not null references public.kader(id) on delete cascade,
-  organisasi_pengundang_id text not null references public.kaderisasi_organisasi(id) on delete cascade,
-  dibuat_pada       timestamptz not null default now(),
-  kedaluwarsa_pada  timestamptz not null,
-  diterima_pada     timestamptz,
-  diterima_oleh     text references public.kader(id) on delete set null,
-  dicabut_pada      timestamptz,
-  dicabut_oleh      text references public.kader(id) on delete set null,
-  catatan           text not null default ''
+  id                        text primary key,
+  email                     text not null,
+  nama                      text not null default '',
+  organisasi_id             text not null references public.kaderisasi_organisasi(id) on delete cascade,
+  role                      text not null
+                            check (role in ('KADERISASI_PB', 'KADERISASI_PW', 'KADERISASI_PD', 'KADERISASI_PK')),
+  token                     text not null,
+  token_hash                text not null unique,
+  pengundang_id             text references public.kader(id) on delete set null,
+  organisasi_pengundang_id  text references public.kaderisasi_organisasi(id) on delete set null,
+  status                    text not null default 'menunggu'
+                            check (status in ('menunggu', 'diterima', 'ditolak', 'dicabut', 'kedaluwarsa')),
+  kedaluwarsa_pada          timestamptz not null,
+  diterima_pada             timestamptz,
+  diterima_oleh             text,
+  dicabut_pada              timestamptz,
+  dicabut_oleh              text,
+  dibuat_pada               timestamptz not null default now()
 );
 
-create index if not exists kaderisasi_undangan_status_idx
-  on public.kaderisasi_undangan (status, kedaluwarsa_pada);
-create index if not exists kaderisasi_undangan_email_idx
-  on public.kaderisasi_undangan (email);
 create index if not exists kaderisasi_undangan_org_idx
   on public.kaderisasi_undangan (organisasi_id, status);
+create index if not exists kaderisasi_undangan_pengundang_idx
+  on public.kaderisasi_undangan (pengundang_id);
+create index if not exists kaderisasi_undangan_email_idx
+  on public.kaderisasi_undangan (lower(email));
+create index if not exists kaderisasi_undangan_status_idx
+  on public.kaderisasi_undangan (status);
+create index if not exists kaderisasi_undangan_expired_idx
+  on public.kaderisasi_undangan (kedaluwarsa_pada);
 
 -- =====================================================================
--- 4. LOKASI KADER (KOORDINAT GEOGRAFIS)
+-- 4. LOKASI KADER (satu baris per kader)
 -- =====================================================================
 
 create table if not exists public.kader_lokasi (
-  id                text primary key,
-  kader_id          text not null unique references public.kader(id) on delete cascade,
-  latitude          numeric(10, 7) not null,
-  longitude         numeric(10, 7) not null,
-  akurasi           text not null default 'alamat' -- 'alamat' | 'kelurahan' | 'kecamatan' | 'kabupaten' | 'manual'
-                     check (akurasi in ('alamat', 'kelurahan', 'kecamatan', 'kabupaten', 'manual')),
-  sumber            text not null default 'geocoding' -- 'geocoding' | 'manual' | 'import'
-                     check (sumber in ('geocoding', 'manual', 'import')),
-  alamat_lengkap    text not null default '',
-  kelurahan_kode    text not null default '',
-  kelurahan_nama    text not null default '',
-  kecamatan_kode    text not null default '',
-  kecamatan_nama    text not null default '',
-  kabupaten_kode    text not null default '',
-  kabupaten_nama    text not null default '',
-  provinsi_kode     text not null default '',
-  provinsi_nama     text not null default '',
-  diverifikasi      boolean not null default false,
-  diverifikasi_pada timestamptz,
-  diverifikasi_oleh text references public.kader(id) on delete set null,
-  catatan           text not null default '',
-  dibuat_pada       timestamptz not null default now(),
-  diubah_pada       timestamptz not null default now(),
-  diubah_oleh       text not null default ''
+  id               text primary key,
+  kader_id         text not null unique references public.kader(id) on delete cascade,
+  latitude         double precision not null,
+  longitude        double precision not null,
+  akurasi          text not null default 'manual'
+                   check (akurasi in ('alamat', 'kelurahan', 'kecamatan', 'kabupaten', 'manual')),
+  sumber           text not null default 'manual'
+                   check (sumber in ('geocoding', 'manual', 'import')),
+  alamat_lengkap   text not null default '',
+  provinsi_kode    text not null default '',
+  provinsi_nama    text not null default '',
+  kabupaten_kode   text not null default '',
+  kabupaten_nama   text not null default '',
+  kecamatan_kode   text not null default '',
+  kecamatan_nama   text not null default '',
+  kelurahan_kode   text not null default '',
+  kelurahan_nama   text not null default '',
+  diverifikasi     boolean not null default false,
+  dibuat_pada      timestamptz not null default now(),
+  diubah_pada      timestamptz not null default now(),
+  diubah_oleh      text not null default ''
 );
 
-create index if not exists kader_lokasi_kabupaten_idx
-  on public.kader_lokasi (kabupaten_kode, provinsi_kode);
-create index if not exists kader_lokasi_provinsi_idx
-  on public.kader_lokasi (provinsi_kode);
+create index if not exists kader_lokasi_wilayah_idx
+  on public.kader_lokasi (provinsi_kode, kabupaten_kode);
+create index if not exists kader_lokasi_koordinat_idx
+  on public.kader_lokasi (latitude, longitude);
 
 -- =====================================================================
 -- 5. RIWAYAT PERUBAHAN LOKASI
 -- =====================================================================
 
 create table if not exists public.kader_lokasi_riwayat (
-  id                text primary key,
-  kader_id          text not null references public.kader(id) on delete cascade,
-  latitude_lama     numeric(10, 7),
-  longitude_lama    numeric(10, 7),
-  latitude_baru     numeric(10, 7) not null,
-  longitude_baru    numeric(10, 7) not null,
-  alasan            text not null default '',
-  diubah_oleh       text not null references public.kader(id) on delete cascade,
-  dibuat_pada       timestamptz not null default now()
+  id               text primary key,
+  kader_id         text not null references public.kader(id) on delete cascade,
+  latitude_lama    double precision,
+  longitude_lama   double precision,
+  latitude_baru    double precision,
+  longitude_baru   double precision,
+  alasan           text not null default '',
+  diubah_oleh      text not null default '',
+  dibuat_pada      timestamptz not null default now()
 );
 
 create index if not exists kader_lokasi_riwayat_kader_idx
   on public.kader_lokasi_riwayat (kader_id, dibuat_pada desc);
 
 -- =====================================================================
--- 6. AUDIT LOG KHUSUS ORGANISASI & AKSES DATA SENSITIF
--- (melengkapi audit_log existing dengan detail organisasi)
+-- 6. CACHE GEOCODING
 -- =====================================================================
 
-create table if not exists public.kaderisasi_audit_log (
-  id                text primary key,
-  action            text not null,
-  actor_id          text not null references public.kader(id) on delete cascade,
-  actor_role        text not null,
-  actor_organisasi  text references public.kaderisasi_organisasi(id) on delete set null,
-  target_type       text not null,  -- 'kader', 'organisasi', 'undangan', 'lokasi', 'pengguna'
-  target_id         text not null,
-  result            text not null check (result in ('ok', 'gagal')),
-  detail            jsonb not null default '{}'::jsonb,
-  ip_address        inet,
-  user_agent        text,
-  created_at        timestamptz not null default now()
+create table if not exists public.kaderisasi_geocache (
+  id               text primary key,
+  query_hash       text not null unique,
+  query_teks       text not null,
+  latitude         numeric(10, 7) not null,
+  longitude        numeric(10, 7) not null,
+  provider         text not null default 'nominatim',
+  response_json    jsonb not null default '{}'::jsonb,
+  dibuat_pada      timestamptz not null default now(),
+  digunakan_pada   timestamptz not null default now()
 );
 
-create index if not exists kaderisasi_audit_log_actor_idx
-  on public.kaderisasi_audit_log (actor_id, created_at desc);
-create index if not exists kaderisasi_audit_log_target_idx
-  on public.kaderisasi_audit_log (target_type, target_id, created_at desc);
-create index if not exists kaderisasi_audit_log_action_idx
-  on public.kaderisasi_audit_log (action, created_at desc);
+create index if not exists kaderisasi_geocache_hash_idx
+  on public.kaderisasi_geocache (query_hash);
 
 -- =====================================================================
--- 7. LOG AKSES KOORDINAT & BIODATA SENSITIF
+-- 7. LOG AKSES DATA LOKASI
 -- =====================================================================
 
 create table if not exists public.kaderisasi_akses_log (
-  id                text primary key,
-  kader_id          text not null references public.kader(id) on delete cascade,
-  akses_oleh        text not null references public.kader(id) on delete cascade,
-  akses_organisasi  text references public.kaderisasi_organisasi(id) on delete set null,
-  akses_role        text not null,
-  jenis_akses       text not null check (jenis_akses in ('lokasi', 'biodata', 'profil_lengkap')),
-  created_at        timestamptz not null default now()
+  id               text primary key,
+  kader_id         text not null default '',   -- boleh 'multi' untuk akses daftar
+  akses_oleh       text not null default '',
+  akses_role       text not null default '',
+  jenis_akses      text not null default '',
+  dibuat_pada      timestamptz not null default now()
 );
 
-create index if not exists kaderisasi_akses_log_kader_idx
-  on public.kaderisasi_akses_log (kader_id, created_at desc);
-create index if not exists kaderisasi_akses_log_akses_idx
-  on public.kaderisasi_akses_log (akses_oleh, created_at desc);
+create index if not exists kaderisasi_akses_kader_idx
+  on public.kaderisasi_akses_log (kader_id);
+create index if not exists kaderisasi_akses_oleh_idx
+  on public.kaderisasi_akses_log (akses_oleh, dibuat_pada desc);
 
 -- =====================================================================
--- 8. RLS & GRANT (pola sama: hanya service_role yang menembus)
+-- 8. RLS & GRANT (hanya service_role yang melewati RLS)
 -- =====================================================================
 
 do $$
 declare t text;
 begin
   foreach t in array array[
-    'kaderisasi_organisasi',
-    'kaderisasi_pengguna',
-    'kaderisasi_undangan',
-    'kader_lokasi',
-    'kader_lokasi_riwayat',
-    'kaderisasi_audit_log',
-    'kaderisasi_akses_log'
+    'kaderisasi_organisasi', 'kaderisasi_pengguna', 'kaderisasi_undangan',
+    'kader_lokasi', 'kader_lokasi_riwayat', 'kaderisasi_geocache', 'kaderisasi_akses_log'
   ]
   loop
     execute format('alter table public.%I enable row level security', t);
@@ -210,10 +212,12 @@ begin
 end $$;
 
 -- =====================================================================
--- 9. FUNGSI BANTUAN
+-- 9. FUNGSI BANTUAN HIERARKI
 -- =====================================================================
 
--- Cek apakah user bisa mengakses organisasi target (naik/turun hierarki)
+-- Cek apakah aktor boleh mengakses organisasi target.
+-- PB boleh semua; PW boleh dirinya + PD/PK di bawahnya; PD boleh dirinya +
+-- PK di bawahnya; PK hanya dirinya sendiri.
 create or replace function public.pii_kaderisasi_cek_akses_organisasi(
   p_actor_id text,
   p_target_org_id text,
@@ -230,30 +234,30 @@ as $$
     where u.kader_id = p_actor_id and u.aktif = true
   ),
   target_org as (
-    select id, tingkat, induk_id from public.kaderisasi_organisasi where id = p_target_org_id
+    select id, tingkat, induk_id
+    from public.kaderisasi_organisasi
+    where id = p_target_org_id
   ),
   hierarki as (
-    -- PB bisa akses semua
     select true as boleh
     from actor_orgs a, target_org t
     where a.tingkat = 'PB'
     union all
-    -- PW bisa akses PD dan PK di bawahnya
     select true
     from actor_orgs a, target_org t
     where a.tingkat = 'PW'
-      and (t.induk_id = a.id or exists (
-        select 1 from public.kaderisasi_organisasi o2
-        where o2.id = t.induk_id and o2.induk_id = a.id
-      ))
+      and (
+        t.induk_id = a.id
+        or exists (
+          select 1 from public.kaderisasi_organisasi o2
+          where o2.id = t.induk_id and o2.induk_id = a.id
+        )
+      )
     union all
-    -- PD bisa akses PK di bawahnya
     select true
     from actor_orgs a, target_org t
-    where a.tingkat = 'PD'
-      and t.induk_id = a.id
+    where a.tingkat = 'PD' and t.induk_id = a.id
     union all
-    -- PK hanya organisasinya sendiri
     select true
     from actor_orgs a, target_org t
     where a.tingkat = 'PK' and a.id = t.id
@@ -261,7 +265,8 @@ as $$
   select coalesce((select true from hierarki limit 1), false);
 $$;
 
--- Ambil organisasi yang bisa diakses user (untuk filter query)
+-- Daftar organisasi yang terjangkau aktor (dirinya + seluruh turunan),
+-- ditelusuri rekursif supaya PW ikut melihat PK di bawah PD-nya.
 create or replace function public.pii_kaderisasi_organisasi_terjangkau(
   p_actor_id text
 ) returns setof public.kaderisasi_organisasi
@@ -269,94 +274,34 @@ language sql
 security definer
 set search_path = public
 as $$
-  with actor_orgs as (
-    select o.* from public.kaderisasi_pengguna u
+  with recursive pohon as (
+    select o.id, o.induk_id
+    from public.kaderisasi_pengguna u
     join public.kaderisasi_organisasi o on o.id = u.organisasi_id
     where u.kader_id = p_actor_id and u.aktif = true
-  ),
-  pb as (
-    select o.* from actor_orgs a
-    join public.kaderisasi_organisasi o on true
-    where a.tingkat = 'PB' and o.aktif = true
-  ),
-  pw_tree as (
-    select o.* from actor_orgs a
-    join public.kaderisasi_organisasi o on o.induk_id = a.id or o.id = a.id
-    where a.tingkat = 'PW' and o.aktif = true
-  ),
-  pd_tree as (
-    select o.* from actor_orgs a
-    join public.kaderisasi_organisasi o on o.induk_id = a.id or o.id = a.id
-    where a.tingkat = 'PD' and o.aktif = true
-  ),
-  pk_self as (
-    select o.* from actor_orgs a
-    join public.kaderisasi_organisasi o on o.id = a.id
-    where a.tingkat = 'PK' and o.aktif = true
+    union
+    select c.id, c.induk_id
+    from public.kaderisasi_organisasi c
+    join pohon p on c.induk_id = p.id
   )
-  select * from pb
-  union
-  select * from pw_tree
-  union
-  select * from pd_tree
-  union
-  select * from pk_self;
+  select o.*
+  from public.kaderisasi_organisasi o
+  join pohon p on p.id = o.id
+  where o.aktif = true;
 $$;
 
--- Ambil kader yang terlihat oleh user berdasarkan organisasi
-create or replace function public.pii_kaderisasi_kader_terlihat(
-  p_actor_id text,
-  p_provinsi text default null,
-  p_kabupaten text default null
-) returns setof public.kader
-language sql
-security definer
-set search_path = public
-as $$
-  with org_terjangkau as (
-    select id from public.pii_kaderisasi_organisasi_terjangkau(p_actor_id)
-  ),
-  kader_dasar as (
-    select k.*
-    from public.kader k
-    join public.kader_profil kp on kp.kader_id = k.id
-    where coalesce(k.aktif, true)
-      and (p_provinsi is null or p_provinsi = '' or kp.provinsi_kode = p_provinsi)
-      and (p_kabupaten is null or p_kabupaten = '' or kp.kabupaten_kode = p_kabupaten)
-  )
-  select k.* from kader_dasar k
-  where exists (
-    select 1 from public.kaderisasi_pengguna pu
-    join org_terjangkau ot on ot.id = pu.organisasi_id
-    where pu.kader_id = k.id and pu.aktif = true
-  )
-  -- PB/PW level: bisa lihat kader tanpa organisasi kaderisasi di wilayahnya
-  or (select tingkat from org_terjangkau limit 1) in ('PB', 'PW');
-$$;
+revoke all on function public.pii_kaderisasi_cek_akses_organisasi(text, text, text)
+  from public, anon, authenticated;
+grant execute on function public.pii_kaderisasi_cek_akses_organisasi(text, text, text)
+  to service_role;
 
--- Geocoding cache sederhana (memakai tabel existing kalau ada, atau buat baru)
--- Kita pakai tabel terpisah agar tidak bergantung pada schema lain
-create table if not exists public.kaderisasi_geocache (
-  id                text primary key,
-  query_hash        text not null unique,
-  query_teks        text not null,
-  latitude          numeric(10, 7) not null,
-  longitude         numeric(10, 7) not null,
-  provider          text not null default 'nominatim',
-  response_json     jsonb not null default '{}'::jsonb,
-  dibuat_pada       timestamptz not null default now(),
-  digunakan_pada    timestamptz not null default now()
-);
-
-create index if not exists kaderisasi_geocache_hash_idx
-  on public.kaderisasi_geocache (query_hash);
-
-alter table public.kaderisasi_geocache enable row level security;
-revoke all on public.kaderisasi_geocache from anon, authenticated;
-grant select, insert, update on public.kaderisasi_geocache to service_role;
+revoke all on function public.pii_kaderisasi_organisasi_terjangkau(text)
+  from public, anon, authenticated;
+grant execute on function public.pii_kaderisasi_organisasi_terjangkau(text)
+  to service_role;
 
 -- =====================================================================
--- 10. DATA AWAL: ORGANISASI PB PII (idempoten)
+-- 10. DATA AWAL: PB PII + PW per provinsi (idempoten)
 -- =====================================================================
 
 insert into public.kaderisasi_organisasi (id, kode_wilayah, nama, tingkat, induk_id, aktif)
@@ -401,6 +346,7 @@ values
   ('org-pw-papuapeg', '95', 'PW PII Papua Pegunungan', 'PW', 'org-pb-pii', true),
   ('org-pw-papuabaratdaya', '96', 'PW PII Papua Barat Daya', 'PW', 'org-pb-pii', true)
 on conflict (id) do update set
+  kode_wilayah = excluded.kode_wilayah,
   nama = excluded.nama,
   tingkat = excluded.tingkat,
   induk_id = excluded.induk_id,

@@ -58,7 +58,6 @@ diganti namanya.
 - `kaderisasi_undangan` — undangan pengelola dengan `token_hash`, `kedaluwarsa_pada`, `status`, hierarki validasi.
 - `kader_lokasi` — koordinat kader (`latitude`, `longitude`, `akurasi`, `sumber`, alamat lengkap, kode wilayah, `diverifikasi`).
 - `kader_lokasi_riwayat` — riwayat perubahan lokasi.
-- `kaderisasi_audit_log` — audit detail organisasi (`actor_organisasi`, `target_type`).
 - `kaderisasi_akses_log` — log akses koordinat/biodata sensitif (`jenis_akses`: `lokasi`/`biodata`/`profil_lengkap`).
 - `kaderisasi_geocache` — cache geocoding (Nominatim) dengan `query_hash`, `latitude`, `longitude`, `provider`.
 
@@ -70,9 +69,10 @@ Fungsi agregat & bantuan:
 
 - `pii_kader_peta(...)` — angka peta agregat per provinsi/kabupaten (dari 0014).
 - `pii_kader_ringkasan(...)` — angka kartu ringkasan (dari 0014).
-- `pii_kaderisasi_cek_akses_organisasi(p_actor_id, p_target_org_id)` — validasi hierarki (PB→semua, PW→PD/PK di bawahnya, PD→PK di bawahnya, PK→sendiri).
-- `pii_kaderisasi_organisasi_terjangkau(p_actor_id)` — daftar organisasi yang bisa diakses user.
-- `pii_kaderisasi_kader_terlihat(p_actor_id, p_provinsi, p_kabupaten)` — kader yang terlihat user berdasarkan organisasi penugasan.
+- `pii_kaderisasi_cek_akses_organisasi(p_actor_id, p_target_org_id, p_aksi)` — validasi hierarki (PB→semua, PW→PD/PK di bawahnya, PD→PK di bawahnya, PK→sendiri).
+- `pii_kaderisasi_organisasi_terjangkau(p_actor_id)` — daftar organisasi yang bisa diakses user (rekursif ke seluruh turunan).
+
+Audit organisasi/kaderisasi menulis ke `audit_log` lama (`0011`); tidak ada tabel audit baru.
 
 ## 3. Autentikasi, sesi, dan RBAC
 
@@ -114,6 +114,17 @@ Fungsi agregat & bantuan:
    proyek Supabase. Migrasi bersifat idempoten (`if not exists`), aman diulang.
    **0015 harus dijalankan setelah 0014** karena merujuk tabel `kader`, `kader_profil`, dsb.
 
+   Validasi lokal (Docker Postgres) sebelum push:
+
+   ```powershell
+   # terapkan seluruh migrasi ke database kosong, lalu jalankan uji
+   psql -U postgres -d pbpii -v ON_ERROR_STOP=1 -f supabase/tests/test-migrasi.sql
+   ```
+
+   `test-migrasi.sql` memeriksa jumlah organisasi terjangkau, hierarki akses
+   PB/PW/PD/PK, RPC peta/ringkasan, bcrypt, undangan, dan lokasi. Jangan
+   dijalankan pada database produksi (berisi data uji).
+
 2. **Variabel lingkungan** di Vercel (Production & Preview):
    `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (atau `SUPABASE_SERVICE_ROLE_KEY`),
    `TURNSTILE_SITE_KEY`/secret bila captcha dipakai. Jangan pernah menaruh
@@ -133,8 +144,11 @@ Fungsi agregat & bantuan:
    Variabel opsional: `KADERISASI_EMAIL` (bawaan
    `kaderisasi@pbpii.or.id`), `KADERISASI_NAMA`, `KADERISASI_USERNAME`
    (bawaan `kaderisasi`), `KADERISASI_ROLE` (`BIDANG_KADERISASI` atau
-   `SUPERADMIN`). Skrip hanya mencetak status, bukan sandi atau hash.
-   Akun dibuat dengan `must_change_password = true`.
+   `SUPERADMIN`), `KADERISASI_ORGANISASI` (bawaan `org-pb-pii`), dan
+   `KADERISASI_ORGANISASI_ROLE` (bawaan `KADERISASI_PB`). Skrip hanya
+   mencetak status, bukan sandi atau hash. Akun dibuat dengan
+   `must_change_password = true` dan otomatis diberi penugasan PB PII agar
+   seluruh data nasional dapat dikelola.
 
 5. **Setup organisasi awal** (opsional, sudah ada data seed di 0015):
    - PB PII sudah dibuat otomatis (`org-pb-pii`).
@@ -162,7 +176,7 @@ Fungsi agregat & bantuan:
   `penggunaResetSandi`.
 - **Organisasi & Undangan** (baru):
   - `organisasiList`, `organisasiDetail`, `organisasiSimpan`, `organisasiHapus` (Superadmin/PB)
-  - `undanganBuat`, `undanganTerima`, `undanganTolak`, `undanganList`, `undanganCabut`
+  - `undanganBuat`, `undanganLihat`, `undanganTerima`, `undanganTolak`, `undanganList`, `undanganCabut`
   - `penggunaKaderisasiList`, `penggunaKaderisasiNonaktifkan`
 - **Lokasi Kader** (baru):
   - `lokasiGeocode` — geocoding alamat → koordinat (dengan cache)
@@ -234,14 +248,17 @@ Data organisasi disimpan di `kaderisasi_organisasi` dengan kolom `tingkat` (PB/P
 2. Isi: email, nama, organisasi target (harus anak dari organisasi pengundang), role target.
 3. Sistem buat record `kaderisasi_undangan` dengan `token` (hash disimpan, token asli dikembalikan untuk testing; produksi kirim via email).
 4. Token berlaku 7 hari, sekali pakai, status `menunggu`.
-5. **Penerima** buka tautan undangan → sistem verifikasi token hash → status jadi `diterima`.
-6. Jika email belum punya akun kader → buat akun baru (`role: BIDANG_KADERISASI`, `must_change_password: true`, password dummy).
-7. Buat penugasan di `kaderisasi_pengguna` dengan `organisasi_id`, `role`, `ditugaskan_oleh`.
-8. Penerima login → wajib ganti sandi → dashboard terbuka sesuai organisasi penugasan.
+5. **Penerima** membuka `https://pbpii.or.id/kaderisasi?undangan=<token>` → sistem memverifikasi token hash dan menampilkan organisasi/peran.
+6. Jika email belum punya akun → penerima membuat kata sandi sendiri (minimal 10 karakter, huruf dan angka); akun dibuat dengan `role: BIDANG_KADERISASI` dan langsung aktif.
+7. Jika email sudah punya akun → kata sandi lama tetap berlaku; undangan hanya menambah penugasan.
+8. Buat/perbarui penugasan di `kaderisasi_pengguna` dengan `organisasi_id`, `role`, `ditugaskan_oleh`.
+9. Penerima login dengan email + kata sandi → dashboard terbuka sesuai organisasi penugasan.
+
+Token tidak dikirim lewat email oleh aplikasi ini (belum ada penyedia email); pengundang dapat menyalin tautan dari detail undangan untuk diteruskan lewat kanal resmi.
 
 ### 7.4 Manajemen Undangan
 
-Modul "Manajemen Undangan" menampilkan: email, nama, organisasi, role, pengundang, status (menunggu/diterima/ditolak/kedaluwarsa/dicabut), tanggal. Aksi: cabut (hanya menunggu), detail. Semua tertulis ke `kaderisasi_audit_log`.
+Modul "Manajemen Undangan" menampilkan: email, nama, organisasi, role, pengundang, status (menunggu/diterima/ditolak/kedaluwarsa/dicabut), tanggal, dan tautan token untuk undangan yang masih menunggu. Aksi: cabut (hanya menunggu), detail. Semua tertulis ke `audit_log`.
 
 ### 7.5 Dashboard per Tingkat
 
@@ -251,7 +268,7 @@ Login otomatis arahkan ke dashboard dengan judul sesuai organisasi penugasan:
 - PD: "MANAJEMEN KADERISASI — PD PII [NAMA KABUPATEN/KOTA]"
 - PK: "MANAJEMEN KADERISASI — PK PII [NAMA KOMISARIAT]"
 
-Filter kader/riwayat/program otomatis terbatas pada wilayah organisasi penugasan (via `pii_kaderisasi_kader_terlihat`).
+Cakupan data dihitung di server (`lingkupKader`): kader yang ditugaskan pada organisasi terjangkau **atau** profil wilayahnya berada di bawah organisasi tersebut (PW memakai kode provinsi, PD kabupaten, PK kelurahan). PB/Superadmin melihat seluruh data. Filter ini berlaku untuk daftar kader, riwayat, kelembagaan, ekspor, dan peta.
 
 ## 8. Batas integrasi (yang tidak dikerjakan di dashboard)
 

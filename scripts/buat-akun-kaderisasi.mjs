@@ -61,6 +61,15 @@ if (!['BIDANG_KADERISASI', 'SUPERADMIN'].includes(role)) {
   process.exit(1);
 }
 
+// Penugasan organisasi: tanpa baris di kaderisasi_pengguna, akun bisa masuk
+// tetapi dashboard tidak punya kewenangan data apa pun.
+const organisasiId = String(process.env.KADERISASI_ORGANISASI || 'org-pb-pii').trim();
+const peranOrganisasi = String(process.env.KADERISASI_ORGANISASI_ROLE || 'KADERISASI_PB').trim().toUpperCase();
+if (!['KADERISASI_PB', 'KADERISASI_PW', 'KADERISASI_PD', 'KADERISASI_PK'].includes(peranOrganisasi)) {
+  console.error('KADERISASI_ORGANISASI_ROLE harus KADERISASI_PB/PW/PD/PK.');
+  process.exit(1);
+}
+
 const kepala = {
   apikey: KUNCI,
   Authorization: `Bearer ${KUNCI}`,
@@ -144,6 +153,50 @@ async function main() {
   await rest(`sessions?kind=eq.kaderisasi&subject=eq.${encodeURIComponent(id)}`, {
     metode: 'DELETE', prefer: 'return=minimal'
   }).catch(() => {});
+
+  // Penugasan organisasi PB (migrasi 0015). Bila tabel belum ada, akun tetap
+  // dibuat dan skrip hanya memberi peringatan agar migrasi dijalankan dahulu.
+  try {
+    const org = await rest(`kaderisasi_organisasi?id=eq.${encodeURIComponent(organisasiId)}&select=id,tingkat`);
+    if (!org || !org.length) {
+      throw new Error(`organisasi ${organisasiId} belum ada; jalankan migrasi 0015`);
+    }
+    const adaPeng = await rest(
+      `kaderisasi_pengguna?kader_id=eq.${encodeURIComponent(id)}` +
+      `&organisasi_id=eq.${encodeURIComponent(organisasiId)}&select=id`
+    );
+    if (adaPeng && adaPeng.length) {
+      await rest(`kaderisasi_pengguna?id=eq.${encodeURIComponent(adaPeng[0].id)}`, {
+        metode: 'PATCH',
+        prefer: 'return=minimal',
+        badan: {
+          role: peranOrganisasi,
+          aktif: true,
+          dapat_undang: true,
+          dicabut_pada: null,
+          dicabut_oleh: null,
+          diubah_pada: new Date().toISOString()
+        }
+      });
+      console.log(`Penugasan diperbarui: ${peranOrganisasi} @ ${organisasiId}.`);
+    } else {
+      await rest('kaderisasi_pengguna', {
+        metode: 'POST',
+        prefer: 'return=minimal',
+        badan: {
+          id: 'usr-' + globalThis.crypto.randomUUID().replace(/-/g, ''),
+          kader_id: id,
+          organisasi_id: organisasiId,
+          role: peranOrganisasi,
+          dapat_undang: true,
+          aktif: true
+        }
+      });
+      console.log(`Penugasan dibuat: ${peranOrganisasi} @ ${organisasiId}.`);
+    }
+  } catch (error) {
+    console.warn(`Peringatan: penugasan organisasi belum disiapkan (${error.message}).`);
+  }
 
   console.log('Kata sandi wajib diganti saat login pertama. Rahasia tidak pernah dicetak.');
 }

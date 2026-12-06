@@ -48,7 +48,7 @@
               <td><span class="kd-badge ${org.aktif ? 'hijau' : 'merah'}">${org.aktif ? 'Aktif' : 'Nonaktif'}</span></td>
               <td><div class="kd-baris-aksi">
                 <button class="kd-btn kecil garis" type="button" data-detail="${esc(org.id)}">Detail</button>
-                ${KD.state.akun.superadmin || KD.state.akun.role === 'KADERISASI_PB' ? `
+                ${KD.state.akun.superadmin || KD.state.akun.orgRole === 'KADERISASI_PB' ? `
                   <button class="kd-btn kecil garis" type="button" data-ubah="${esc(org.id)}">Ubah</button>
                   <button class="kd-btn kecil ${org.aktif ? 'bahaya' : 'garis'}" type="button" data-toggle="${esc(org.id)}" data-nilai="${org.aktif ? '0' : '1'}">${org.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>
                 ` : ''}
@@ -97,7 +97,7 @@
             <td>${esc(p.kader?.name || '—')}</td>
             <td>${esc(p.kader?.email || '—')}</td>
             <td><span class="kd-badge biru">${ROLE_LABEL[p.role] || p.role}</span></td>
-            <td>${KD.tanggal(p.ditugaskan_pada)}</td>
+            <td>${KD.tanggal(p.dibuat_pada)}</td>
             <td><button class="kd-btn kecil bahaya" type="button" data-nonaktif-pengguna="${esc(p.id)}" data-nama="${esc(p.kader?.name || '')}" data-org="${esc(org.id)}">Nonaktifkan</button></td>
           </tr>`).join('') || '<tr><td colspan="5" class="kd-kosong">Belum ada pengelola.</td></tr>'}</tbody></table></div>
         </div>`,
@@ -240,7 +240,7 @@
           <div class="kd-field"><label>Pengundang</label><input readonly value="${esc(u.pengundang_id)}"></div>
           <div class="kd-field"><label>Dibuat</label><input readonly value="${KD.tanggalWaktu(u.dibuat_pada)}"></div>
           <div class="kd-field"><label>Kedaluwarsa</label><input readonly value="${KD.tanggalWaktu(u.kedaluwarsa_pada)}"></div>
-          <div class="kd-field"><label>Token (untuk testing)</label><input readonly value="${esc(u.token || '—')}"></div>
+          <div class="kd-field"><label>Tautan undangan (berlaku 7 hari)</label><input readonly value="${esc(u.status === 'menunggu' && u.token ? location.origin + '/kaderisasi?undangan=' + encodeURIComponent(u.token) : '—')}"></div>
         </div>`,
         kaki: `<button class="kd-btn garis" type="button" data-tutup>Tutup</button>`
       });
@@ -248,16 +248,24 @@
     }
 
     async function formUndangan() {
-      const { data: orgs } = await api('organisasiList');
-      const orgAktif = (orgs.baris || []).filter(o => o.aktif);
-      const { data: pengguna } = await api('penggunaKaderisasiList');
-      const myOrgIds = (pengguna.organisasi || []).map(o => o.id);
+      const hasilOrg = await api('organisasiList');
+      const orgAktif = (hasilOrg.baris || []).filter(o => o.aktif);
 
-      // Hanya organisasi anak dari organisasi user yang bisa diundang
-      const orgTarget = orgAktif.filter(o => myOrgIds.includes(o.induk_id) || myOrgIds.includes(o.id));
+      // Role yang bisa diundang mengikuti penugasan organisasi aktor.
+      const roleBisa = KD.ROLE_CAN_INVITE[KD.state.akun.orgRole || KD.state.akun.role] || [];
+      const tingkatBisa = roleBisa.map(r => r.replace('KADERISASI_', ''));
+      // Organisasi target harus selevel dengan role yang diundang dan berada
+      // dalam jangkauan aktor (organisasiList sudah dibatasi di server).
+      const orgTarget = orgAktif.filter(o => tingkatBisa.includes(o.tingkat));
 
-      // Role yang bisa diundang
-      const roleBisa = KD.ROLE_CAN_INVITE[KD.state.akun.role] || [];
+      if (!roleBisa.length) {
+        toast('Anda tidak berwenang mengundang pengelola baru.', true);
+        return;
+      }
+      if (!orgTarget.length) {
+        toast('Belum ada organisasi selevel yang dapat diundang.', true);
+        return;
+      }
 
       bukaModal({
         judul: 'Undang Pengelola Baru',
@@ -313,8 +321,8 @@
   // Expose untuk digunakan modul lain
   KD.ROLE_LABEL = ROLE_LABEL;
   KD.ROLE_CAN_INVITE = {
-    KADERISASI_PB: ['KADERISASI_PW'],
-    KADERISASI_PW: ['KADERISASI_PD'],
+    KADERISASI_PB: ['KADERISASI_PW', 'KADERISASI_PD', 'KADERISASI_PK'],
+    KADERISASI_PW: ['KADERISASI_PD', 'KADERISASI_PK'],
     KADERISASI_PD: ['KADERISASI_PK'],
     KADERISASI_PK: []
   };
