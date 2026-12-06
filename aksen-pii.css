@@ -5,14 +5,13 @@
    ========================================================================== */
 
 :root {
-  --pii-merah: #c7352b;
-  --pii-merah-gelap: #91251d;
-  --pii-merah-lembut: #fff1ee;
-  --pii-kuning: #f2c14e;
+  --pii-merah: #b83a36;
+  --pii-merah-gelap: #8f2f2c;
+  --pii-merah-lembut: #fff3f1;
+  --pii-kuning: #d6a839;
   --pii-kuning-gelap: #805407;
-  --pii-kuning-lembut: #fff8e3;
-  --pii-tiga-warna: linear-gradient(90deg, #176da8 0 56%, #c7352b 56% 79%, #f2c14e 79% 100%);
-  --pii-tiga-warna-terang: linear-gradient(90deg, #7ec9f4 0 34%, #f2c14e 34% 67%, #c7352b 67% 100%);
+  --pii-kuning-lembut: #fbf6e8;
+  --pii-tiga-warna: linear-gradient(90deg, #176da8 0 64%, #b83a36 64% 84%, #d6a839 84% 100%);
 }
 
 /* --------------------------------------------------------------- kop publik */
@@ -30,23 +29,23 @@ body:not(.aplikasi) .site-header::after {
 }
 
 body:not(.aplikasi) .site-header nav a[aria-current="page"] {
-  background: linear-gradient(120deg, #edf7ff 0%, #fff7e8 64%, #fff0ed 100%);
-  box-shadow: inset 0 0 0 1px #efd9b9;
+  background: #f2f6fa;
+  box-shadow: inset 0 0 0 1px #dce5ed;
   color: var(--pii-merah-gelap);
 }
 
 body:not(.aplikasi) .site-header nav a[aria-current="page"]::after {
-  background: linear-gradient(135deg, var(--pii-merah), var(--pii-kuning));
+  background: var(--pii-merah);
 }
 
 body:not(.aplikasi) .site-header nav .nav-masuk {
-  background: linear-gradient(115deg, var(--ui-navy) 0%, var(--ui-blue) 58%, var(--pii-merah-gelap) 100%);
-  box-shadow: 0 10px 22px rgb(9 42 71 / 20%), inset 0 -2px 0 rgb(242 193 78 / 74%);
+  background: linear-gradient(115deg, var(--ui-navy), var(--ui-blue));
+  box-shadow: 0 10px 22px rgb(9 42 71 / 20%);
 }
 
 body:not(.aplikasi) .site-header nav .nav-masuk:hover {
-  background: linear-gradient(115deg, var(--ui-navy-2) 0%, #1a79b9 56%, var(--pii-merah) 100%);
-  box-shadow: 0 14px 28px rgb(9 42 71 / 24%), inset 0 -3px 0 var(--pii-kuning);
+  background: linear-gradient(115deg, var(--ui-navy-2), var(--ui-blue));
+  box-shadow: 0 14px 28px rgb(9 42 71 / 24%);
 }
 
 /* ------------------------------------------------------------------ hero */
@@ -55,27 +54,21 @@ body:not(.aplikasi) .hero,
 .acara-hero,
 .ibadah-hero {
   background:
-    radial-gradient(680px 380px at 92% 6%, rgb(242 193 78 / 24%), transparent 62%),
-    radial-gradient(560px 340px at 4% 98%, rgb(199 53 43 / 24%), transparent 64%),
-    radial-gradient(720px 420px at 12% 6%, rgb(126 201 244 / 16%), transparent 58%),
-    radial-gradient(1000px 560px at 86% -12%, rgb(126 201 244 / 26%), transparent 62%),
-    radial-gradient(760px 440px at -8% 112%, rgb(23 109 168 / 34%), transparent 60%),
-    linear-gradient(136deg, #05162a 0%, #0b3050 46%, #1a6ea6 82%, #243c55 100%);
+    radial-gradient(900px 500px at 88% -12%, rgb(126 201 244 / 14%), transparent 62%),
+    linear-gradient(136deg, #05162a 0%, #0b3050 58%, #1a6ea6 100%);
 }
 
 body:not(.aplikasi) .hero::after,
 .acara-hero::after,
 .ibadah-hero::after {
-  background:
-    radial-gradient(closest-side, rgb(242 193 78 / 24%), transparent 72%),
-    radial-gradient(closest-side, rgb(199 53 43 / 18%), transparent 76%);
+  background: radial-gradient(closest-side, rgb(214 168 57 / 14%), transparent 72%);
 }
 
 body:not(.aplikasi) .hero .eyebrow::before,
 .acara-hero .eyebrow::before,
 .ibadah-hero .eyebrow::before {
-  background: linear-gradient(135deg, var(--pii-kuning), var(--pii-merah));
-  box-shadow: 0 0 0 5px rgb(242 193 78 / 15%);
+  background: var(--pii-kuning);
+  box-shadow: 0 0 0 5px rgb(214 168 57 / 14%);
 }
 
 /* --------------------------------------------------------- judul & tautan */
@@ -88,7 +81,7 @@ body:not(.aplikasi) .section-heading .eyebrow::before {
   width: 26px;
   height: 3px;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--pii-merah), var(--pii-kuning));
+  background: var(--pii-merah);
 }
 
 body:not(.aplikasi) .section-heading h2::after {
@@ -97,20 +90,20 @@ body:not(.aplikasi) .section-heading h2::after {
   height: 4px;
   margin-top: 14px;
   border-radius: 999px;
-  background: var(--pii-tiga-warna);
+  background: var(--pii-merah);
   content: '';
   opacity: .9;
 }
 
 body:not(.aplikasi) .section-heading > .text-link {
-  background: linear-gradient(120deg, var(--pii-kuning-lembut), var(--pii-merah-lembut));
-  box-shadow: inset 0 0 0 1px #efd9b9;
+  background: var(--pii-merah-lembut);
+  box-shadow: inset 0 0 0 1px #eed8d5;
   color: var(--pii-merah-gelap);
 }
 
 body:not(.aplikasi) .section-heading > .text-link:hover {
   background: #fff;
-  box-shadow: inset 0 0 0 1px #e8c98e;
+  box-shadow: inset 0 0 0 1px #dca9a5;
   color: var(--pii-merah);
 }
 
@@ -125,7 +118,7 @@ body:not(.aplikasi) .stats::before {
   position: absolute;
   inset: 0 0 auto;
   height: 4px;
-  background: var(--pii-tiga-warna);
+  background: var(--pii-merah);
   content: '';
 }
 
@@ -134,7 +127,8 @@ body:not(.aplikasi) .stats div:nth-child(2) strong {
 }
 
 body:not(.aplikasi) .stats div:nth-child(3) strong {
-  background-image: linear-gradient(120deg, var(--pii-kuning-gelap), var(--pii-kuning));
+  background-image: none;
+  color: var(--pii-kuning-gelap);
 }
 
 body:not(.aplikasi) .identity-band {
@@ -197,7 +191,7 @@ body:not(.aplikasi) .pillar-card:nth-child(3)::after {
 }
 
 body:not(.aplikasi) .pillar-card:first-child::after {
-  background: var(--pii-tiga-warna-terang);
+  background: var(--ui-blue);
 }
 
 /* ---------------------------------------------------------------- ekosistem */
@@ -216,7 +210,7 @@ body:not(.aplikasi) .eco-row:nth-child(3n) .eco-num {
 
 body:not(.aplikasi) .eco-row:hover,
 body:not(.aplikasi) .eco-row:focus-visible {
-  background: linear-gradient(90deg, #f7fbff 0%, #fff9ea 72%, #fff2ef 100%);
+  background: #f4f8fb;
 }
 
 /* ------------------------------------------------------------------- feed */
@@ -233,40 +227,40 @@ body.feed-page .feed-head h1::after {
 
 body.feed-page .feed-tabs button.is-active,
 body.feed-page .feed-kinds button.is-active {
-  background: linear-gradient(115deg, var(--pii-kuning-lembut), var(--pii-merah-lembut));
-  box-shadow: inset 0 0 0 1px #efd9b9;
+  background: var(--pii-merah-lembut);
+  box-shadow: inset 0 0 0 1px #eed8d5;
   color: var(--pii-merah-gelap);
 }
 
 body.feed-page .feed-tabs button.is-active::after {
-  background: linear-gradient(90deg, var(--pii-merah), var(--pii-kuning));
+  background: var(--pii-merah);
 }
 
 /* ---------------------------------------------------------------- sambutan */
 
 body:not(.aplikasi) .greeting-copy .eyebrow {
-  border-color: #efd9b9;
-  background: linear-gradient(120deg, var(--pii-kuning-lembut), var(--pii-merah-lembut));
+  border-color: #eed8d5;
+  background: var(--pii-merah-lembut);
   color: var(--pii-merah-gelap);
 }
 
 body:not(.aplikasi) .greeting-copy .eyebrow::before {
-  background: linear-gradient(135deg, var(--pii-merah), var(--pii-kuning));
-  box-shadow: 0 0 0 4px rgb(199 53 43 / 11%);
+  background: var(--pii-merah);
+  box-shadow: 0 0 0 4px rgb(184 58 54 / 10%);
 }
 
 body:not(.aplikasi) .greeting-copy::after {
-  color: rgb(199 53 43 / 7%);
+  color: rgb(184 58 54 / 6%);
 }
 
 body:not(.aplikasi) .greeting-more {
-  border-color: #efd9b9;
-  background: linear-gradient(120deg, #fff 0%, var(--pii-kuning-lembut) 100%);
+  border-color: #e8dfc7;
+  background: var(--pii-kuning-lembut);
   color: var(--pii-merah-gelap);
 }
 
 body:not(.aplikasi) .greeting-more:hover {
-  border-color: #e5bf72;
+  border-color: #d6a839;
   background: #fff;
 }
 
@@ -283,7 +277,7 @@ body:not(.aplikasi) .greeting-more-icon {
 .feed-send,
 button.primary,
 button[type="submit"] {
-  box-shadow: 0 12px 26px rgb(9 42 71 / 22%), inset 0 -2px 0 rgb(242 193 78 / 76%);
+  box-shadow: 0 12px 26px rgb(9 42 71 / 22%);
 }
 
 .button-primary:hover,
@@ -292,13 +286,13 @@ button[type="submit"] {
 .feed-send:hover,
 button.primary:hover,
 button[type="submit"]:hover {
-  box-shadow: 0 18px 34px rgb(9 42 71 / 28%), inset 0 -3px 0 var(--pii-kuning);
+  box-shadow: 0 18px 34px rgb(9 42 71 / 28%);
 }
 
 .button-ghost:hover,
 .btn.secondary:hover {
-  border-color: #e5bf72;
-  background: var(--pii-kuning-lembut);
+  border-color: var(--pii-merah);
+  background: var(--pii-merah-lembut);
   color: var(--pii-merah-gelap);
 }
 
@@ -306,8 +300,8 @@ button[type="submit"]:hover {
 
 .badge.info,
 .pill {
-  border-color: #efd9b9;
-  background: linear-gradient(120deg, #eef6fc 0%, var(--pii-kuning-lembut) 100%);
+  border-color: #dce5ed;
+  background: #f2f6fa;
   color: var(--pii-merah-gelap);
 }
 
@@ -315,7 +309,7 @@ button[type="submit"]:hover {
 
 body > .wrap .card::before {
   height: 5px;
-  background: var(--pii-tiga-warna);
+  background: var(--pii-merah);
 }
 
 body > .wrap .eyebrow {
@@ -323,8 +317,8 @@ body > .wrap .eyebrow {
 }
 
 body > .wrap .eyebrow::before {
-  background: linear-gradient(135deg, var(--pii-merah), var(--pii-kuning));
-  box-shadow: 0 0 0 5px rgb(199 53 43 / 10%);
+  background: var(--pii-merah);
+  box-shadow: 0 0 0 5px rgb(184 58 54 / 10%);
 }
 
 /* ------------------------------------------------------------------ footer */
@@ -334,8 +328,7 @@ body:not(.aplikasi) footer {
   overflow: hidden;
   border-top: 0;
   background:
-    radial-gradient(620px 340px at 100% 0%, rgb(242 193 78 / 14%), transparent 62%),
-    radial-gradient(520px 300px at 0% 100%, rgb(199 53 43 / 18%), transparent 64%),
+    radial-gradient(620px 340px at 100% 0%, rgb(126 201 244 / 12%), transparent 62%),
     linear-gradient(125deg, #0b2540 0%, #102f50 58%, #17476d 100%);
 }
 
@@ -355,8 +348,8 @@ body:not(.aplikasi) footer a:hover {
 /* --------------------------------------------------------------- app shell */
 
 body.aplikasi .app-tab.active {
-  background: linear-gradient(90deg, var(--pii-merah-lembut), var(--pii-kuning-lembut));
-  box-shadow: inset 3px 0 0 var(--pii-merah), 0 6px 16px rgb(199 53 43 / 10%);
+  background: var(--pii-merah-lembut);
+  box-shadow: inset 3px 0 0 var(--pii-merah), 0 6px 16px rgb(184 58 54 / 10%);
   color: var(--pii-merah-gelap);
 }
 
@@ -369,17 +362,14 @@ body.aplikasi .app-tab.active .app-tab-icon {
 
 body:has(.auth-shell) {
   background:
-    radial-gradient(980px 560px at 88% -12%, rgb(242 193 78 / 26%), transparent 62%),
-    radial-gradient(780px 460px at -8% 108%, rgb(199 53 43 / 24%), transparent 62%),
-    radial-gradient(1100px 620px at 88% -12%, rgb(126 201 244 / 24%), transparent 62%),
-    radial-gradient(900px 520px at -10% 110%, rgb(23 109 168 / 22%), transparent 60%),
+    radial-gradient(1100px 620px at 88% -12%, rgb(126 201 244 / 18%), transparent 62%),
+    radial-gradient(900px 520px at -10% 110%, rgb(23 109 168 / 18%), transparent 60%),
     linear-gradient(136deg, #06182d 0%, #0b3050 48%, #176da8 100%);
 }
 
 .auth-aside {
   background:
-    radial-gradient(circle at 18% 8%, rgb(242 193 78 / 34%), transparent 46%),
-    radial-gradient(circle at 86% 92%, rgb(199 53 43 / 24%), transparent 52%),
+    radial-gradient(circle at 18% 8%, rgb(214 168 57 / 16%), transparent 46%),
     linear-gradient(150deg, #071c33 0%, #0e3a5e 62%, #176da8 100%);
 }
 
@@ -388,7 +378,7 @@ body:has(.auth-shell) {
 }
 
 .auth-point::before {
-  background: linear-gradient(135deg, var(--pii-merah), var(--pii-kuning));
+  background: var(--pii-kuning);
 }
 
 .auth-eyebrow {
@@ -407,11 +397,11 @@ body:has(.auth-shell) {
 }
 
 button.auth-submit {
-  box-shadow: 0 12px 26px rgb(9 42 71 / 22%), inset 0 -2px 0 rgb(242 193 78 / 76%);
+  box-shadow: 0 12px 26px rgb(9 42 71 / 22%);
 }
 
 button.auth-submit:hover {
-  box-shadow: 0 18px 34px rgb(9 42 71 / 28%), inset 0 -3px 0 var(--pii-kuning);
+  box-shadow: 0 18px 34px rgb(9 42 71 / 28%);
 }
 
 /* ------------------------------------------------------------------ Tanya */
@@ -423,19 +413,18 @@ body.tanya-page {
 }
 
 body.tanya-page .tanya-intro::before {
-  background:
-    radial-gradient(ellipse at 50% 42%, rgb(242 193 78 / 42%) 0%, rgb(199 53 43 / 34%) 36%, rgb(145 37 29 / 16%) 58%, transparent 74%);
+  background: radial-gradient(ellipse at 50% 42%, rgb(214 168 57 / 20%) 0%, transparent 70%);
 }
 
 body.tanya-page .tanya-intro img {
-  border-color: rgb(242 193 78 / 28%);
-  box-shadow: 0 0 0 6px rgb(242 193 78 / 10%), 0 18px 44px rgb(199 53 43 / 30%);
+  border-color: rgb(214 168 57 / 28%);
+  box-shadow: 0 0 0 6px rgb(214 168 57 / 8%), 0 18px 44px rgb(9 42 71 / 22%);
 }
 
 body.tanya-page .tanya-row.is-user .tanya-msg {
-  border-color: rgb(242 193 78 / 26%);
-  background: linear-gradient(135deg, var(--pii-merah-gelap), var(--pii-merah));
-  box-shadow: 0 10px 26px rgb(199 53 43 / 24%);
+  border-color: rgb(214 168 57 / 22%);
+  background: var(--pii-merah-gelap);
+  box-shadow: 0 10px 26px rgb(143 47 44 / 20%);
 }
 
 body.tanya-page .tanya-msg a {
@@ -443,14 +432,14 @@ body.tanya-page .tanya-msg a {
 }
 
 body.tanya-page .tanya-field:focus-within {
-  border-color: rgb(242 193 78 / 60%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 10%), 0 0 0 3px rgb(242 193 78 / 14%), 0 18px 44px rgb(0 0 0 / 38%);
+  border-color: var(--pii-merah);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 10%), 0 0 0 3px rgb(184 58 54 / 16%), 0 18px 44px rgb(0 0 0 / 38%);
 }
 
 body.tanya-page .tanya-orbit {
-  border-color: rgb(242 193 78 / 16%);
+  border-color: rgb(214 168 57 / 16%);
   border-top-color: var(--pii-kuning);
-  border-right-color: rgb(199 53 43 / 55%);
+  border-right-color: rgb(184 58 54 / 55%);
 }
 
 body.tanya-page .tanya-pending-text {
@@ -459,45 +448,45 @@ body.tanya-page .tanya-pending-text {
 
 body.tanya-page .tanya-upgrade,
 body.tanya-page .tanya-act.is-unduh {
-  border-color: rgb(242 193 78 / 32%);
-  background: rgb(242 193 78 / 10%);
+  border-color: rgb(214 168 57 / 32%);
+  background: rgb(214 168 57 / 10%);
   color: #ffe4a3;
 }
 
 body.tanya-page .tanya-model i {
-  background: linear-gradient(135deg, var(--pii-merah), var(--pii-kuning));
-  box-shadow: 0 0 0 3px rgb(242 193 78 / 15%);
+  background: var(--pii-merah);
+  box-shadow: 0 0 0 3px rgb(184 58 54 / 12%);
 }
 
 body.tanya-page .tanya-intro > .tanya-badge {
-  border-color: #efd9b9;
-  background: linear-gradient(120deg, #f4f9fd 0%, var(--pii-kuning-lembut) 100%);
+  border-color: #e8dfc7;
+  background: var(--pii-kuning-lembut);
   color: var(--pii-kuning-gelap);
 }
 
 body.tanya-page .tanya-intro > .tanya-badge i {
-  background: linear-gradient(135deg, var(--pii-merah), var(--pii-kuning));
-  box-shadow: 0 0 0 3px rgb(199 53 43 / 12%);
+  background: var(--pii-merah);
+  box-shadow: 0 0 0 3px rgb(184 58 54 / 10%);
 }
 
 body.tanya-page .tanya-riwayat-item.is-aktif {
-  background: linear-gradient(90deg, var(--pii-merah-lembut), var(--pii-kuning-lembut));
+  background: var(--pii-merah-lembut);
   box-shadow: inset 3px 0 0 var(--pii-merah);
 }
 
 body.tanya-page .tanya-riwayat-baru {
-  background: linear-gradient(135deg, var(--ui-navy) 0%, var(--ui-blue) 64%, var(--pii-merah-gelap) 100%);
-  box-shadow: 0 8px 20px rgb(9 42 71 / 20%), inset 0 -2px 0 rgb(242 193 78 / 70%);
+  background: linear-gradient(135deg, var(--ui-navy), var(--ui-blue));
+  box-shadow: 0 8px 20px rgb(9 42 71 / 20%);
 }
 
 body.tanya-page .tanya-submit {
-  background: linear-gradient(135deg, var(--pii-merah), #d98f16);
-  box-shadow: 0 6px 18px rgb(199 53 43 / 28%);
+  background: var(--pii-merah);
+  box-shadow: 0 6px 18px rgb(184 58 54 / 24%);
 }
 
 body.tanya-page .tanya-submit:hover:not(:disabled) {
-  background: linear-gradient(135deg, #d84638, var(--pii-kuning));
-  box-shadow: 0 8px 22px rgb(199 53 43 / 32%);
+  background: var(--pii-merah-gelap);
+  box-shadow: 0 8px 22px rgb(143 47 44 / 28%);
 }
 
 /* --------------------------------------------------------------- seluler */
@@ -510,13 +499,13 @@ body.tanya-page .tanya-submit:hover:not(:disabled) {
   }
 
   body:not(.aplikasi) nav:not(.footer-auth) a[aria-current='page'] {
-    background: linear-gradient(180deg, #eef8ff 0%, #fff7e7 100%);
-    box-shadow: inset 0 0 0 1px #efd9b9;
+    background: #f2f6fa;
+    box-shadow: inset 0 0 0 1px #dce5ed;
     color: var(--pii-merah-gelap);
   }
 
   body:not(.aplikasi) nav:not(.footer-auth) a[aria-current='page']::after {
-    background: linear-gradient(135deg, var(--pii-merah), var(--pii-kuning));
+    background: var(--pii-merah);
   }
 }
 
