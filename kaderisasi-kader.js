@@ -100,11 +100,25 @@
   async function formKader(data, setelah) {
     const kader = data || {};
     const profil = kader.profil || {};
+    const fotoUrl = profil.foto || '';
     bukaModal({
       judul: kader.id ? 'Ubah Data Kader' : 'Tambah Kader',
       sub: 'Biodata disimpan satu kali; program dan riwayat menempel pada kader yang sama.',
       isi: `<form id="kdFormKader" novalidate>
         <div class="kd-grid2">
+          <div class="kd-field penuh">
+            <label>Foto profil *</label>
+            <div class="kd-foto-wrap">
+              <div class="kd-foto-isi">
+                <div class="kd-foto-ph" id="kdFotoPlaceholder">Pilih foto profil</div>
+                <img class="kd-foto-img" id="kdFotoImg" alt="Foto profil">
+              </div>
+              <button class="kd-foto-btn" type="button" id="kdFotoPilih">📷</button>
+              <input class="kd-foto-input" type="file" name="foto_file" accept="image/*" id="kdFotoFile">
+              <p class="kd-foto-hint">Format JPG/PNG, maksimal 2 MB. Dikosongkan jika tidak ingin memasang foto.</p>
+            </div>
+            <input type="hidden" name="foto" value="${esc(fotoUrl)}">
+          </div>
           <div class="kd-field"><label>Nama lengkap *</label><input name="nama" maxlength="120" required value="${esc(kader.nama || '')}" placeholder="Nama sesuai identitas"></div>
           <div class="kd-field"><label>Email</label><input name="email" type="email" maxlength="254" value="${esc(kader.email || '')}" placeholder="nama@contoh.com"></div>
           <div class="kd-field"><label>Jenis kelamin</label><select name="jenis_kelamin">${opsi([{ nilai: 'L', label: 'Laki-laki' }, { nilai: 'P', label: 'Perempuan' }], profil.jenis_kelamin, '— Pilih —')}</select></div>
@@ -119,7 +133,6 @@
           <div class="kd-field"><label>Perguruan tinggi / sekolah</label><input name="perguruan_tinggi" maxlength="160" value="${esc(profil.perguruan_tinggi || '')}"></div>
           <div class="kd-field"><label>Fakultas</label><input name="fakultas" maxlength="120" value="${esc(profil.fakultas || '')}"></div>
           <div class="kd-field"><label>Program studi</label><input name="program_studi" maxlength="120" value="${esc(profil.program_studi || '')}"></div>
-          <div class="kd-field"><label>Tautan foto (https)</label><input name="foto" type="url" maxlength="500" value="${esc(profil.foto || '')}" placeholder="https://…"></div>
           <div class="kd-field penuh"><label>Catatan</label><textarea name="catatan" maxlength="400" rows="2">${esc(profil.catatan || kader.catatan || '')}</textarea></div>
         </div>
         <label class="kd-info-kecil" style="display:flex;gap:8px;align-items:flex-start;margin-top:4px">
@@ -134,6 +147,36 @@
 
     const form = KD.el('kdModalIsi').querySelector('#kdFormKader');
     KD.el('kdModalKaki').querySelector('[data-tutup]').onclick = tutupModal;
+
+    // Pratinjau foto
+    const fotoFile = form.querySelector('#kdFotoFile');
+    const fotoImg = form.querySelector('#kdFotoImg');
+    const fotoPh = form.querySelector('#kdFotoPlaceholder');
+    const fotoInputHidden = form.querySelector('input[name="foto"]');
+    const fotoBtn = form.querySelector('#kdFotoPilih');
+    if (fotoBtn) fotoBtn.onclick = () => fotoFile.click();
+    if (fotoFile) {
+      fotoFile.onchange = () => {
+        const file = fotoFile.files[0];
+        if (!file) return;
+        if (file.size > 2 * 1024 * 1024) {
+          fotoInputHidden.value = '';
+          fotoImg.classList.remove('pronto');
+          fotoPh.textContent = 'Berkas terlalu besar (maks 2 MB).';
+          fotoFile.value = '';
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          fotoInputHidden.value = ev.target.result;
+          fotoImg.src = ev.target.result;
+          fotoImg.classList.add('pronto');
+          fotoPh.textContent = '';
+        };
+        reader.readAsDataURL(file);
+      };
+    }
+
     isiWilayah(form, profil).catch(() => {});
 
     form.onsubmit = async (ev) => {

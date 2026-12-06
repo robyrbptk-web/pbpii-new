@@ -641,7 +641,10 @@ function validasiProfil(profil) {
   if (profil.tanggal_lahir === null) throw new Galat('Tanggal lahir tidak valid.');
   if (!teleponSah(profil.telepon)) throw new Galat('Nomor HP harus 8-16 angka.');
   if (profil.tahun_masuk_pii == null) throw new Galat('Tahun masuk PII tidak valid.');
-  if (profil.foto && !/^https:\/\//i.test(profil.foto)) throw new Galat('Tautan foto harus diawali https://');
+  if (profil.foto) {
+    const fotoValid = /^https:\/\//i.test(profil.foto) || /^data:image\//.test(profil.foto);
+    if (!fotoValid) throw new Galat('Tautan foto harus diawali https:// atau data:image/');
+  }
   return profil;
 }
 
@@ -1021,6 +1024,9 @@ const AKSI = {
     if (email && !emailSah(email)) throw new Galat('Format email tidak valid.');
     const profil = validasiProfil(profilDari(body));
 
+    // Foto profil sudah ada di profil.foto (data URL atau URL https) dari validasiProfil.
+    // Tidak perlu memproses body.foto_file karena frontend sudah mengonversi ke data URL
+    // dan menyimpannya di hidden input "foto" (→ profil.foto).
     // Cek duplikasi sebelum menulis; tidak ada penimpaan diam-diam.
     const phoneNorm = teleponNormal(profil.telepon);
     if (email) {
