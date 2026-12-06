@@ -103,7 +103,9 @@ function tanggalSah(nilai) {
 function tahunSah(nilai, kosong = null) {
   if (nilai === '' || nilai == null) return kosong;
   const n = Number(nilai);
-  if (!Number.isInteger(n) || n < 1900 || n > 2200) return null;
+  // `undefined` menandai nilai yang diisi tetapi tidak sah. Nilai kosong
+  // mengembalikan `kosong` (null) supaya filter tahun bersifat opsional.
+  if (!Number.isInteger(n) || n < 1900 || n > 2200) return undefined;
   return n;
 }
 
@@ -638,7 +640,7 @@ function profilDari(body) {
 function validasiProfil(profil) {
   if (profil.tanggal_lahir === null) throw new Galat('Tanggal lahir tidak valid.');
   if (!teleponSah(profil.telepon)) throw new Galat('Nomor HP harus 8-16 angka.');
-  if (profil.tahun_masuk_pii === null) throw new Galat('Tahun masuk PII tidak valid.');
+  if (profil.tahun_masuk_pii == null) throw new Galat('Tahun masuk PII tidak valid.');
   if (profil.foto && !/^https:\/\//i.test(profil.foto)) throw new Galat('Tautan foto harus diawali https://');
   return profil;
 }
@@ -651,7 +653,7 @@ function riwayatDari(body) {
   const tanggal = tanggalSah(body.tanggal);
   if (tanggal === null) throw new Galat('Tanggal pelaksanaan tidak valid.');
   const tahun = tahunSah(body.tahun);
-  if (tahun === null) throw new Galat('Tahun pelaksanaan tidak valid.');
+  if (tahun == null) throw new Galat('Tahun pelaksanaan tidak valid.');
   const status = String(body.status || 'selesai').toLowerCase();
   if (!STATUS_TTK.includes(status)) throw new Galat('Status penyelesaian tidak valid.');
   return {
@@ -673,8 +675,8 @@ function lembagaDari(body) {
   if (!nama) throw new Galat('Nama kelembagaan wajib diisi.');
   const mulai = tahunSah(body.tahun_mulai);
   const selesai = tahunSah(body.tahun_selesai);
-  if (mulai === null) throw new Galat('Tahun mulai tidak valid.');
-  if (selesai === null) throw new Galat('Tahun selesai tidak valid.');
+  if (mulai == null) throw new Galat('Tahun mulai tidak valid.');
+  if (selesai == null) throw new Galat('Tahun selesai tidak valid.');
   if (mulai && selesai && selesai < mulai) throw new Galat('Tahun selesai tidak boleh sebelum tahun mulai.');
   return {
     tingkat,
@@ -853,14 +855,14 @@ const AKSI = {
     await wajibSesi(req);
     const provinsi = teks(body.provinsi, 10) || null;
     const tahun = tahunSah(body.tahun, null);
-    if (tahun === null) throw new Galat('Tahun filter tidak valid.');
+    if (tahun === undefined) throw new Galat('Tahun filter tidak valid.');
     return await rpc('pii_kader_ringkasan', { p_provinsi: provinsi, p_tahun: tahun });
   },
 
   async peta(req, body) {
     await wajibSesi(req);
     const tahun = tahunSah(body.tahun, null);
-    if (tahun === null) throw new Galat('Tahun filter tidak valid.');
+    if (tahun === undefined) throw new Galat('Tahun filter tidak valid.');
     const jenis = String(body.jenis || '').toLowerCase();
     if (jenis && !JENJANG[jenis]) throw new Galat('Jenis riwayat tidak dikenal.');
     const lembaga = String(body.lembaga || '').toUpperCase();
@@ -886,7 +888,7 @@ const AKSI = {
     const jenis = String(body.jenis || '').toLowerCase();
     const jenjang = teks(body.jenjang, 60);
     const tahun = tahunSah(body.tahun, null);
-    if (tahun === null) throw new Galat('Tahun filter tidak valid.');
+    if (tahun === undefined) throw new Galat('Tahun filter tidak valid.');
     const tingkat = String(body.lembaga || '').toUpperCase();
     if (tingkat && !TINGKAT_LEMBAGA.includes(tingkat)) throw new Galat('Tingkat kelembagaan tidak dikenal.');
 
@@ -1092,7 +1094,7 @@ const AKSI = {
       throw new Galat('Jenjang riwayat tidak sesuai jenisnya.');
     }
     const tahun = tahunSah(body.tahun, null);
-    if (tahun === null) throw new Galat('Tahun filter tidak valid.');
+    if (tahun === undefined) throw new Galat('Tahun filter tidak valid.');
     const perHalaman = Math.min(Math.max(Number(body.perHalaman) || 25, 5), 100);
     const halaman = Math.max(Number(body.halaman) || 1, 1);
     const q = bersihkanCari(body.q);
@@ -1133,7 +1135,7 @@ const AKSI = {
       throw new Galat('Tingkat kelembagaan tidak dikenal.');
     }
     const tahun = tahunSah(body.tahun, null);
-    if (tahun === null) throw new Galat('Tahun filter tidak valid.');
+    if (tahun === undefined) throw new Galat('Tahun filter tidak valid.');
     const perHalaman = Math.min(Math.max(Number(body.perHalaman) || 25, 5), 100);
     const halaman = Math.max(Number(body.halaman) || 1, 1);
     const q = bersihkanCari(body.q);
@@ -1456,7 +1458,7 @@ const AKSI = {
     const jenis = String(body.jenis || '').toLowerCase();
     const jenjang = teks(body.jenjang, 60);
     const tahun = tahunSah(body.tahun, null);
-    if (tahun === null) throw new Galat('Tahun filter tidak valid.');
+    if (tahun === undefined) throw new Galat('Tahun filter tidak valid.');
     const tingkat = String(body.lembaga || '').toUpperCase();
     if (tingkat && !TINGKAT_LEMBAGA.includes(tingkat)) throw new Galat('Tingkat kelembagaan tidak dikenal.');
 
@@ -2242,7 +2244,9 @@ const AKSI = {
     } catch {
       orgs = [];
     }
-    if (ctx.superadmin && !orgs.length) {
+    // PB/Superadmin: all orgs
+    const isPB = ctx.superadmin || (await punyaPeranPB(ctx));
+    if (isPB && !orgs.length) {
       const { data } = await sb('kaderisasi_organisasi?select=*&order=tingkat.asc,nama.asc&limit=500');
       orgs = data || [];
     }
@@ -2375,7 +2379,7 @@ const AKSI = {
     const jenjang = teks(body.jenjang, 60);
     const lembaga = String(body.lembaga || '').toUpperCase();
     const tahun = tahunSah(body.tahun, null);
-    if (tahun === null) throw new Galat('Tahun filter tidak valid.');
+    if (tahun === undefined) throw new Galat('Tahun filter tidak valid.');
     if (jenis && !JENJANG[jenis]) throw new Galat('Jenis riwayat tidak dikenal.');
     if (lembaga && !TINGKAT_LEMBAGA.includes(lembaga)) throw new Galat('Tingkat kelembagaan tidak dikenal.');
     const limit = Math.min(Math.max(Number(body.limit) || 500, 10), 2000);
