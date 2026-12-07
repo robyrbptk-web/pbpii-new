@@ -26,7 +26,7 @@ const HEADER_CSRF = 'x-csrf-token';
 
 const SESI_JAM = 8;
 const IDLE_MENIT = 30;
-const MAX_BODY = 3_000_000;
+const MAX_BODY = 4_000_000;
 const MAX_BARIS_IMPOR = 200;
 
 const PERAN_KADERISASI = 'BIDANG_KADERISASI';
@@ -633,18 +633,24 @@ function profilDari(body) {
     fakultas: teks(body.fakultas, 120),
     program_studi: teks(body.program_studi, 120),
     tahun_masuk_pii: tahunSah(body.tahun_masuk_pii),
-    foto: teks(body.foto, 500),
+    // Foto bisa berupa URL https atau data URL base64 (unggahan dashboard).
+    // Batas besar mengikuti validasi berkas di klien (maks 2 MB → ±2,8 jt karakter).
+    foto: teks(body.foto, 3_000_000),
     catatan: teks(body.catatan, 400)
   };
 }
 
 function validasiProfil(profil) {
   if (profil.tanggal_lahir === null) throw new Galat('Tanggal lahir tidak valid.');
+  // Kolom tanggal bertipe date: string kosong ditolak Postgres, jadi ubah ke null.
+  if (profil.tanggal_lahir === '') profil.tanggal_lahir = null;
   if (!teleponSah(profil.telepon)) throw new Galat('Nomor HP harus 8-16 angka.');
-  if (profil.tahun_masuk_pii == null) throw new Galat('Tahun masuk PII tidak valid.');
+  // undefined menandai tahun yang diisi tetapi tidak sah; kosong (null) boleh.
+  if (profil.tahun_masuk_pii === undefined) throw new Galat('Tahun masuk PII tidak valid.');
   if (profil.foto) {
-    const fotoValid = /^https:\/\//i.test(profil.foto) || /^data:image\//.test(profil.foto);
-    if (!fotoValid) throw new Galat('Tautan foto harus diawali https:// atau data:image/');
+    const fotoValid = /^https:\/\//i.test(profil.foto)
+      || /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(profil.foto);
+    if (!fotoValid) throw new Galat('Foto harus berupa tautan https:// atau gambar JPG/PNG/WebP/GIF.');
   }
   return profil;
 }
