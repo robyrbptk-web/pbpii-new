@@ -1076,6 +1076,13 @@ const AKSI = {
       metode: 'POST',
       prefer: 'resolution=merge-duplicates,return=minimal',
       badan: { kader_id: id, ...profil, diubah_pada: new Date().toISOString(), diubah_oleh: ctx.subject }
+    }).catch(async (err) => {
+      // Tanpa transaksi: bila profil gagal setelah baris kader dibuat, hapus
+      // baris kader baru supaya tidak tertinggal data yatim (tanpa profil).
+      if (baru) {
+        await sb(`kader?id=eq.${encodeURIComponent(id)}`, { metode: 'DELETE', prefer: 'return=minimal' }).catch(() => {});
+      }
+      throw err;
     });
 
     await catatAudit(ctx, baru ? 'kaderisasi.kaderBaru' : 'kaderisasi.kaderUbah', id, 'ok', nama);
