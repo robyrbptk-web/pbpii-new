@@ -384,7 +384,8 @@ async function wajibPengelolaPB(req) {
 async function lingkupKader(ctx) {
   if (ctx.superadmin) return null;
   try {
-    const { data: orgs } = await rpc('pii_kaderisasi_organisasi_terjangkau', { p_actor_id: ctx.subject });
+    // rpc() mengembalikan nilai JSON langsung (array), bukan { data }.
+    const orgs = await rpc('pii_kaderisasi_organisasi_terjangkau', { p_actor_id: ctx.subject });
     const daftar = orgs || [];
     if (daftar.some((o) => o.tingkat === 'PB')) return null;
 
@@ -1939,7 +1940,7 @@ const AKSI = {
       const { data } = await sb('kaderisasi_organisasi?select=*&order=tingkat.asc,nama.asc');
       return { baris: data || [] };
     }
-    const { data } = await rpc('pii_kaderisasi_organisasi_terjangkau', { p_actor_id: ctx.subject });
+    const data = await rpc('pii_kaderisasi_organisasi_terjangkau', { p_actor_id: ctx.subject });
     const baris = (data || []).slice().sort((a, b) => {
       const urut = { PB: 0, PW: 1, PD: 2, PK: 3 };
       const d = (urut[a.tingkat] ?? 9) - (urut[b.tingkat] ?? 9);
@@ -1953,7 +1954,7 @@ const AKSI = {
     const id = teks(body.id, 90);
     if (!idSah(id)) throw new Galat('Organisasi tidak valid.');
     if (!ctx.superadmin && !(await punyaPeranPB(ctx))) {
-      const { data: jangkau } = await rpc('pii_kaderisasi_organisasi_terjangkau', { p_actor_id: ctx.subject });
+      const jangkau = await rpc('pii_kaderisasi_organisasi_terjangkau', { p_actor_id: ctx.subject });
       if (!(jangkau || []).some((o) => o && o.id === id)) {
         throw new Galat('Organisasi tidak ditemukan atau di luar kewenangan Anda.', 'akses_ditolak');
       }
@@ -2213,7 +2214,7 @@ const AKSI = {
       return { baris: data || [] };
     }
 
-    const { data: jangkau } = await rpc('pii_kaderisasi_organisasi_terjangkau', { p_actor_id: ctx.subject });
+    const jangkau = await rpc('pii_kaderisasi_organisasi_terjangkau', { p_actor_id: ctx.subject });
     const orgIds = (jangkau || []).map((o) => o && o.id).filter(idSah);
     const penyaring = [`pengundang_id.eq.${encodeURIComponent(ctx.subject)}`];
     if (orgIds.length) penyaring.push(`organisasi_pengundang_id.in.(${orgIds.join(',')})`);
@@ -2245,7 +2246,7 @@ const AKSI = {
     const ctx = await wajibSesi(req);
     let orgs = [];
     try {
-      const { data } = await rpc('pii_kaderisasi_organisasi_terjangkau', { p_actor_id: ctx.subject });
+      const data = await rpc('pii_kaderisasi_organisasi_terjangkau', { p_actor_id: ctx.subject });
       orgs = (data || []).filter((o) => o && idSah(o.id));
     } catch {
       orgs = [];
