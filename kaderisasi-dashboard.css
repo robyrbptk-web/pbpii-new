@@ -883,13 +883,36 @@ table.kd-tabel tbody tr:last-child td { border-bottom: 0; }
 }
 
 /* --------------------------------------------------------------- responsif */
-@media (max-width: 1080px) {
+@media (max-width: 1024px) {
   .kd-peta-layout { grid-template-columns: minmax(0, 1fr); }
   .kd-peta-layout .kd-sisi-peta { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
   .kd-peta-panel { position: static; width: 100%; height: 320px; margin-top: 12px; }
+  
+  .kd-app { grid-template-columns: minmax(0, 1fr); }
+  .kd-side {
+    position: fixed;
+    left: 0; top: 0; bottom: 0;
+    width: min(300px, 86vw);
+    z-index: 1200;
+    transform: translateX(-104%);
+    transition: transform .24s var(--kd-ease);
+    box-shadow: 0 0 60px rgb(3 18 36 / 45%);
+  }
+  .kd-side.terbuka { transform: translateX(0); }
+  .kd-iconbtn { display: inline-grid; place-items: center; }
+  .kd-tirai {
+    position: fixed;
+    inset: 0;
+    z-index: 1100;
+    background: rgb(5 22 40 / 45%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .22s ease;
+  }
+  .kd-tirai.tampil { opacity: 1; pointer-events: auto; }
 }
 
-@media (max-width: 940px) {
+@media (max-width: 640px) {
   .kd-app { grid-template-columns: minmax(0, 1fr); }
   .kd-side {
     position: fixed;
