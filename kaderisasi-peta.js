@@ -145,6 +145,15 @@
         const hasil = await api('petaKaderList', badan);
         dataKader = hasil.baris || [];
         privasiTier = hasil.privasi || 'wilayah';
+
+        // Fetch extra stats for sidebar
+        try {
+          const stat = await api('petaKaderStatistik', badan);
+          window.kdPetaStatistikExtra = stat;
+        } catch (e) {
+          window.kdPetaStatistikExtra = null;
+        }
+
         gambarMarker();
         updateStatistik();
       } catch (error) {
