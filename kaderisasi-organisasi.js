@@ -15,6 +15,17 @@
     KADERISASI_PK: 'Kaderisasi PK'
   };
 
+  /**
+   * Tautan undangan mengikuti asal halaman: di subdomain kaderisasi halaman
+   * utama berada di akar, sedangkan di domain utama tetap di /kaderisasi.
+   */
+  function tautanUndangan(token) {
+    const dasar = /^kaderisasi\./i.test(location.hostname)
+      ? location.origin + '/'
+      : location.origin + '/kaderisasi';
+    return dasar + '?undangan=' + encodeURIComponent(token);
+  }
+
   function modulOrganisasi() {
     let wadah = null;
     let orgSaya = [];
@@ -240,7 +251,7 @@
           <div class="kd-field"><label>Pengundang</label><input readonly value="${esc(u.pengundang_id)}"></div>
           <div class="kd-field"><label>Dibuat</label><input readonly value="${KD.tanggalWaktu(u.dibuat_pada)}"></div>
           <div class="kd-field"><label>Kedaluwarsa</label><input readonly value="${KD.tanggalWaktu(u.kedaluwarsa_pada)}"></div>
-          <div class="kd-field"><label>Tautan undangan (berlaku 7 hari)</label><input readonly value="${esc(u.status === 'menunggu' && u.token ? location.origin + '/kaderisasi?undangan=' + encodeURIComponent(u.token) : '—')}"></div>
+          <div class="kd-field"><label>Tautan undangan (berlaku 7 hari)</label><input readonly value="${esc(u.status === 'menunggu' && u.token ? tautanUndangan(u.token) : '—')}"></div>
         </div>`,
         kaki: `<button class="kd-btn garis" type="button" data-tutup>Tutup</button>`
       });

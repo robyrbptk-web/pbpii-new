@@ -16,7 +16,9 @@
   <link rel="stylesheet" href="/theme-unified.css?v=2026-11-28.6">
   <link rel="stylesheet" href="/aksen-pii.css?v=2026-12-02.2">
   <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
-  <link rel="stylesheet" href="/kaderisasi-dashboard.css?v=2026-12-05.1">
+  <link rel="stylesheet" href="/vendor/leaflet/MarkerCluster.css">
+  <link rel="stylesheet" href="/vendor/leaflet/MarkerCluster.Default.css">
+  <link rel="stylesheet" href="/kaderisasi-dashboard.css?v=2026-12-07.1">
 </head>
 <body class="kd">
 
@@ -49,7 +51,7 @@
 
       <p class="kd-info-kecil" style="margin-top:18px">
         Hanya akun dengan peran <b>BIDANG_KADERISASI</b> atau <b>Superadmin</b> yang dapat masuk.
-        <a href="/" style="color:#176da8;font-weight:700">Kembali ke situs</a>
+        <a href="https://pbpii.or.id/" style="color:#176da8;font-weight:700">Kembali ke situs</a>
       </p>
     </div>
   </section>
@@ -118,7 +120,7 @@
         <p class="kd-info-kecil">Jika email ini sudah memiliki akun, kata sandi lama tetap berlaku dan kolom kata sandi boleh dikosongkan.</p>
         <p id="kdPesanUndangan" class="kd-info-kecil" role="alert" style="min-height:18px;color:#91251d"></p>
         <button class="kd-btn merah" type="submit" id="kdUndanganKirim" style="width:100%">Terima Undangan</button>
-        <a href="/" class="kd-btn garis" style="display:block;text-align:center;margin-top:8px;text-decoration:none">Kembali ke situs</a>
+        <a href="https://pbpii.or.id/" class="kd-btn garis" style="display:block;text-align:center;margin-top:8px;text-decoration:none">Kembali ke situs</a>
       </form>
     </div>
   </section>
@@ -144,7 +146,7 @@
           </div>
         </div>
         <button class="kd-keluar" type="button" id="kdKeluar">Keluar</button>
-        <a href="/" class="kd-keluar" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:8px">Situs PB PII</a>
+        <a href="https://pbpii.or.id/" class="kd-keluar" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:8px">Situs PB PII</a>
       </div>
     </aside>
 
@@ -180,15 +182,16 @@
   <div class="kd-toast" id="kdToast" role="status" aria-live="polite"></div>
 
   <script src="/vendor/leaflet/leaflet.js" defer></script>
+  <script src="/vendor/leaflet/leaflet.markercluster.js" defer></script>
   <script src="/kaderisasi-berkas.js?v=2026-12-05.2" defer></script>
   <script src="/kaderisasi-api.js?v=2026-12-05.2" defer></script>
   <script src="/kaderisasi-app.js?v=2026-12-05.2" defer></script>
-  <script src="/kaderisasi-kader.js?v=2026-12-05.2" defer></script>
+  <script src="/kaderisasi-kader.js?v=2026-12-07.1" defer></script>
   <script src="/kaderisasi-riwayat.js?v=2026-12-05.2" defer></script>
   <script src="/kaderisasi-program.js?v=2026-12-05.2" defer></script>
   <script src="/kaderisasi-ringkasan.js?v=2026-12-05.2" defer></script>
   <script src="/kaderisasi-peta.js?v=2026-12-05.2" defer></script>
-  <script src="/kaderisasi-organisasi.js?v=2026-12-05.2" defer></script>
+  <script src="/kaderisasi-organisasi.js?v=2026-12-07.1" defer></script>
   <script src="/kaderisasi-impor.js?v=2026-12-05.2" defer></script>
   <script src="/kaderisasi-laporan.js?v=2026-12-05.2" defer></script>
   <script src="/kaderisasi-superadmin.js?v=2026-12-05.2" defer></script>

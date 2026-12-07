@@ -135,6 +135,16 @@
           <div class="kd-field"><label>Program studi</label><input name="program_studi" maxlength="120" value="${esc(profil.program_studi || '')}"></div>
           <div class="kd-field penuh"><label>Catatan</label><textarea name="catatan" maxlength="400" rows="2">${esc(profil.catatan || kader.catatan || '')}</textarea></div>
         </div>
+        ${kader.id ? '' : `<div class="kd-ttk" id="kdTtk">
+          <div class="kd-ttk-kepala">
+            <div>
+              <b>Riwayat TTK</b>
+              <p class="kd-info-kecil" style="margin:2px 0 0">Training, Ta'lim, dan Kursus yang sudah diikuti (tanggal dan lokasi pelaksanaan). Boleh dikosongkan.</p>
+            </div>
+            <button class="kd-btn garis" type="button" id="kdTambahTtk">+ Tambah baris</button>
+          </div>
+          <div id="kdTtkBaris"></div>
+        </div>`}
         <label class="kd-info-kecil" style="display:flex;gap:8px;align-items:flex-start;margin-top:4px">
           <input type="checkbox" name="izinkanDuplikat" style="margin-top:2px">
           <span>Izinkan nomor HP yang sama dengan kader lain (hanya bila memang dua orang berbeda).</span>
@@ -179,6 +189,39 @@
 
     isiWilayah(form, profil).catch(() => {});
 
+    // Riwayat TTK: baris dinamis (jenis → jenjang → tanggal → lokasi).
+    const ttkBaris = form.querySelector('#kdTtkBaris');
+    const ttkTambah = form.querySelector('#kdTambahTtk');
+    const ttkHtml = () => `<div class="kd-ttk-baris" data-ttk>
+      <div class="kd-field"><label>Jenis TTK *</label><select data-ttk-jenis>${opsi(
+        [{ nilai: 'training', label: 'Training' }, { nilai: 'talim', label: "Ta'lim" }, { nilai: 'kursus', label: 'Kursus' }],
+        '', '— Pilih jenis —')}</select></div>
+      <div class="kd-field"><label>Jenjang *</label><select data-ttk-jenjang><option value="">— Pilih jenjang —</option></select></div>
+      <div class="kd-field"><label>Tanggal pelaksanaan *</label><input data-ttk-tanggal type="date"></div>
+      <div class="kd-field"><label>Lokasi pelaksanaan *</label><input data-ttk-lokasi maxlength="160" placeholder="Kota / tempat kegiatan"></div>
+      <div class="kd-field"><label>Penyelenggara</label><input data-ttk-penyelenggara maxlength="160" placeholder="PB / PW / PD PII"></div>
+      <button class="kd-ttk-hapus" type="button" data-ttk-hapus title="Hapus baris" aria-label="Hapus baris TTK">×</button>
+    </div>`;
+    if (ttkBaris && ttkTambah) {
+      const isiJenjang = (baris, terpilih) => {
+        const jenis = baris.querySelector('[data-ttk-jenis]').value;
+        const pilih = baris.querySelector('[data-ttk-jenjang]');
+        pilih.innerHTML = opsi(JENJANG[jenis] || [], terpilih || '', '— Pilih jenjang —');
+      };
+      ttkTambah.onclick = () => {
+        ttkBaris.insertAdjacentHTML('beforeend', ttkHtml());
+        const baris = ttkBaris.lastElementChild;
+        baris.querySelector('[data-ttk-jenis]').onchange = () => isiJenjang(baris);
+      };
+      ttkTambah.onclick();
+      ttkBaris.onclick = (ev) => {
+        const hapus = ev.target.closest('[data-ttk-hapus]');
+        if (!hapus) return;
+        const baris = hapus.closest('[data-ttk]');
+        if (baris) baris.remove();
+      };
+    }
+
     form.onsubmit = async (ev) => {
       ev.preventDefault();
       const pesan = form.querySelector('#kdFormKaderPesan');
@@ -189,6 +232,30 @@
         'perguruan_tinggi', 'fakultas', 'program_studi', 'tahun_masuk_pii', 'foto', 'catatan']
         .forEach((k) => { badan[k] = String(d.get(k) || '').trim(); });
       badan.izinkanDuplikat = d.get('izinkanDuplikat') === 'on';
+
+      // Kumpulkan Riwayat TTK (hanya pada kader baru).
+      const riwayat = [];
+      if (!kader.id && ttkBaris) {
+        let tidakLengkap = false;
+        ttkBaris.querySelectorAll('[data-ttk]').forEach((baris) => {
+          const jenis = baris.querySelector('[data-ttk-jenis]').value;
+          const jenjang = baris.querySelector('[data-ttk-jenjang]').value;
+          const tanggal = baris.querySelector('[data-ttk-tanggal]').value;
+          const lokasi = baris.querySelector('[data-ttk-lokasi]').value.trim();
+          const penyelenggara = baris.querySelector('[data-ttk-penyelenggara]').value.trim();
+          if (!jenis && !jenjang && !tanggal && !lokasi && !penyelenggara) return;
+          if (!jenis || !jenjang || !tanggal || !lokasi) { tidakLengkap = true; return; }
+          riwayat.push({
+            jenis, jenjang, tanggal, tahun: tanggal.slice(0, 4), lokasi, penyelenggara,
+            status: 'lulus'
+          });
+        });
+        if (tidakLengkap) {
+          pesan.textContent = 'Lengkapi jenis, jenjang, tanggal, dan lokasi setiap baris Riwayat TTK.';
+          return;
+        }
+        if (riwayat.length) badan.riwayat = riwayat;
+      }
 
       const pilihProv = form.querySelector('[name=provinsi_kode]');
       const pilihKab = form.querySelector('[name=kabupaten_kode]');
@@ -204,7 +271,10 @@
       simpan.disabled = true;
       try {
         const hasil = await api('kaderSimpan', badan);
-        toast(kader.id ? 'Data kader diperbarui.' : 'Kader baru ditambahkan.');
+        const jumlahTtk = hasil && hasil.riwayat ? hasil.riwayat : 0;
+        toast(kader.id
+          ? 'Data kader diperbarui.'
+          : ('Kader baru ditambahkan.' + (jumlahTtk ? ` ${jumlahTtk} riwayat TTK tersimpan.` : '')));
         tutupModal();
         if (typeof setelah === 'function') setelah(hasil);
       } catch (error) {

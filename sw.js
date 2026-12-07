@@ -3,7 +3,7 @@
  * network; this worker only keeps the shell so the installed app opens
  * instantly and survives a lost connection.
  */
-const CACHE_NAME = 'pbpii-shell-v120';
+const CACHE_NAME = 'pbpii-shell-v121';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -30,16 +30,16 @@ const APP_SHELL = [
   '/admin.html',
   '/kaderisasi',
   '/kaderisasi.html',
-  '/kaderisasi-dashboard.css?v=2026-12-05.2',
+  '/kaderisasi-dashboard.css?v=2026-12-07.1',
   '/kaderisasi-berkas.js?v=2026-12-05.2',
   '/kaderisasi-api.js?v=2026-12-05.2',
   '/kaderisasi-app.js?v=2026-12-05.2',
-  '/kaderisasi-kader.js?v=2026-12-05.2',
+  '/kaderisasi-kader.js?v=2026-12-07.1',
   '/kaderisasi-riwayat.js?v=2026-12-05.2',
   '/kaderisasi-program.js?v=2026-12-05.2',
   '/kaderisasi-ringkasan.js?v=2026-12-05.2',
   '/kaderisasi-peta.js?v=2026-12-05.2',
-  '/kaderisasi-organisasi.js?v=2026-12-05.2',
+  '/kaderisasi-organisasi.js?v=2026-12-07.1',
   '/kaderisasi-impor.js?v=2026-12-05.2',
   '/kaderisasi-laporan.js?v=2026-12-05.2',
   '/kaderisasi-superadmin.js?v=2026-12-05.2',
@@ -77,6 +77,9 @@ const APP_SHELL = [
   '/vendor/d3/d3.min.js',
   '/vendor/leaflet/leaflet.css',
   '/vendor/leaflet/leaflet.js',
+  '/vendor/leaflet/leaflet.markercluster.js',
+  '/vendor/leaflet/MarkerCluster.css',
+  '/vendor/leaflet/MarkerCluster.Default.css',
   '/vendor/hls/hls.min.js',
   '/acara.js',
   '/feed.js',

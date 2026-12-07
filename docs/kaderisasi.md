@@ -10,7 +10,7 @@ akun baru yang menduplikasi sistem lama.
 
 | Bagian | Berkas |
 | --- | --- |
-| Halaman | `/kaderisasi` dan `/app/kaderisasi` → `kaderisasi.html` |
+| Halaman | `/` (subdomain kaderisasi) dan `/kaderisasi`, `/app/kaderisasi` → `kaderisasi.html` |
 | Backend | `api/kaderisasi.js` (satu-satunya pintu data) |
 | Migrasi | `supabase/migrations/0014_kaderisasi.sql`, `supabase/migrations/0015_kaderisasi_organisasi_lokasi.sql` |
 | Provisi akun | `scripts/buat-akun-kaderisasi.mjs` |
@@ -23,6 +23,43 @@ akun baru yang menduplikasi sistem lama.
 Rute, `maxDuration`, dan header `no-store` diatur di `vercel.json`. Berkas
 dashboard terdaftar di cache service worker (`sw.js`) supaya pembaruan tidak
 tertahan cache lama.
+
+### 1.1 Alamat resmi dan migrasi subdomain
+
+| Alamat | Status | Perilaku |
+| --- | --- | --- |
+| `https://kaderisasi.pbpii.or.id/` | **Utama** | Rewrite host-scoped ke `kaderisasi.html` |
+| `https://kaderisasi.pbpii.or.id/kaderisasi` | Kanonis | Redirect 307 ke `/` (query dipertahankan) |
+| `https://kaderisasi.pbpii.or.id/app/kaderisasi` | Kanonis | Redirect 307 ke `/` |
+| `https://pbpii.or.id/kaderisasi` | Lama | Tetap berfungsi sampai DNS + domain Vercel aktif; setelah itu diarahkan ke subdomain (fase 2) |
+
+- Modul ini **bukan aplikasi terpisah**: satu project Vercel `pbpii-new`
+  melayani `pbpii.or.id`, `www`, `sso`, dan `kaderisasi` (subdomain). Tidak ada
+  project/deploy baru dan tidak ada perubahan skema database.
+- `vercel.json` memakai `has: [{ type: "host", value: "kaderisasi\\.pbpii\\.or\\.id" }]`
+  pada rewrite akar dan header, sehingga domain utama tidak terpengaruh.
+- Subdomain mengirim `X-Robots-Tag: noindex, nofollow` dan `Cache-Control:
+  no-store` pada halaman akar agar dashboard privat tidak diindeks/cache.
+- Cookie sesi (`pbpii_kaderisasi_token`, `__Host-csrf`) bersifat host-only dan
+  `SameSite=Strict`. Karena UI/API selalu satu origin, tidak ada perubahan
+  cookie lintas domain. Login di domain lama **tidak** otomatis pindah ke
+  subdomain (sesi terpisah per host); pengguna cukup masuk sekali di alamat
+  baru.
+- Pemeriksaan `Origin` di `api/kaderisasi.js` dan `api/pii.js` membandingkan
+  origin dengan header host permintaan (bukan daftar domain tetap), jadi
+  subdomain langsung diterima tanpa allowlist tambahan.
+- Tautan undangan dibentuk dari host aktif (`tautanUndangan()` di
+  `kaderisasi-organisasi.js`): di subdomain menjadi
+  `https://kaderisasi.pbpii.or.id/?undangan=…`, di domain lama tetap
+  `/kaderisasi?undangan=…`.
+
+**Langkah manual (di luar repo):** tambahkan `kaderisasi` CNAME di cPanel
+mengarah ke `cname.vercel-dns.com` (TTL 300), lalu tambahkan domain
+`kaderisasi.pbpii.or.id` ke project Vercel `pbpii-new`. Setelah keduanya aktif
+dan diuji, barulah redirect domain lama (`/kaderisasi` → subdomain) diaktifkan
+pada deploy berikutnya. HSTS sudah `includeSubDomains`, jadi subdomain wajib
+HTTPS (Vercel menyediakan sertifikat otomatis).
+
 
 ## 2. Arsitektur data
 
@@ -166,7 +203,10 @@ Audit organisasi/kaderisasi menulis ke `audit_log` lama (`0011`); tidak ada tabe
 - Sesi/akun: `masuk`, `keluar`, `aku`, `gantiSandi`.
 - Ringkasan & peta (agregat): `ringkasan`, `peta`.
 - Kader: `kaderList`, `kaderDetail`, `kaderSimpan`, `kaderArsip`,
-  `kaderJejak`.
+  `kaderJejak`. `kaderSimpan` menerima `riwayat[]` opsional (maks 20 baris)
+  untuk menyimpan Riwayat TTK langsung dari formulir Tambah Kader; seluruh
+  baris divalidasi sebelum baris kader dibuat, dan baris kader di-rollback bila
+  profil/riwayat gagal ditulis.
 - Riwayat/lembaga: `riwayatList`, `riwayatSimpan`, `riwayatHapus`,
   `lembagaList`, `lembagaSimpan`, `lembagaHapus`.
 - Program/pendaftar: `programList`, `pendaftarList`, `pendaftarStatus`,
@@ -248,7 +288,7 @@ Data organisasi disimpan di `kaderisasi_organisasi` dengan kolom `tingkat` (PB/P
 2. Isi: email, nama, organisasi target (harus anak dari organisasi pengundang), role target.
 3. Sistem buat record `kaderisasi_undangan` dengan `token` (hash disimpan, token asli dikembalikan untuk testing; produksi kirim via email).
 4. Token berlaku 7 hari, sekali pakai, status `menunggu`.
-5. **Penerima** membuka `https://pbpii.or.id/kaderisasi?undangan=<token>` → sistem memverifikasi token hash dan menampilkan organisasi/peran.
+5. **Penerima** membuka `https://kaderisasi.pbpii.or.id/?undangan=<token>` (atau tautan domain lama `/kaderisasi?undangan=<token>` sebelum migrasi) → sistem memverifikasi token hash dan menampilkan organisasi/peran.
 6. Jika email belum punya akun → penerima membuat kata sandi sendiri (minimal 10 karakter, huruf dan angka); akun dibuat dengan `role: BIDANG_KADERISASI` dan langsung aktif.
 7. Jika email sudah punya akun → kata sandi lama tetap berlaku; undangan hanya menambah penugasan.
 8. Buat/perbarui penugasan di `kaderisasi_pengguna` dengan `organisasi_id`, `role`, `ditugaskan_oleh`.

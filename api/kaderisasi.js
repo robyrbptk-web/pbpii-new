@@ -1031,6 +1031,18 @@ const AKSI = {
     if (email && !emailSah(email)) throw new Galat('Format email tidak valid.');
     const profil = validasiProfil(profilDari(body));
 
+    // Riwayat TTK yang diisi langsung pada formulir tambah kader. Divalidasi
+    // lebih dulu supaya tidak ada baris kader yang tercipta bila datanya salah.
+    const dataRiwayat = [];
+    if (body.riwayat != null) {
+      if (!Array.isArray(body.riwayat)) throw new Galat('Riwayat TTK tidak valid.');
+      if (body.riwayat.length > 20) throw new Galat('Riwayat TTK maksimal 20 baris sekali simpan.');
+      body.riwayat.forEach((entri) => {
+        if (!entri || typeof entri !== 'object') throw new Galat('Riwayat TTK tidak valid.');
+        dataRiwayat.push(riwayatDari(entri));
+      });
+    }
+
     // Foto profil sudah ada di profil.foto (data URL atau URL https) dari validasiProfil.
     // Tidak perlu memproses body.foto_file karena frontend sudah mengonversi ke data URL
     // dan menyimpannya di hidden input "foto" (→ profil.foto).
@@ -1072,21 +1084,36 @@ const AKSI = {
       });
     }
 
-    await sb('kader_profil?on_conflict=kader_id', {
-      metode: 'POST',
-      prefer: 'resolution=merge-duplicates,return=minimal',
-      badan: { kader_id: id, ...profil, diubah_pada: new Date().toISOString(), diubah_oleh: ctx.subject }
-    }).catch(async (err) => {
-      // Tanpa transaksi: bila profil gagal setelah baris kader dibuat, hapus
-      // baris kader baru supaya tidak tertinggal data yatim (tanpa profil).
+    try {
+      await sb('kader_profil?on_conflict=kader_id', {
+        metode: 'POST',
+        prefer: 'resolution=merge-duplicates,return=minimal',
+        badan: { kader_id: id, ...profil, diubah_pada: new Date().toISOString(), diubah_oleh: ctx.subject }
+      });
+      if (dataRiwayat.length) {
+        await sb('kader_riwayat', {
+          metode: 'POST',
+          prefer: 'return=minimal',
+          badan: dataRiwayat.map((r) => ({
+            id: 'rt-' + randomUUID().replace(/-/g, ''),
+            kader_id: id,
+            ...r,
+            diubah_oleh: ctx.subject
+          }))
+        });
+      }
+    } catch (err) {
+      // Tanpa transaksi: bila profil/riwayat gagal setelah baris kader dibuat,
+      // hapus baris kader baru supaya tidak tertinggal data yatim.
       if (baru) {
         await sb(`kader?id=eq.${encodeURIComponent(id)}`, { metode: 'DELETE', prefer: 'return=minimal' }).catch(() => {});
       }
       throw err;
-    });
+    }
 
-    await catatAudit(ctx, baru ? 'kaderisasi.kaderBaru' : 'kaderisasi.kaderUbah', id, 'ok', nama);
-    return { id, baru };
+    await catatAudit(ctx, baru ? 'kaderisasi.kaderBaru' : 'kaderisasi.kaderUbah', id, 'ok',
+      dataRiwayat.length ? `${nama} (+${dataRiwayat.length} TTK)` : nama);
+    return { id, baru, riwayat: dataRiwayat.length };
   },
 
   async kaderArsip(req, body) {
