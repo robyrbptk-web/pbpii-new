@@ -3,7 +3,7 @@
  * network; this worker only keeps the shell so the installed app opens
  * instantly and survives a lost connection.
  */
-const CACHE_NAME = 'pbpii-shell-v121';
+const CACHE_NAME = 'pbpii-shell-v122';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -80,6 +80,7 @@ const APP_SHELL = [
   '/vendor/leaflet/leaflet.markercluster.js',
   '/vendor/leaflet/MarkerCluster.css',
   '/vendor/leaflet/MarkerCluster.Default.css',
+  '/vendor/leaflet/leaflet.heat.js',
   '/vendor/hls/hls.min.js',
   '/acara.js',
   '/feed.js',

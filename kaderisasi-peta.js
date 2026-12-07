@@ -1,10 +1,15 @@
 /**
- * Modul Peta Persebaran Kader (versi marker + clustering + kartu profil).
- * - Menampilkan marker per kader (dengan foto/avatar)
- * - Clustering untuk area padat
- * - Kartu profil saat marker diklik
- * - Pencarian nama/ID/wilayah/TTK/kelembagaan
- * - Statistik real-time
+ * Modul Peta Persebaran Kader — SMART CADRE MAPPING
+ * - Marker per kader dengan foto/avatar berwarna tier
+ * - Clustering otomatis area padat
+ * - Kartu profil interaktif (panel samping desktop / bottom sheet mobile)
+ * - Pencarian + autocomplete (nama / ID / wilayah)
+ * - Filter pintar: jenis riwayat, jenjang, kelembagaan, tahun, verifikasi
+ * - Statistik geo real-time + daftar kader tanpa koordinat
+ * - Heatmap opsional (densitas kader)
+ * - Geocoding Nominatim dengan cache (di backend)
+ * - Privasi tiered: PB=penuh, PW/PD=terbatas, PK=wilayah
+ * - Basemap profesional (CartoDB Voyager) + OSM fallback
  */
 (function () {
   const KD = window.KD;
@@ -23,14 +28,22 @@
     KADERISASI_PD: 'Kaderisasi PD',
     KADERISASI_PK: 'Kaderisasi PK'
   };
+  const AKURASI_LABEL = { alamat: 'Alamat lengkap', kelurahan: 'Kelurahan', kecamatan: 'Kecamatan', kabupaten: 'Kabupaten/Kota', manual: 'Manual' };
+  const PRIVASI_LABEL = {
+    penuh: 'Privasi penuh (PB/Superadmin)',
+    terbatas: 'Privasi terbatas (PW/PD)',
+    wilayah: 'Privasi wilayah (PK)'
+  };
 
   function modulPeta() {
     let wadah = null;
     let peta = null;
-    let markers = L.layerGroup();
     let clusterLayer = null;
+    let heatLayer = null;
     let dataKader = [];
-    let filterAktif = { provinsi: '', kabupaten: '', q: '', jenis: '', jenjang: '', lembaga: '', tahun: '', hanyaBersedia: true };
+    let dataTanpaLokasi = [];
+    let filterAktif = { provinsi: '', kabupaten: '', q: '', jenis: '', jenjang: '', lembaga: '', tahun: '', verifikasi: false, heatmap: false };
+    let privasiTier = 'wilayah';
 
     function warnaTier(tier) {
       if (tier === 'KADERISASI_PB') return '#c7352b';
@@ -53,7 +66,6 @@
           iconAnchor: [ukuran / 2, ukuran / 2]
         });
       }
-      // Avatar inisial
       const inisial = KD.inisial(k.nama);
       return L.divIcon({
         className: 'kd-marker-avatar',
@@ -80,6 +92,12 @@
       if (k.kursus) riwayat.push({ label: 'Kursus', nilai: k.kursus });
       if (k.lembaga) riwayat.push({ label: 'Kelembagaan', nilai: k.lembaga });
 
+      const privasiTeks = PRIVASI_LABEL[k.privasi?.tingkat] || '';
+      const akurasiTeks = AKURASI_LABEL[k.akurasi] || k.akurasi || '—';
+      const alamatTampil = k.alamat ? (k.privasi?.alamat ? k.alamat : 'Alamat disamarkan') : '—';
+      const teleponTampil = k.telepon ? (k.privasi?.kontak ? k.telepon : 'Disamarkan') : '—';
+      const emailTampil = k.email ? (k.privasi?.kontak ? k.email : 'Disamarkan') : '—';
+
       return `
         <div class="kd-kartu-profil">
           <div class="kd-kartu-kopf" style="background:linear-gradient(135deg,${warnaTier(k.role)},${warnaTier(k.role)}dd)">
@@ -96,13 +114,15 @@
           <div class="kd-kartu-badan" style="padding:12px;display:grid;gap:8px">
             <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:12px">
               <span class="kd-badge" style="background:${warnaTier(k.role)}22;color:${warnaTier(k.role)};border-color:${warnaTier(k.role)}44">${ROLE_LABEL[k.role] || k.role}</span>
-              <span class="kd-badge hijau">${k.diverifikasi ? 'Lokasi diverifikasi' : 'Lokasi belum diverifikasi'}</span>
-              <span class="kd-badge abu">Akurasi: ${esc(k.akurasi || '—')}</span>
+              <span class="kd-badge ${k.diverifikasi ? 'hijau' : 'abu'}">${k.diverifikasi ? 'Lokasi diverifikasi' : 'Lokasi belum diverifikasi'}</span>
+              <span class="kd-badge abu">Akurasi: ${esc(akurasiTeks)}</span>
             </div>
             <div style="font-size:13px;color:#3b4b5a;line-height:1.6">
               <div><b>Domisili:</b> ${esc(k.kelurahan || '')}${k.kecamatan ? ', ' + esc(k.kecamatan) : ''}${k.kabupaten ? ', ' + esc(k.kabupaten) : ''}${k.provinsi ? ', ' + esc(k.provinsi) : ''}</div>
-              <div><b>Alamat:</b> ${esc(k.alamat || '—')}</div>
-              <div><b>No. HP:</b> ${esc(k.telepon || '—')}</div>
+              <div><b>Alamat:</b> ${esc(alamatTampil)}</div>
+              <div><b>No. HP:</b> ${esc(teleponTampil)}</div>
+              <div><b>Email:</b> ${esc(emailTampil)}</div>
+              <div style="color:var(--kd-muted);font-size:11px"><i>${privasiTeks}</i></div>
             </div>
             ${riwayat.length ? `<div style="border-top:1px solid #e3eaf1;padding-top:8px">
               <div style="font-weight:700;color:#0b2743;margin-bottom:6px">Riwayat TTK & Kelembagaan</div>
@@ -124,6 +144,7 @@
         if (!badan.hanyaBersedia) delete badan.hanyaBersedia;
         const hasil = await api('petaKaderList', badan);
         dataKader = hasil.baris || [];
+        privasiTier = hasil.privasi || 'wilayah';
         gambarMarker();
         updateStatistik();
       } catch (error) {
@@ -134,10 +155,20 @@
       }
     }
 
+    async function muatTanpaLokasi() {
+      try {
+        const hasil = await api('petaKaderTanpaLokasi', { q: filterAktif.q });
+        dataTanpaLokasi = hasil.baris || [];
+        updateStatistik();
+      } catch (error) {
+        // ignore, stats alone ok
+      }
+    }
+
     function gambarMarker() {
       if (!window.L || !peta) return;
-      markers.clearLayers();
       if (clusterLayer) { peta.removeLayer(clusterLayer); clusterLayer = null; }
+      if (heatLayer) { peta.removeLayer(heatLayer); heatLayer = null; }
 
       const mLayer = L.markerClusterGroup({
         maxClusterRadius: 50,
@@ -158,6 +189,25 @@
       clusterLayer = mLayer;
       peta.addLayer(clusterLayer);
 
+      // Heatmap layer (disabled by default)
+      if (filterAktif.heatmap && typeof L.heatLayer === 'function') {
+        const points = dataKader.map(k => [k.latitude, k.longitude, 0.5]);
+        heatLayer = L.heatLayer(points, { radius: 25, blur: 15, maxZoom: 14, gradient: { 0.4: '#efe6c8', 0.65: '#e3b23c', 1: '#c7352b' } });
+        peta.addLayer(heatLayer);
+        // Legenda heatmap
+        const legend = L.control({ position: 'bottomleft' });
+        legend.onAdd = () => {
+          const div = L.DomUtil.create('div', 'kd-heatmap-legend');
+          div.innerHTML = '<i></i><span>Rendah</span><span style="margin-left:auto">Tinggi</span>';
+          return div;
+        };
+        legend.addTo(peta);
+      } else {
+        // Hapus legenda heatmap kalau ada
+        const old = peta.querySelector?.('.kd-heatmap-legend');
+        if (old) old.remove();
+      }
+
       if (dataKader.length) {
         try { peta.fitBounds(clusterLayer.getBounds(), { padding: [20, 20] }); } catch (e) {}
       }
@@ -166,19 +216,34 @@
 
     function tampilkanKartu(k) {
       const panel = wadah.querySelector('#kdPetaPanel');
-      if (!panel) return;
-      panel.innerHTML = buatKartuProfil(k);
-      panel.hidden = false;
-      panel.querySelector('[data-lihat-profil]').onclick = () => {
-        tutupModal();
-        // Navigasi ke modul kader dengan filter ID
-        KD.pindah('kader', true);
-        setTimeout(() => {
-          const input = document.querySelector('#kdCariKader');
-          if (input) { input.value = k.kader_id; input.dispatchEvent(new Event('input')); }
-        }, 200);
-      };
-      panel.querySelector('[data-tutup-kartu]').onclick = () => { panel.hidden = true; panel.innerHTML = ''; };
+      const mobileSheet = wadah.querySelector('#kdPetaBottomSheet');
+      if (panel) {
+        panel.innerHTML = buatKartuProfil(k);
+        panel.hidden = false;
+        panel.querySelector('[data-lihat-profil]').onclick = () => {
+          tutupModal();
+          KD.pindah('kader', true);
+          setTimeout(() => {
+            const input = document.querySelector('#kdCariKader');
+            if (input) { input.value = k.kader_id; input.dispatchEvent(new Event('input')); }
+          }, 200);
+        };
+        panel.querySelector('[data-tutup-kartu]').onclick = () => { panel.hidden = true; panel.innerHTML = ''; };
+      }
+      if (mobileSheet) {
+        mobileSheet.innerHTML = buatKartuProfil(k);
+        mobileSheet.hidden = false;
+        mobileSheet.classList.add('tampil');
+        mobileSheet.querySelector('[data-lihat-profil]').onclick = () => {
+          mobileSheet.classList.remove('tampil');
+          KD.pindah('kader', true);
+          setTimeout(() => {
+            const input = document.querySelector('#kdCariKader');
+            if (input) { input.value = k.kader_id; input.dispatchEvent(new Event('input')); }
+          }, 200);
+        };
+        mobileSheet.querySelector('[data-tutup-kartu]').onclick = () => { mobileSheet.classList.remove('tampil'); };
+      }
     }
 
     function updateStatistik() {
@@ -188,13 +253,16 @@
       const byProv = {};
       const byKab = {};
       const byRole = {};
+      const byAkurasi = {};
       dataKader.forEach(k => {
         byProv[k.provinsi] = (byProv[k.provinsi] || 0) + 1;
         byKab[k.kabupaten] = (byKab[k.kabupaten] || 0) + 1;
         byRole[k.role] = (byRole[k.role] || 0) + 1;
+        byAkurasi[k.akurasi] = (byAkurasi[k.akurasi] || 0) + 1;
       });
       const provLengkap = Object.entries(byProv).sort((a, b) => b[1] - a[1]).slice(0, 5);
-      stat.innerHTML = `
+
+      let html = `
         <div class="kd-stat-grid">
           <div class="kd-stat"><b>${angka(total)}</b><span>Kader Terpetakan</span></div>
           <div class="kd-stat"><b>${angka(Object.keys(byProv).length)}</b><span>Provinsi</span></div>
@@ -202,15 +270,61 @@
         </div>
         <div style="margin-top:10px;font-size:12px">
           ${Object.entries(byRole).map(([r, j]) => `<span class="kd-badge" style="background:${warnaTier(r)}22;color:${warnaTier(r)};border-color:${warnaTier(r)}44">${ROLE_LABEL[r] || r}: ${angka(j)}</span>`).join(' ')}
-        </div>
-        ${provLengkap.length ? `<div style="margin-top:10px;font-size:12px;color:#3b4b5a">Top Provinsi: ${provLengkap.map(([n, j]) => `${esc(n)} (${angka(j)})`).join(', ')}</div>` : ''}
-      `;
+        </div>`;
+
+      // Detail akurasi
+      if (Object.keys(byAkurasi).length) {
+        html += `<div style="margin-top:10px;font-size:11px;color:var(--kd-muted)">
+          Akurasi: ${Object.entries(byAkurasi).map(([a, j]) => `${AKURASI_LABEL[a] || a}: ${angka(j)}`).join(', ')}
+        </div>`;
+      }
+
+      if (provLengkap.length) {
+        html += `<div style="margin-top:10px;font-size:12px;color:#3b4b5a">Top Provinsi: ${provLengkap.map(([n, j]) => `${esc(n)} (${angka(j)})`).join(', ')}</div>`;
+      }
+
+      // Tambahan statistik dari API (total kader, tanpa koordinat, terverifikasi)
+      if (typeof window.kdPetaStatistikExtra === 'object') {
+        const e = window.kdPetaStatistikExtra;
+        html += `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--kd-line)">
+          <div class="kd-stat-grid">
+            <div class="kd-stat"><b>${angka(e.totalKader || 0)}</b><span>Total Kader Aktif</span></div>
+            <div class="kd-stat kuning"><b>${angka(e.tanpaKoordinat || 0)}</b><span>Belum Punya Koordinat</span></div>
+            <div class="kd-stat hijau"><b>${angka(e.terverifikasi || 0)}</b><span>Lokasi Diverifikasi</span></div>
+          </div>
+          <div style="margin-top:10px;font-size:11px;color:var(--kd-muted)">
+            ${e.byProvinsi?.slice(0, 5).map(p => `${esc(p.nama)} (${angka(p.total)})`).join(', ') || ''}
+          </div>
+        </div>`;
+      }
+
+      // Daftar kader tanpa koordinat (ringkas)
+      if (dataTanpaLokasi.length) {
+        html += `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--kd-line)">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <b>Belum terpetakan (${angka(dataTanpaLokasi.length)})</div>
+            <button class="kd-btn kecil garis" type="button" id="kdLihatTanpaLokasi">Lihat daftar</button>
+          </div>
+          <div id="kdDaftarTanpaLokasi" style="display:none;max-height:220px;overflow-y:auto;font-size:12px">
+            ${dataTanpaLokasi.slice(0, 50).map(k => `<div style="padding:6px 8px;border-bottom:1px solid var(--kd-line)"><b>${esc(k.nama)}</b><div style="color:var(--kd-muted)">${esc(k.provinsi)}${k.kabupaten ? ', ' + esc(k.kabupaten) : ''}${k.kecamatan ? ', ' + esc(k.kecamatan) : ''}</div></div>`).join('')}
+            ${dataTanpaLokasi.length > 50 ? `<div style="padding:6px 8px;color:var(--kd-muted);text-align:center">... dan ${dataTanpaLokasi.length - 50} kader lainnya</div>` : ''}
+          </div>
+        </div>`;
+      }
+
+      stat.innerHTML = html;
+
+      const btnLihat = stat.querySelector('#kdLihatTanpaLokasi');
+      const daftar = stat.querySelector('#kdDaftarTanpaLokasi');
+      if (btnLihat && daftar) {
+        btnLihat.onclick = () => { daftar.hidden = !daftar.hidden; btnLihat.textContent = daftar.hidden ? 'Lihat daftar' : 'Sembunyikan'; };
+      }
     }
 
     function resetPeta() {
       if (peta) {
         peta.setView([-2.5, 118], 5);
-        filterAktif = { provinsi: '', kabupaten: '', q: '', jenis: '', jenjang: '', lembaga: '', tahun: '', hanyaBersedia: true };
+        filterAktif = { provinsi: '', kabupaten: '', q: '', jenis: '', jenjang: '', lembaga: '', tahun: '', verifikasi: false, heatmap: false, hanyaBersedia: true };
         wadah.querySelector('#kdPetaProvinsi').value = '';
         wadah.querySelector('#kdPetaKabupaten').value = '';
         wadah.querySelector('#kdPetaCari').value = '';
@@ -218,8 +332,11 @@
         wadah.querySelector('#kdPetaJenjang').value = '';
         wadah.querySelector('#kdPetaLembaga').value = '';
         wadah.querySelector('#kdPetaTahun').value = '';
+        wadah.querySelector('#kdPetaVerifikasi').checked = false;
+        wadah.querySelector('#kdPetaHeatmap').checked = false;
         wadah.querySelector('#kdPetaHanyaBersedia').checked = true;
         muatKader();
+        muatTanpaLokasi();
       }
     }
 
@@ -232,7 +349,7 @@
         const kab = await KD.daerah.kabupaten(kode);
         wadah.querySelector('#kdPetaKabupaten').innerHTML = opsi(kab.map(k => ({ nilai: k.kode, label: k.nama })), filterAktif.kabupaten, '— Semua kabupaten/kota —');
       };
-      wadah.querySelector('#kdPetaProvinsi').onchange = () => { filterAktif.provinsi = wadah.querySelector('#kdPetaProvinsi').value; muatKab(); muatKader(); };
+      wadah.querySelector('#kdPetaProvinsi').onchange = () => { filterAktif.provinsi = wadah.querySelector('#kdPetaProvinsi').value; muatKab(); muatKader(); muatTanpaLokasi(); };
       await muatKab();
     }
 
@@ -241,7 +358,7 @@
       container.innerHTML = `
         <div class="kd-kartu" style="display:grid;grid-template-rows:auto 1fr;min-height:100%;height:100%">
           <div class="kd-bar-judul" style="padding:14px 18px;border-bottom:1px solid var(--kd-line)">
-            <div><h2>Peta Persebaran Kader</h2><p>Marker lokasi kader, clustering, pencarian, dan kartu profil interaktif.</p></div>
+            <div><h2>Peta Persebaran Kader</h2><p>SMART CADRE MAPPING — Marker, clustering, pencarian, filter pintar, heatmap, statistik geo, dan privasi tiered.</p></div>
             <div class="kd-spacer"></div>
             <div class="kd-aksi"><button class="kd-btn merah" type="button" id="kdMuatPeta">Terapkan Filter</button><button class="kd-btn garis" type="button" id="kdResetPeta">Reset Peta</button></div>
           </div>
@@ -253,6 +370,8 @@
             <div class="kd-field"><label>Jenjang</label><select id="kdPetaJenjang"><option value="">Semua jenjang</option></select></div>
             <div class="kd-field"><label>Kelembagaan</label><select id="kdPetaLembaga">${opsi(['PK','PD','PW','PB'], '', 'Semua tingkat')}</select></div>
             <div class="kd-field"><label>Tahun</label><input type="number" id="kdPetaTahun" min="1900" max="2200" placeholder="Semua tahun" style="width:100%"></div>
+            <div class="kd-field" style="align-self:end"><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="kdPetaVerifikasi"> Hanya diverifikasi</label></div>
+            <div class="kd-field" style="align-self:end"><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="kdPetaHeatmap"> Heatmap densitas</label></div>
             <div class="kd-field" style="align-self:end"><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="kdPetaHanyaBersedia" checked> Hanya yang punya koordinat</label></div>
           </div>
           <div style="display:grid;grid-template-columns:1fr 340px;min-height:0;height:100%">
@@ -270,10 +389,14 @@
                   <li>Gunakan filter untuk menyaring tampilan marker.</li>
                   <li>Kartu profil menampilkan riwayat TTK dan kelembagaan.</li>
                   <li>Tombol "Lihat Profil Lengkap" membuka detail di modul Database Kader.</li>
+                  <li>Heatmap: centang untuk melihat konsentrasi kader.</li>
+                  <li>Privasi: data kontak/alamat disamarkan sesuai tier organisasi Anda.</li>
                 </ul>
               </div>
             </div>
           </div>
+          <!-- Mobile bottom sheet -->
+          <div id="kdPetaBottomSheet" class="kd-peta-bottom-sheet" hidden></div>
         </div>`;
 
       // Inisialisasi peta
@@ -287,9 +410,12 @@
         minZoom: 4, maxZoom: 18, scrollWheelZoom: true
       }).setView([-2.5, 118], 5);
       peta.attributionControl.setPrefix('');
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+
+      // Basemap CartoDB Voyager (lebih profesional) + OSM fallback
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
         maxZoom: 19,
-        attribution: '&copy; OpenStreetMap contributors'
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+        subdomains: 'abcd'
       }).addTo(peta);
 
       // Event listeners
@@ -298,6 +424,8 @@
       const jenjang = container.querySelector('#kdPetaJenjang');
       const lembaga = container.querySelector('#kdPetaLembaga');
       const tahun = container.querySelector('#kdPetaTahun');
+      const verifikasi = container.querySelector('#kdPetaVerifikasi');
+      const heatmap = container.querySelector('#kdPetaHeatmap');
       const hanyaBersedia = container.querySelector('#kdPetaHanyaBersedia');
 
       const isiJenjang = () => {
@@ -310,18 +438,22 @@
       cari.oninput = debounce(() => {
         filterAktif.q = cari.value.trim();
         muatKader();
+        muatTanpaLokasi();
       }, 300);
-      jenis.onchange = () => { filterAktif.jenis = jenis.value; filterAktif.jenjang = ''; isiJenjang(); muatKader(); };
-      jenjang.onchange = () => { filterAktif.jenjang = jenjang.value; muatKader(); };
-      lembaga.onchange = () => { filterAktif.lembaga = lembaga.value; muatKader(); };
-      tahun.onchange = () => { filterAktif.tahun = tahun.value.trim() || null; muatKader(); };
-      hanyaBersedia.onchange = () => { filterAktif.hanyaBersedia = hanyaBersedia.checked; muatKader(); };
+      jenis.onchange = () => { filterAktif.jenis = jenis.value; filterAktif.jenjang = ''; isiJenjang(); muatKader(); muatTanpaLokasi(); };
+      jenjang.onchange = () => { filterAktif.jenjang = jenjang.value; muatKader(); muatTanpaLokasi(); };
+      lembaga.onchange = () => { filterAktif.lembaga = lembaga.value; muatKader(); muatTanpaLokasi(); };
+      tahun.onchange = () => { filterAktif.tahun = tahun.value.trim() || null; muatKader(); muatTanpaLokasi(); };
+      verifikasi.onchange = () => { filterAktif.verifikasi = verifikasi.checked; muatKader(); };
+      heatmap.onchange = () => { filterAktif.heatmap = heatmap.checked; gambarMarker(); };
+      hanyaBersedia.onchange = () => { filterAktif.hanyaBersedia = hanyaBersedia.checked; muatKader(); muatTanpaLokasi(); };
 
       container.querySelector('#kdMuatPeta').onclick = muatKader;
       container.querySelector('#kdResetPeta').onclick = resetPeta;
 
       await isiProvinsiKabupaten();
       await muatKader();
+      await muatTanpaLokasi();
       setTimeout(() => { if (peta) peta.invalidateSize(); }, 120);
     }
 

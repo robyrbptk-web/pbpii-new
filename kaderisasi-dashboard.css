@@ -656,6 +656,55 @@ table.kd-tabel tbody tr:last-child td { border-bottom: 0; }
 .kd-kartu-badan { flex: 1; overflow-y: auto; }
 .kd-avatar-besar { flex: 0 0 60px; }
 
+/* Heatmap legend */
+.kd-heatmap-legend {
+  position: absolute;
+  left: 14px; bottom: 14px;
+  z-index: 500;
+  background: rgb(255 255 255 / 94%);
+  border: 1px solid var(--kd-line);
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 10.5px;
+  color: var(--kd-muted);
+  box-shadow: 0 6px 18px rgb(11 39 67 / 12%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kd-heatmap-legend i { width: 96px; height: 8px; border-radius: 99px; background: linear-gradient(90deg, #efe6c8, #e3b23c, #c7352b); display: block; }
+
+/* Mobile bottom sheet */
+.kd-peta-bottom-sheet {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 1500;
+  background: #fff;
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -14px 46px rgb(3 18 36 / 30%);
+  border: 1px solid var(--kd-line);
+  border-bottom: none;
+  max-height: 75vh;
+  display: flex;
+  flex-direction: column;
+  transform: translateY(100%);
+  transition: transform .28s var(--kd-ease);
+  pointer-events: none;
+}
+.kd-peta-bottom-sheet.tampil {
+  transform: translateY(0);
+  pointer-events: auto;
+}
+.kd-peta-bottom-sheet::before {
+  content: '';
+  width: 36px; height: 4px;
+  margin: 10px auto 6px;
+  background: var(--kd-muted);
+  border-radius: 2px;
+}
+.kd-peta-bottom-sheet .kd-kartu-profil { height: auto; max-height: 70vh; }
+.kd-peta-bottom-sheet .kd-kartu-badan { max-height: 60vh; }
+
 /* Stat grid */
 .kd-stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 8px; }
 .kd-stat { text-align: center; padding: 10px; background: var(--kd-soft); border-radius: 10px; border: 1px solid var(--kd-line); }
