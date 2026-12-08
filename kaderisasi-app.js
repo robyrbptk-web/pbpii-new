@@ -223,6 +223,7 @@
   function tutupSide() {
     el('kdSide').classList.remove('terbuka');
     el('kdTirai').classList.remove('tampil');
+    document.body.classList.remove('kd-laci');
   }
 
   function pindah(route, tanpaHash) {
@@ -449,10 +450,15 @@
     el('kdKeluar').addEventListener('click', keluar);
     el('kdModalTutup').addEventListener('click', tutupModal);
     el('kdModal').addEventListener('click', (e) => { if (e.target === el('kdModal')) tutupModal(); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !el('kdModal').hidden) tutupModal(); });
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (!el('kdModal').hidden) tutupModal();
+      else if (el('kdSide').classList.contains('terbuka')) tutupSide();
+    });
     el('kdToggleSide').addEventListener('click', () => {
       el('kdSide').classList.add('terbuka');
       el('kdTirai').classList.add('tampil');
+      document.body.classList.add('kd-laci');
     });
     el('kdTirai').addEventListener('click', tutupSide);
     window.addEventListener('hashchange', () => {

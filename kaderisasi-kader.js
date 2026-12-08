@@ -22,6 +22,10 @@
     terdaftar: 'Terdaftar', tidak_lulus: 'Tidak Lulus'
   };
   const JENIS_LABEL = { training: 'Training', talim: "Ta'lim", kursus: 'Kursus' };
+  const AKURASI_LABEL = {
+    alamat: 'Alamat lengkap', kelurahan: 'Kelurahan', kecamatan: 'Kecamatan',
+    kabupaten: 'Kabupaten/Kota', manual: 'Manual'
+  };
 
   const ui = KD.uiKader = {
     q: '', provinsi: '', kabupaten: '', arsip: false, halaman: 1, perHalaman: 25,
@@ -418,9 +422,17 @@
       <div id="kdDetailIsi"></div>`;
     KD.el('kdModalKaki').innerHTML = `
       <button class="kd-btn garis" type="button" data-tutup>Tutup</button>
+      <button class="kd-btn garis" type="button" data-lokasi>Atur Lokasi</button>
       <button class="kd-btn" type="button" data-ubah>Ubah Biodata</button>`;
     KD.el('kdModalKaki').style.display = '';
     KD.el('kdModalKaki').querySelector('[data-tutup]').onclick = tutupModal;
+    KD.el('kdModalKaki').querySelector('[data-lokasi]').onclick = () => {
+      if (KD.lokasi && typeof KD.lokasi.buka === 'function') {
+        KD.lokasi.buka(detail, { setelah: () => bukaDetail(detail.id) });
+      } else {
+        toast('Modul peta belum siap. Muat ulang halaman.', true);
+      }
+    };
     KD.el('kdModalKaki').querySelector('[data-ubah]').onclick = () => formKader(detail, () => bukaDetail(detail.id));
 
     const isi = KD.el('kdDetailIsi');
@@ -442,10 +454,34 @@
           ${barisDl('Tahun masuk PII', p.tahun_masuk_pii)}
           ${barisDl('Catatan', p.catatan)}
         </dl>
+        <div class="kd-lokasi-info" id="kdDetailLokasi" style="margin-top:12px">Lokasi peta: memuat…</div>
         <hr class="kd-pemisah">
         <div class="kd-aksi">
           <button class="kd-btn ${detail.aktif ? 'bahaya' : 'garis'} kecil" type="button" id="kdArsipKader">${detail.aktif ? 'Arsipkan Kader' : 'Pulihkan Kader'}</button>
         </div>`;
+        api('lokasiDetail', { kader_id: detail.id }).then((hasil) => {
+          const kotak = isi.querySelector('#kdDetailLokasi');
+          if (!kotak) return;
+          const lok = hasil && hasil.lokasi;
+          if (lok) {
+            kotak.innerHTML = `<span>📍 <b>${Number(lok.latitude).toFixed(5)}, ${Number(lok.longitude).toFixed(5)}</b> · ${esc(AKURASI_LABEL[lok.akurasi] || lok.akurasi || '')} · ${lok.diverifikasi ? 'terverifikasi' : 'belum diverifikasi'}</span>`;
+          } else {
+            kotak.innerHTML = '<span>📍 Lokasi peta belum diatur.</span>';
+          }
+          const tombol = document.createElement('button');
+          tombol.type = 'button';
+          tombol.className = 'kd-btn kecil garis';
+          tombol.textContent = lok ? 'Ubah Lokasi' : 'Atur Lokasi';
+          tombol.onclick = () => {
+            if (KD.lokasi && typeof KD.lokasi.buka === 'function') {
+              KD.lokasi.buka(detail, { setelah: () => bukaDetail(detail.id) });
+            }
+          };
+          kotak.appendChild(tombol);
+        }).catch(() => {
+          const kotak = isi.querySelector('#kdDetailLokasi');
+          if (kotak) kotak.textContent = 'Lokasi peta tidak dapat dimuat.';
+        });
         const arsip = isi.querySelector('#kdArsipKader');
         arsip.onclick = async () => {
           const ya = await konfirmasi({
