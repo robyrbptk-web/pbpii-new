@@ -668,30 +668,36 @@
     function tampilkanKartu(k) {
       const panel = wadah.querySelector('#kdPetaPanel');
       const mobileSheet = wadah.querySelector('#kdPetaBottomSheet');
-      const pasang = (kotak) => {
-        if (!kotak) return;
-        kotak.innerHTML = buatKartuProfil(k);
-        kotak.hidden = false;
-        if (kotak === mobileSheet) kotak.classList.add('tampil');
-        const profil = kotak.querySelector('[data-lihat-profil]');
-        if (profil) profil.onclick = () => {
-          tutupModal();
-          KD.pindah('kader', true);
-          setTimeout(() => {
-            const input = document.querySelector('#kdCariKader');
-            if (input) { input.value = k.kader_id; input.dispatchEvent(new Event('input')); }
-          }, 200);
-        };
-        const atur = kotak.querySelector('[data-atur-lokasi]');
-        if (atur) atur.onclick = () => bukaLokasi(k, { setelah: () => { if (kotak === mobileSheet) { mobileSheet.classList.remove('tampil'); } muatKader(); muatTanpaLokasi(); } });
-        const tutup = kotak.querySelector('[data-tutup-kartu]');
-        if (tutup) tutup.onclick = () => {
-          if (kotak === mobileSheet) { mobileSheet.classList.remove('tampil'); }
-          else { kotak.hidden = true; kotak.innerHTML = ''; }
-        };
+      // Di ponsel gunakan bottom sheet; di tablet/desktop gunakan panel samping
+      // agar peta tetap terlihat dan tidak tertutup lapisan penuh.
+      const pakaiSheet = window.matchMedia('(max-width: 760px)').matches;
+      const kotak = pakaiSheet ? mobileSheet : panel;
+      if (pakaiSheet && panel) { panel.hidden = true; panel.innerHTML = ''; }
+      if (!pakaiSheet && mobileSheet) {
+        mobileSheet.classList.remove('tampil');
+        mobileSheet.hidden = true;
+        mobileSheet.innerHTML = '';
+      }
+      if (!kotak) return;
+      kotak.innerHTML = buatKartuProfil(k);
+      kotak.hidden = false;
+      if (kotak === mobileSheet) kotak.classList.add('tampil');
+      const profil = kotak.querySelector('[data-lihat-profil]');
+      if (profil) profil.onclick = () => {
+        tutupModal();
+        KD.pindah('kader', true);
+        setTimeout(() => {
+          const input = document.querySelector('#kdCariKader');
+          if (input) { input.value = k.kader_id; input.dispatchEvent(new Event('input')); }
+        }, 200);
       };
-      pasang(panel);
-      pasang(mobileSheet);
+      const atur = kotak.querySelector('[data-atur-lokasi]');
+      if (atur) atur.onclick = () => bukaLokasi(k, { setelah: () => { if (kotak === mobileSheet) { mobileSheet.classList.remove('tampil'); } muatKader(); muatTanpaLokasi(); } });
+      const tutup = kotak.querySelector('[data-tutup-kartu]');
+      if (tutup) tutup.onclick = () => {
+        if (kotak === mobileSheet) { mobileSheet.classList.remove('tampil'); }
+        else { kotak.hidden = true; kotak.innerHTML = ''; }
+      };
     }
 
     function updateStatistik() {
