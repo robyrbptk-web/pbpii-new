@@ -945,9 +945,10 @@ table.kd-tabel tbody tr:last-child td { border-bottom: 0; }
   align-content: start;
   background: #f8fbfe;
 }
+/* Digeser ke kanan agar tidak menimpa kontrol zoom Leaflet di kiri atas. */
 .kd-peta-tools {
-  position: absolute; top: 12px; left: 12px; z-index: 520;
-  display: flex; gap: 6px; flex-wrap: wrap; max-width: calc(100% - 24px);
+  position: absolute; top: 12px; left: 56px; z-index: 520;
+  display: flex; gap: 6px; flex-wrap: wrap; max-width: calc(100% - 68px);
 }
 .kd-peta-tools .kd-btn {
   min-height: 38px; padding: 7px 12px; font-size: 12px;
@@ -1049,7 +1050,8 @@ table.kd-tabel tbody tr:last-child td { border-bottom: 0; }
 }
 
 /* --------------------------------------------------------------- responsif */
-@media (max-width: 1024px) {
+/* Sidebar tetap berdampingan pada layar 1024 px; drawer hanya di bawahnya. */
+@media (max-width: 1023.98px) {
   .kd-peta-layout { grid-template-columns: minmax(0, 1fr); }
   .kd-peta-layout .kd-sisi-peta { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
   .kd-peta-panel { position: static; width: 100%; height: 320px; margin-top: 12px; }
@@ -1155,15 +1157,18 @@ table.kd-tabel tbody tr:last-child td { border-bottom: 0; }
   .kd-peta-kepala { padding: 14px 14px 10px; }
   .kd-peta-kepala h2 { font-size: 16px; }
   .kd-peta-kepala p { display: none; }
-  .kd-peta-kepala .kd-aksi { margin-left: 0; width: 100%; }
-  .kd-peta-kepala .kd-aksi .kd-btn { flex: 1; }
+  .kd-peta-kepala .kd-aksi {
+    margin-left: 0; width: 100%;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  }
+  .kd-peta-kepala .kd-aksi .kd-btn { width: 100%; justify-content: center; }
   .kd-peta-filterbar { padding: 10px 14px; }
   .kd-peta-filtergrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
   .kd-peta-filtergrid .kd-field:first-child,
   .kd-peta-filtergrid .kd-field:nth-child(2),
   .kd-peta-filtergrid .kd-field:nth-child(3) { grid-column: 1 / -1; }
   .kd-peta-mapwrap { height: 56dvh; min-height: 340px; }
-  .kd-peta-tools { top: 8px; left: 8px; }
+  .kd-peta-tools { top: 8px; left: 52px; max-width: calc(100% - 60px); }
   .kd-peta-tools .kd-btn { min-height: 36px; padding: 6px 10px; font-size: 11px; }
   .kd-peta-badge { top: 8px; right: 8px; padding: 6px 9px; font-size: 10.5px; }
   .kd-peta-sisi { padding: 10px; gap: 10px; grid-template-columns: minmax(0, 1fr); }
@@ -1185,7 +1190,13 @@ table.kd-tabel tbody tr:last-child td { border-bottom: 0; }
 
 /* ============================================ tablet & mobile polish ===== */
 body.kd-laci { overflow: hidden; }
-@media screen and (max-width: 1024px) {
+/* theme-unified.css memasang gradasi putih pada nav generik di layar ≤680px.
+   Navigasi drawer dashboard harus tetap transparan di atas sidebar navy. */
+body.kd nav.kd-nav {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+@media screen and (max-width: 1023.98px) {
   .kd-side { width: min(320px, 88vw); overflow-y: auto; }
   .kd-nav { padding-bottom: 12px; }
   .kd-isi { padding: 18px clamp(14px, 2.4vw, 24px) 48px; }

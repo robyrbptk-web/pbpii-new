@@ -261,9 +261,9 @@
         zoomControl: true, attributionControl: true, minZoom: 4, maxZoom: 18
       }).setView([latAwal, lngAwal], sudahAda ? 14 : 5);
       petaLokasi.attributionControl.setPrefix('');
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-        maxZoom: 19, subdomains: 'abcd',
-        attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
       }).addTo(petaLokasi);
 
       const perbaruiInfo = () => {
@@ -540,14 +540,16 @@
       if (tombol) { tombol.disabled = true; tombol.textContent = 'Memuat…'; }
       try {
         const badan = { ...filterAktif };
-        const hasil = await api('petaKaderList', badan);
+        // Ambil marker dan statistik secara paralel agar peta tampil lebih cepat.
+        const [hasilList, hasilStat] = await Promise.allSettled([
+          api('petaKaderList', badan),
+          api('petaKaderStatistik', badan)
+        ]);
+        if (hasilList.status === 'rejected') throw hasilList.reason;
+        const hasil = hasilList.value;
         dataKader = hasil.baris || [];
         privasiTier = hasil.privasi || 'wilayah';
-        try {
-          statistikExtra = await api('petaKaderStatistik', badan);
-        } catch (e) {
-          statistikExtra = null;
-        }
+        statistikExtra = hasilStat.status === 'fulfilled' ? hasilStat.value : null;
         gambarMarker();
         updateStatistik();
         updateBadge();
@@ -572,38 +574,40 @@
     }
 
     function basemap() {
-      const voyager = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-        maxZoom: 19,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
-        subdomains: 'abcd'
-      });
+      // Semua penyedia di bawah ini benar-benar tanpa kunci API. CartoDB
+      // ditinggalkan karena ubinnya ber-watermark "API KEY REQUIRED" walau
+      // merespons HTTP 200.
       const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+      });
+      const jalan = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19,
+        attribution: 'Tiles &copy; Esri — Source: Esri, HERE, Garmin, OpenStreetMap contributors'
       });
       const citra = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
         maxZoom: 19,
         attribution: 'Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics'
       });
-      voyager.addTo(peta);
+      osm.addTo(peta);
       L.control.layers(
-        { 'Voyager': voyager, 'OpenStreetMap': osm, 'Citra Satelit': citra },
+        { 'Jalan (OpenStreetMap)': osm, 'Jalan (Esri)': jalan, 'Citra Satelit': citra },
         null,
-        { position: 'topright', collapsed: true }
+        { position: 'bottomright', collapsed: true }
       ).addTo(peta);
 
-      // Basemap utama bisa diblokir jaringan tertentu. Beralih otomatis ke OSM
-      // (keduanya tanpa kunci API) agar peta tetap tampil.
+      // Bila OSM diblokir jaringan tertentu, beralih otomatis ke Esri World
+      // Street Map (juga tanpa kunci API) agar peta tetap tampil.
       let galat = 0;
       let dialihkan = false;
-      voyager.on('tileerror', () => {
+      osm.on('tileerror', () => {
         galat += 1;
         if (!dialihkan && galat >= 4) {
           dialihkan = true;
           try {
-            peta.removeLayer(voyager);
-            osm.addTo(peta);
-            toast('Basemap utama tidak dapat dimuat. Beralih ke OpenStreetMap.', true);
+            peta.removeLayer(osm);
+            jalan.addTo(peta);
+            toast('Basemap OpenStreetMap tidak dapat dimuat. Beralih ke Esri World Street Map.', true);
           } catch (e) { /* diabaikan */ }
         }
       });
@@ -1004,9 +1008,7 @@
       document.addEventListener('fullscreenchange', () => { if (peta) setTimeout(() => peta.invalidateSize(), 180); });
       window.addEventListener('resize', debounce(() => { if (peta) peta.invalidateSize(); }, 220));
 
-      await isiProvinsiKabupaten();
-      await muatKader();
-      await muatTanpaLokasi();
+      await Promise.all([isiProvinsiKabupaten(), muatKader(), muatTanpaLokasi()]);
       setTimeout(() => { if (peta) peta.invalidateSize(); }, 140);
     }
 
