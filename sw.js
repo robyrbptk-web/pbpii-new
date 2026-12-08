@@ -3,7 +3,7 @@
  * network; this worker only keeps the shell so the installed app opens
  * instantly and survives a lost connection.
  */
-const CACHE_NAME = 'pbpii-shell-v124';
+const CACHE_NAME = 'pbpii-shell-v125';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -30,15 +30,15 @@ const APP_SHELL = [
   '/admin.html',
   '/kaderisasi',
   '/kaderisasi.html',
-  '/kaderisasi-dashboard.css?v=2026-12-08.2',
+  '/kaderisasi-dashboard.css?v=2026-12-08.3',
   '/kaderisasi-berkas.js?v=2026-12-05.2',
   '/kaderisasi-api.js?v=2026-12-05.2',
   '/kaderisasi-app.js?v=2026-12-05.2',
-  '/kaderisasi-kader.js?v=2026-12-08.2',
+  '/kaderisasi-kader.js?v=2026-12-08.3',
   '/kaderisasi-riwayat.js?v=2026-12-05.2',
   '/kaderisasi-program.js?v=2026-12-05.2',
   '/kaderisasi-ringkasan.js?v=2026-12-05.2',
-  '/kaderisasi-peta.js?v=2026-12-08.2',
+  '/kaderisasi-peta.js?v=2026-12-08.3',
   '/kaderisasi-organisasi.js?v=2026-12-07.1',
   '/kaderisasi-impor.js?v=2026-12-05.2',
   '/kaderisasi-laporan.js?v=2026-12-05.2',

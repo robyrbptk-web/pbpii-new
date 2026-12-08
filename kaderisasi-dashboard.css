@@ -100,8 +100,9 @@ body.kd {
   min-height: 100dvh;
 }
 
-/* Hide overlay pada desktop (>=1025px) agar layout side-by-side */
-@media (min-width: 1025px) {
+/* Hide overlay pada desktop (>=1024px) agar layout side-by-side.
+   Tanpa ini, tirai tetap menjadi anak grid dan mendorong sidebar ke kolom 2. */
+@media (min-width: 1024px) {
   .kd-tirai {
     display: none;
   }
