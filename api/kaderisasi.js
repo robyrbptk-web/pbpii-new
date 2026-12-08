@@ -2593,8 +2593,9 @@ const AKSI = {
     const ctx = await wajibSesi(req);
     const q = bersihkanCari(body.q);
     const limit = Math.min(Math.max(Number(body.limit) || 500, 10), 2000);
+    const tingkat = await tingkatPrivasiPeta(ctx);
     const { lokasi } = await lokasiPetaTerlingkup(ctx, body);
-    if (!lokasi.length) return { baris: [], total: 0 };
+    if (!lokasi.length) return { baris: [], total: 0, privasi: tingkat };
 
     // Tanpa pencarian teks, batasi lebih awal supaya tidak mengambil data
     // kader yang tidak akan ditampilkan.
@@ -2606,7 +2607,6 @@ const AKSI = {
       ids
     );
     const petaKader = new Map(kader.map((k) => [k.id, k]));
-    const tingkat = await tingkatPrivasiPeta(ctx);
 
     const kecil = q.toLowerCase();
     const dasar = [];
