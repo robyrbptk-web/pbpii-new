@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Panduan Penggunaan Dashboard Kaderisasi PB PII</title>
+<style>
+  :root {
+    --navy: #0b2743;
+    --navy2: #133a5e;
+    --blue: #176da8;
+    --red: #c7352b;
+    --red2: #91251d;
+    --gold: #f2c14e;
+    --ink: #1d2b38;
+    --muted: #5b6b7a;
+    --line: #dbe5ee;
+    --soft: #f4f8fc;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    color: var(--ink);
+    font-size: 10.5pt;
+    line-height: 1.62;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  h1, h2, h3, h4 { color: var(--navy); line-height: 1.25; margin: 0; }
+  p { margin: 0 0 8px; }
+  a { color: var(--blue); text-decoration: none; }
+  small { color: var(--muted); }
+  code {
+    background: #eef4fa; border: 1px solid #dbe7f2; border-radius: 4px;
+    padding: 0 4px; font-family: Consolas, "Courier New", monospace; font-size: 9.2pt;
+  }
+  strong { color: var(--navy); }
+
+  /* ---------------------------------------------------------------- cover */
+  .sampul {
+    position: relative;
+    min-height: 250mm;
+    margin: -4mm -4mm 0;
+    padding: 26mm 20mm;
+    color: #fff;
+    background:
+      radial-gradient(900px 420px at 88% -8%, rgba(242,193,78,.26), transparent 62%),
+      radial-gradient(760px 420px at -10% 108%, rgba(199,53,43,.30), transparent 60%),
+      linear-gradient(152deg, #081c31 0%, #0b2743 46%, #123d63 100%);
+    overflow: hidden;
+  }
+  .sampul::after {
+    content: "";
+    position: absolute; right: -60mm; top: 30mm;
+    width: 150mm; height: 150mm; border-radius: 50%;
+    border: 1.5mm solid rgba(255,255,255,.08);
+  }
+  .sampul .merek { display: flex; align-items: center; gap: 12px; }
+  .sampul .merek img { width: 46px; height: 46px; object-fit: contain; filter: drop-shadow(0 6px 14px rgba(0,0,0,.3)); }
+  .sampul .merek b { display: block; font-size: 11pt; letter-spacing: .4px; }
+  .sampul .merek span { display: block; font-size: 8pt; color: #a9c8e3; letter-spacing: 2.4px; text-transform: uppercase; }
+  .sampul h1 {
+    color: #fff; font-size: 31pt; line-height: 1.12; letter-spacing: -1px;
+    margin: 62mm 0 6mm; max-width: 150mm;
+  }
+  .sampul h1 em { color: var(--gold); font-style: normal; }
+  .sampul .lede { font-size: 12pt; color: #d5e6f5; max-width: 132mm; line-height: 1.55; }
+  .sampul .garis { width: 44mm; height: 1.4mm; background: linear-gradient(90deg, var(--gold), var(--red)); border-radius: 9px; margin: 10mm 0; }
+  .sampul .meta { position: absolute; left: 20mm; right: 20mm; bottom: 20mm; display: flex; gap: 14px; flex-wrap: wrap; }
+  .sampul .meta div {
+    flex: 1 1 45mm; border: 1px solid rgba(255,255,255,.18); border-radius: 10px;
+    padding: 9px 12px; background: rgba(255,255,255,.06);
+  }
+  .sampul .meta b { display: block; font-size: 8pt; color: #9fc2df; letter-spacing: 1.2px; text-transform: uppercase; }
+  .sampul .meta span { font-size: 9.6pt; color: #fff; }
+
+  /* ------------------------------------------------------------- sections */
+  .bab { break-before: page; }
+  .bab > h2 {
+    font-size: 17pt; letter-spacing: -.4px; margin: 0 0 4mm;
+    padding: 0 0 3mm 11px; border-left: 4px solid var(--red);
+    border-bottom: 1px solid var(--line);
+  }
+  .bab > h2 small { display: block; font-size: 8.6pt; color: var(--muted); font-weight: 500; letter-spacing: .4px; margin-top: 3px; }
+  h3 { font-size: 12.2pt; margin: 6mm 0 2.4mm; }
+  h4 { font-size: 10.6pt; margin: 4mm 0 1.6mm; }
+  ul, ol { margin: 2mm 0 3mm; padding-left: 5.2mm; }
+  li { margin: 0 0 1.5mm; }
+  ol.langkah { counter-reset: langkah; list-style: none; padding-left: 0; }
+  ol.langkah > li {
+    counter-increment: langkah; position: relative; padding-left: 10mm; margin-bottom: 3mm;
+    break-inside: avoid;
+  }
+  ol.langkah > li::before {
+    content: counter(langkah);
+    position: absolute; left: 0; top: 0;
+    width: 6.4mm; height: 6.4mm; border-radius: 50%;
+    display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--navy), var(--blue));
+    color: #fff; font-size: 8.4pt; font-weight: 700;
+  }
+
+  .tip, .warn, .info {
+    border-radius: 6px; padding: 3mm 4mm; margin: 3mm 0; font-size: 9.6pt;
+    border: 1px solid; break-inside: avoid;
+  }
+  .tip { background: #eff8f2; border-color: #b9e0c8; }
+  .tip b { color: #14763f; }
+  .warn { background: #fdf1ef; border-color: #f2c3bd; }
+  .warn b { color: var(--red2); }
+  .info { background: #eef5fb; border-color: #c5dcf0; }
+  .info b { color: #145a8a; }
+
+  table { width: 100%; border-collapse: collapse; margin: 3mm 0 4mm; font-size: 9.3pt; break-inside: auto; }
+  th, td { border: 1px solid var(--line); padding: 2.2mm 2.6mm; vertical-align: top; text-align: left; }
+  th { background: var(--soft); color: var(--navy); font-size: 8.7pt; text-transform: uppercase; letter-spacing: .4px; }
+  tr { break-inside: avoid; }
+  td b { color: var(--navy); }
+
+  .fig { margin: 3mm 0 5mm; break-inside: avoid; }
+  .fig img {
+    width: 100%; height: auto; display: block;
+    border: 1px solid #c9d8e6; border-radius: 5px;
+    box-shadow: 0 3px 10px rgba(11,39,67,.12);
+  }
+  .fig figcaption { font-size: 8.4pt; color: var(--muted); margin-top: 1.6mm; line-height: 1.45; }
+  .fig figcaption b { color: var(--navy); }
+  .fig.pendek img { width: 78%; margin: 0 auto; }
+  .galeri3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; align-items: start; break-inside: avoid; margin: 3mm 0 4mm; }
+  .galeri3 .fig { margin: 0; }
+  .galeri3 .fig img { border-radius: 8px; }
+  .galeri3 .fig figcaption { font-size: 7.6pt; }
+  .galeri2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; align-items: start; break-inside: avoid; margin: 3mm 0 4mm; }
+  .galeri2 .fig { margin: 0; }
+
+  .kartu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; margin: 3mm 0; }
+  .kartu {
+    border: 1px solid var(--line); border-radius: 7px; padding: 3.4mm 4mm;
+    background: linear-gradient(180deg, #fff, #fafdff); break-inside: avoid;
+  }
+  .kartu b { display: block; color: var(--navy); font-size: 9.8pt; margin-bottom: 1mm; }
+  .kartu span { font-size: 9pt; color: #3c4d5d; line-height: 1.5; }
+
+  .badge {
+    display: inline-block; padding: .4mm 2.2mm; border-radius: 999px;
+    font-size: 8pt; font-weight: 700; border: 1px solid;
+  }
+  .badge.pb { color: var(--red2); background: #fdeceb; border-color: #f0c8c4; }
+  .badge.pw { color: #7a1d16; background: #f7e7e5; border-color: #e6c3bf; }
+  .badge.pd { color: #7a5a06; background: #fdf6df; border-color: #f0dfa6; }
+  .badge.pk { color: #6b4a04; background: #f8f1e3; border-color: #e8d8b6; }
+  .badge.kd { color: #12557f; background: #eaf4fb; border-color: #c8e0f1; }
+
+  .daftar-isi { columns: 2; column-gap: 10mm; margin-top: 4mm; }
+  .daftar-isi a { display: block; color: var(--ink); font-size: 9.8pt; padding: 1.4mm 0; border-bottom: 1px dotted #d5e1ec; }
+  .daftar-isi a b { color: var(--navy); }
+
+  .kaki-catatan { margin-top: 6mm; padding-top: 3mm; border-top: 1px solid var(--line); font-size: 8.4pt; color: var(--muted); }
+  .dua-kolom { column-count: 2; column-gap: 8mm; }
+  .dua-kolom li { break-inside: avoid; }
+  .nowrap { white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<!-- ============================================================== SAMPUL -->
+<section class="sampul">
+  <div class="merek">
+    <img src="../assets/logo-pii.webp" alt="Logo PII">
+    <div>
+      <b>PELAJAR ISLAM INDONESIA</b>
+      <span>Bidang Kaderisasi PB PII</span>
+    </div>
+  </div>
+  <h1>Panduan Penggunaan<br><em>Dashboard Kaderisasi</em></h1>
+  <div class="garis"></div>
+  <p class="lede">Panduan lengkap mengelola database kader, riwayat TTK, kelembagaan, program, peta persebaran, hingga laporan — untuk desktop, tablet, dan ponsel.</p>
+  <div class="meta">
+    <div><b>Alamat</b><span>kaderisasi.pbpii.or.id</span></div>
+    <div><b>Versi dokumen</b><span>Desember 2026</span></div>
+    <div><b>Pengelola</b><span>Bidang Kaderisasi PB PII</span></div>
+  </div>
+</section>
+
+<!-- ========================================================== DAFTAR ISI -->
+<section class="bab">
+  <h2>Daftar Isi <small>Klik judul untuk menuju bagian terkait</small></h2>
+  <div class="daftar-isi">
+    <a href="#masuk"><b>1.</b> Masuk &amp; keamanan akun</a>
+    <a href="#ringkasan"><b>2.</b> Ringkasan dashboard</a>
+    <a href="#database"><b>3.</b> Database Kader</a>
+    <a href="#tambah"><b>4.</b> Tambah &amp; ubah data kader</a>
+    <a href="#detail"><b>5.</b> Detail kader &amp; riwayat</a>
+    <a href="#lokasi"><b>6.</b> Mengatur lokasi kader</a>
+    <a href="#peta"><b>7.</b> Peta persebaran kader</a>
+    <a href="#riwayat"><b>8.</b> Riwayat Training, Ta'lim, Kursus</a>
+    <a href="#lembaga"><b>9.</b> Kelembagaan &amp; organisasi</a>
+    <a href="#program"><b>10.</b> Program &amp; pendaftar</a>
+    <a href="#impor"><b>11.</b> Import &amp; ekspor data</a>
+    <a href="#laporan"><b>12.</b> Laporan dan statistik</a>
+    <a href="#akun"><b>13.</b> Pengaturan akun</a>
+    <a href="#mobile"><b>14.</b> Tampilan tablet &amp; ponsel</a>
+    <a href="#tips"><b>15.</b> Tips, privasi, dan pemecahan masalah</a>
+    <a href="#lampiran"><b>16.</b> Lampiran: daftar periksa</a>
+  </div>
+
+  <div class="info" style="margin-top:8mm">
+    <b>Untuk siapa panduan ini?</b> Pengelola dengan peran <code>BIDANG_KADERISASI</code>, pengurus
+    Kaderisasi PB/PW/PD/PK, dan Superadmin. Setiap tindakan penting tercatat pada jejak audit.
+  </div>
+
+  <h3>Yang baru di versi ini</h3>
+  <div class="kartu-grid">
+    <div class="kartu"><b>Peta tanpa kunci API</b><span>Basemap OpenStreetMap, Esri World Street Map, dan citra Esri langsung berfungsi tanpa API key. Bila satu penyedia diblokir jaringan, peta otomatis beralih ke penyedia lain.</span></div>
+    <div class="kartu"><b>Editor lokasi kader</b><span>Cari alamat otomatis, tempel koordinat, klik/geser pin, atau pakai lokasi perangkat. Titik langsung muncul di peta setelah disimpan.</span></div>
+    <div class="kartu"><b>Tata letak desktop baru</b><span>Sidebar tetap 272 px dan konten di sampingnya pada layar ≥1024 px; drawer pada tablet dan ponsel.</span></div>
+    <div class="kartu"><b>Filter peta pintar</b><span>Filter riwayat, jenjang, kelembagaan, tahun, verifikasi, dan heatmap densitas kader.</span></div>
+  </div>
+</section>
+
+<!-- ================================================================ MASUK -->
+<section class="bab" id="masuk">
+  <h2>1. Masuk &amp; keamanan akun <small>Langkah pertama sebelum mengelola data</small></h2>
+
+  <ol class="langkah">
+    <li>Buka <b>https://kaderisasi.pbpii.or.id</b> pada peramban modern (Chrome, Edge, Firefox, atau Safari).</li>
+    <li>Isi <b>Email atau username</b> dan <b>Kata sandi</b> akun resmi Bidang Kaderisasi.</li>
+    <li>Tunggu widget verifikasi keamanan Cloudflare Turnstile selesai (beberapa detik). Tombol <b>Masuk</b> dapat ditekan setelah verifikasi siap.</li>
+    <li>Setelah berhasil, dashboard menampilkan menu <b>Ringkasan</b>. Bila muncul “Sesi berakhir”, masuk kembali — sesi memang dibatasi demi keamanan.</li>
+  </ol>
+
+  <div class="fig">
+    <img src="img/panduan/01-masuk.jpg" alt="Halaman masuk dashboard kaderisasi">
+    <figcaption><b>Gambar 1.</b> Halaman masuk. Hanya akun dengan peran BIDANG_KADERISASI atau Superadmin yang dapat masuk.</figcaption>
+  </div>
+
+  <div class="warn">
+    <b>Penting:</b> jangan membagikan kata sandi atau tautan undangan. Akses dicatat di jejak audit,
+    dan akun yang tidak lagi bertugas harus dinonaktifkan oleh pengelola PB.
+  </div>
+
+  <h3>Peran dan kewenangan</h3>
+  <table>
+    <tr><th>Peran</th><th>Cakupan data</th><th>Kontak &amp; alamat pada peta</th></tr>
+    <tr><td><b>Superadmin</b></td><td>Seluruh data nasional</td><td>Penuh</td></tr>
+    <tr><td><b>Kaderisasi PB</b></td><td>Seluruh data nasional</td><td>Penuh</td></tr>
+    <tr><td><b>Kaderisasi PW</b></td><td>Kader pada wilayah/provinsi terjangkau</td><td>Terbatas (kontak disamarkan)</td></tr>
+    <tr><td><b>Kaderisasi PD</b></td><td>Kader pada kabupaten/kota terjangkau</td><td>Terbatas (kontak disamarkan)</td></tr>
+    <tr><td><b>Kaderisasi PK</b></td><td>Kader pada lingkup kecamatan/kelurahan</td><td>Wilayah (tanpa kontak)</td></tr>
+  </table>
+  <p><small>Koordinat juga dibulatkan pada tingkat privasi yang lebih rendah agar lokasi rumah tidak tampil terlalu presisi di luar kewenangan.</small></p>
+</section>
+
+<!-- ============================================================= RINGKASAN -->
+<section class="bab" id="ringkasan">
+  <h2>2. Ringkasan dashboard <small>Gambaran cepat kondisi kaderisasi nasional</small></h2>
+
+  <p>Halaman <b>Ringkasan</b> adalah tampilan pertama setelah masuk. Angka pada kartu dihitung
+  langsung dari database sehingga selalu mengikuti data terbaru.</p>
+
+  <div class="fig">
+    <img src="img/panduan/02-ringkasan.jpg" alt="Halaman ringkasan dashboard">
+    <figcaption><b>Gambar 2.</b> Ringkasan: total kader, program, peserta, partisipasi TTK, dan sebaran kelembagaan.</figcaption>
+  </div>
+
+  <div class="kartu-grid">
+    <div class="kartu"><b>Total Kader</b><span>Jumlah kader aktif di database. Kader yang diarsipkan tidak dihitung.</span></div>
+    <div class="kartu"><b>Belum Punya TTK</b><span>Kader aktif yang belum memiliki riwayat Training, Ta'lim, atau Kursus. Prioritaskan pelengkapannya.</span></div>
+    <div class="kartu"><b>Peserta Lulus / Proses</b><span>Peserta program yang sudah lulus atau masih terdaftar hingga mengikuti.</span></div>
+    <div class="kartu"><b>Partisipasi TTK</b><span>Jumlah kader unik yang punya riwayat per jenis, beserta rincian jenjang.</span></div>
+  </div>
+
+  <div class="tip">
+    <b>Kebiasaan baik:</b> buka Ringkasan setiap awal bulan. Angka <b>Belum Punya TTK</b> yang tinggi
+    biasanya menandakan data hasil impor belum dilengkapi riwayatnya.
+  </div>
+</section>
+
+<!-- ============================================================== DATABASE -->
+<section class="bab" id="database">
+  <h2>3. Database Kader <small>Mencari, menyaring, dan membuka data kader</small></h2>
+
+  <p>Menu <b>Database Kader</b> menampilkan seluruh kader yang menjadi kewenangan Anda. Tabel
+  dapat digulir ke samping pada layar sempit, dan tombol aksi tersedia di setiap baris.</p>
+
+  <div class="fig">
+    <img src="img/panduan/03-database-kader.jpg" alt="Halaman database kader">
+    <figcaption><b>Gambar 3.</b> Database Kader dengan pencarian, filter wilayah, status arsip, dan tombol aksi per baris.</figcaption>
+  </div>
+
+  <h3>Mencari dan menyaring</h3>
+  <ul>
+    <li><b>Kotak cari</b> mencocokkan nama, email, dan ID kader. Pencarian berjalan otomatis saat Anda mengetik.</li>
+    <li><b>Provinsi</b> dan <b>Kabupaten/Kota</b> mempersempit daftar sesuai wilayah profil kader.</li>
+    <li><b>Tampilkan arsip</b> menampilkan kader nonaktif; gunakan untuk memulihkan data yang salah diarsipkan.</li>
+    <li><b>Ekspor CSV</b> mengunduh daftar sesuai filter yang sedang aktif.</li>
+  </ul>
+
+  <h3>Aksi per baris</h3>
+  <table>
+    <tr><th>Tombol</th><th>Fungsi</th></tr>
+    <tr><td><b>Detail</b></td><td>Membuka profil lengkap: biodata, riwayat TTK, kelembagaan, dan program.</td></tr>
+    <tr><td><b>Ubah</b></td><td>Membuka formulir untuk memperbarui data kader.</td></tr>
+    <tr><td><b>Arsip</b></td><td>Menonaktifkan kader tanpa menghapus riwayat. Dapat dipulihkan kapan saja.</td></tr>
+  </table>
+
+  <div class="info">
+    <b>Catatan:</b> kader yang diarsipkan tidak muncul pada peta dan statistik aktif, tetapi
+    seluruh riwayat TTK serta kelembagaannya tetap tersimpan.
+  </div>
+</section>
+
+<!-- ================================================================ TAMBAH -->
+<section class="bab" id="tambah">
+  <h2>4. Tambah &amp; ubah data kader <small>Termasuk unggah foto dan riwayat TTK awal</small></h2>
+
+  <ol class="langkah">
+    <li>Pada Database Kader, tekan <b>+ Tambah Kader</b> (atau <b>Ubah</b> pada baris tertentu).</li>
+    <li>Isi <b>nama lengkap</b> dan <b>email</b>. Email harus unik dan valid.</li>
+    <li>Lengkapi biodata: jenis kelamin, tahun masuk PII, telepon, serta wilayah domisili
+      (provinsi → kabupaten/kota → kecamatan → kelurahan).</li>
+    <li>Unggah <b>foto profil</b>. Kotak foto berukuran tetap 180 px agar seragam; foto persegi
+      paling rapi. Format JPG/PNG/WebP dengan ukuran wajar.</li>
+    <li>Bila sudah ada, tambahkan <b>Riwayat TTK</b> pada bagian bawah formulir: pilih jenis,
+      jenjang, tanggal, dan lokasi pelaksanaan. Tekan <b>+ Tambah baris</b> untuk riwayat lain.</li>
+    <li>Tekan <b>Tambah Kader</b> atau <b>Simpan Perubahan</b>. Bila ada isian wajib yang kurang,
+      sistem menandai bagian tersebut.</li>
+  </ol>
+
+  <div class="fig">
+    <img src="img/panduan/04-tambah-kader.jpg" alt="Formulir tambah kader">
+    <figcaption><b>Gambar 4.</b> Formulir Tambah Kader. Kotak foto 180 px, biodata, wilayah, dan Riwayat TTK dalam satu formulir.</figcaption>
+  </div>
+
+  <div class="tip">
+    <b>Tips foto:</b> gunakan foto wajah dengan latar polos. Setelah diunggah, foto otomatis
+    dipotong persegi sehingga tampil rapi pada tabel, kartu peta, dan halaman detail.
+  </div>
+
+  <h3>Aturan pengisian Riwayat TTK</h3>
+  <table>
+    <tr><th>Kolom</th><th>Keterangan</th></tr>
+    <tr><td><b>Jenis</b></td><td>Training, Ta'lim, atau Kursus.</td></tr>
+    <tr><td><b>Jenjang</b></td><td>Pilihan mengikuti jenis, misalnya LBT/LIT/LAT untuk Training.</td></tr>
+    <tr><td><b>Tanggal</b></td><td>Tanggal pelaksanaan; tahun terisi otomatis dari tanggal.</td></tr>
+    <tr><td><b>Lokasi</b></td><td>Kota atau tempat kegiatan. Wajib diisi bila baris diisi.</td></tr>
+    <tr><td><b>Penyelenggara</b></td><td>Opsional, misalnya nama lembaga atau panitia.</td></tr>
+    <tr><td><b>Status</b></td><td>Lulus, Selesai, Mengikuti, Terdaftar, atau Tidak Lulus.</td></tr>
+  </table>
+</section>
+
+<!-- ================================================================ DETAIL -->
+<section class="bab" id="detail">
+  <h2>5. Detail kader &amp; riwayat <small>Satu tempat untuk seluruh data kader</small></h2>
+
+  <p>Tombol <b>Detail</b> membuka panel dengan tab <b>Biodata</b>, <b>Training</b>, <b>Ta'lim</b>,
+  <b>Kursus</b>, <b>Kelembagaan</b>, dan <b>Program</b>. Setiap tab dapat menambah, mengubah,
+  atau menghapus riwayat sesuai kewenangan.</p>
+
+  <div class="fig">
+    <img src="img/panduan/05-detail-kader.jpg" alt="Detail kader">
+    <figcaption><b>Gambar 5.</b> Detail kader. Status lokasi peta tampil pada tab Biodata dan tombol <b>Atur Lokasi</b> tersedia di bagian bawah.</figcaption>
+  </div>
+
+  <h3>Yang dapat dilakukan dari detail</h3>
+  <ul>
+    <li><b>Ubah Biodata</b> — memperbarui profil, foto, dan wilayah.</li>
+    <li><b>Riwayat TTK</b> — menambah atau menghapus baris Training, Ta'lim, dan Kursus beserta status kelulusan.</li>
+    <li><b>Kelembagaan</b> — mencatat jabatan pada PK/PD/PW/PB, nama lembaga, dan tahun mulai.</li>
+    <li><b>Program</b> — melihat program yang diikuti kader.</li>
+    <li><b>Atur Lokasi</b> — menempatkan kader pada peta (lihat bagian 6).</li>
+    <li><b>Arsipkan / Pulihkan</b> — menonaktifkan atau mengaktifkan kembali kader.</li>
+  </ul>
+
+  <div class="info">
+    <b>Privasi:</b> pada akun PW/PD/PK, sebagian kolom kontak dan alamat akan tampil tersamarkan.
+    Ini normal dan bukan kerusakan data.
+  </div>
+</section>
+
+<!-- ================================================================ LOKASI -->
+<section class="bab" id="lokasi">
+  <h2>6. Mengatur lokasi kader <small>Kunci agar marker muncul di peta</small></h2>
+
+  <p>Peta hanya menampilkan kader yang memiliki koordinat. Gunakan tombol <b>Atur Lokasi</b> dari
+  detail kader, kartu peta, atau daftar <b>Kader Belum Punya Koordinat</b>. Ada beberapa cara
+  menentukan titik:</p>
+
+  <div class="kartu-grid">
+    <div class="kartu"><b>1. Cari alamat</b><span>Tulis alamat atau wilayah (contoh: “Kec. Cilandak, Jakarta Selatan”) lalu tekan <b>Cari</b>. Pencarian memakai OpenStreetMap Nominatim dan di-cache di server.</span></div>
+    <div class="kartu"><b>2. Tempel koordinat</b><span>Masukkan pasangan seperti <code>-6.288, 106.800</code> pada kolom alamat, lalu tekan <b>Cari</b>.</span></div>
+    <div class="kartu"><b>3. Klik peta</b><span>Klik di lokasi yang benar untuk menaruh pin, lalu geser pin untuk koreksi halus.</span></div>
+    <div class="kartu"><b>4. Lokasi Saya</b><span>Pakai GPS perangkat melalui tombol <b>Lokasi Saya</b>; izin lokasi akan diminta peramban.</span></div>
+  </div>
+
+  <ol class="langkah">
+    <li>Buka editor lokasi. Peta kecil menampilkan posisi awal; bila sudah ada koordinat, pin langsung terpasang.</li>
+    <li>Tentukan titik dengan salah satu cara di atas. Koordinat pada kolom Latitude/Longitude ikut berubah.</li>
+    <li>Pilih <b>tingkat akurasi</b>: Alamat lengkap, Kelurahan, Kecamatan, Kabupaten/Kota, atau Manual. Pilih sesuai tingkat keyakinan Anda.</li>
+    <li>Isi <b>alamat lengkap / catatan lokasi</b> bila perlu (opsional).</li>
+    <li>Tekan <b>Simpan Lokasi</b>. Marker akan muncul setelah peta dimuat ulang.</li>
+    <li>Untuk menghapus titik, buka editor lalu tekan <b>Hapus</b> dan konfirmasi. Riwayat audit tetap tersimpan.</li>
+  </ol>
+
+  <div class="fig">
+    <img src="img/panduan/06-atur-lokasi.jpg" alt="Editor lokasi kader">
+    <figcaption><b>Gambar 6.</b> Editor lokasi: pencarian alamat, input koordinat, pilihan akurasi, peta klik/geser pin, dan tombol simpan.</figcaption>
+  </div>
+
+  <div class="warn">
+    <b>Validasi wilayah:</b> koordinat harus berada di wilayah Indonesia (sekitar lintang −11° s.d. 6°
+    dan bujur 95° s.d. 141°). Titik di luar rentang tersebut akan ditolak.
+  </div>
+
+  <div class="tip">
+    <b>Belum tahu lokasi pasti?</b> Pilih tingkat akurasi <b>Kabupaten/Kota</b> dan taruh pin di pusat
+    kota. Ini jauh lebih baik daripada membiarkan kader tanpa titik, karena peta tetap dapat
+    menampilkan persebaran wilayah.
+  </div>
+</section>
+
+<!-- ================================================================== PETA -->
+<section class="bab" id="peta">
+  <h2>7. Peta persebaran kader <small>SMART CADRE MAPPING — tanpa API key</small></h2>
+
+  <p>Menu <b>Peta Persebaran Kader</b> menampilkan marker kader, clustering, filter pintar,
+  heatmap densitas, statistik wilayah, serta editor lokasi. Peta memakai penyedia ubin
+  <b>tanpa kunci API</b>: OpenStreetMap (utama), Esri World Street Map, dan citra satelit Esri.</p>
+
+  <div class="info">
+    <b>Tidak perlu API key.</b> Jika peta tampak kosong, itu bukan karena kunci API. Penyebab
+    paling umum adalah belum ada kader berkoordinat, atau ubin peta terblokir jaringan. Lihat
+    bagian pemecahan masalah di bawah.
+  </div>
+
+  <h3>7.1 Tampilan awal dan daftar belum terpetakan</h3>
+  <p>Selama belum ada kader berkoordinat, peta menampilkan panel ajakan <b>Atur Lokasi Kader</b>.
+  Panel samping menghitung total kader aktif, jumlah yang belum punya koordinat, dan menyediakan
+  daftar nama untuk ditindaklanjuti.</p>
+
+  <div class="fig">
+    <img src="img/panduan/11-peta-kosong.jpg" alt="Peta kosong dengan ajakan mengatur lokasi">
+    <figcaption><b>Gambar 7.</b> Kondisi awal peta: belum ada titik. Tombol <b>Atur Lokasi Kader</b> membuka daftar kader tanpa koordinat.</figcaption>
+  </div>
+
+  <h3>7.2 Marker, cluster, dan kartu profil</h3>
+  <p>Setelah koordinat diisi, marker muncul otomatis. Marker berupa foto atau inisial dengan
+  warna sesuai tier. Titik yang berdekatan digabung menjadi <b>cluster</b> berangka; klik cluster
+  untuk memperbesar hingga marker terpisah. Klik marker untuk membuka kartu profil.</p>
+
+  <div class="fig">
+    <img src="img/panduan/12-peta-marker.jpg" alt="Peta dengan marker dan cluster">
+    <figcaption><b>Gambar 8.</b> Marker dan cluster kader. Angka pada lingkaran menunjukkan jumlah kader di area tersebut. Data pada tangkapan layar adalah contoh.</figcaption>
+  </div>
+
+  <div class="kartu-grid">
+    <div class="kartu"><b>Warna tier</b><span><span class="badge pb">PB PII</span> <span class="badge pw">PW PII</span> <span class="badge pd">PD PII</span> <span class="badge pk">PK PII</span> <span class="badge kd">Kader</span></span></div>
+    <div class="kartu"><b>Status titik</b><span>Badge <b>Lokasi diverifikasi</b> menandakan koordinat sudah diperiksa pengurus. Akurasi titik juga tampil pada kartu.</span></div>
+  </div>
+
+  <h3>7.3 Filter pintar</h3>
+  <ul>
+    <li><b>Cari</b> nama, ID, kabupaten, atau provinsi.</li>
+    <li><b>Provinsi</b> dan <b>Kabupaten/Kota</b> untuk menyaring wilayah.</li>
+    <li><b>Jenis riwayat</b> dan <b>Jenjang</b> (Training/Ta'lim/Kursus) untuk melihat kader dengan riwayat tertentu.</li>
+    <li><b>Kelembagaan</b> PK/PD/PW/PB, serta <b>Tahun</b> riwayat.</li>
+    <li><b>Hanya diverifikasi</b> untuk menampilkan titik yang sudah dicek.</li>
+    <li><b>Heatmap densitas</b> untuk melihat konsentrasi kader.</li>
+  </ul>
+  <p>Tekan <b>Terapkan Filter</b> untuk memuat ulang marker dan statistik. Pada ponsel, panel
+  filter diciutkan di balik tombol <b>Filter</b>.</p>
+
+  <div class="fig">
+    <img src="img/panduan/13-peta-heatmap.jpg" alt="Peta dengan heatmap densitas">
+    <figcaption><b>Gambar 9.</b> Heatmap densitas: warna hangat menandakan konsentrasi kader yang lebih tinggi.</figcaption>
+  </div>
+
+  <h3>7.4 Kartu profil pada peta</h3>
+  <p>Kartu profil merangkum domisili, kontak (sesuai privasi), riwayat TTK, dan kelembagaan.
+  Tersedia tombol <b>Profil Lengkap</b> dan <b>Atur Lokasi</b>. Pada ponsel, kartu tampil sebagai
+  bottom sheet.</p>
+
+  <div class="fig">
+    <img src="img/panduan/14-peta-profil.jpg" alt="Kartu profil kader pada peta">
+    <figcaption><b>Gambar 10.</b> Kartu profil marker dengan tombol Profil Lengkap dan Atur Lokasi. Kontak disamarkan sesuai tier pengguna.</figcaption>
+  </div>
+
+  <h3>7.5 Editor lokasi dari peta</h3>
+  <p>Tombol <b>Atur Lokasi</b> pada kartu profil membuka editor yang sama seperti dari detail
+  kader. Setelah disimpan, marker langsung diperbarui tanpa memuat ulang halaman.</p>
+
+  <div class="fig">
+    <img src="img/panduan/15-peta-editor-lokasi.jpg" alt="Editor lokasi dari kartu peta">
+    <figcaption><b>Gambar 11.</b> Editor lokasi dari kartu peta: cari alamat, sesuaikan pin, lalu simpan.</figcaption>
+  </div>
+
+  <h3>7.6 Alat bantu peta</h3>
+  <table>
+    <tr><th>Alat</th><th>Fungsi</th></tr>
+    <tr><td><b>Pemilih basemap</b> (kanan bawah)</td><td>Beralih antara Jalan (OpenStreetMap), Jalan (Esri), dan Citra Satelit.</td></tr>
+    <tr><td><b>Lokasi Saya</b></td><td>Menampilkan posisi perangkat dengan lingkaran akurasi.</td></tr>
+    <tr><td><b>Layar Penuh</b></td><td>Memperbesar area peta; tekan Esc untuk keluar.</td></tr>
+    <tr><td><b>Ekspor CSV</b></td><td>Mengunduh marker yang sedang tampil beserta koordinat dan akurasi.</td></tr>
+    <tr><td><b>+ Lokasi Kader</b></td><td>Membuka daftar kader yang belum punya koordinat.</td></tr>
+  </table>
+
+  <div class="tip">
+    <b>Jika ubin peta tidak muncul:</b> peta otomatis beralih ke penyedia lain setelah beberapa
+    ubin gagal. Anda juga dapat memilih basemap lain lewat pemilih di kanan bawah. Pastikan jaringan
+    tidak memblokir <code>tile.openstreetmap.org</code> dan <code>server.arcgisonline.com</code>.
+  </div>
+</section>
+
+<!-- =============================================================== RIWAYAT -->
+<section class="bab" id="riwayat">
+  <h2>8. Riwayat Training, Ta'lim, Kursus <small>Pencatatan TTK lintas kader</small></h2>
+
+  <p>Menu <b>Riwayat Training</b>, <b>Riwayat Ta'lim</b>, dan <b>Riwayat Kursus</b> menampilkan
+  riwayat dari seluruh kader dalam satu tabel. Gunakan pencarian dan filter untuk audit data
+  atau menyiapkan laporan.</p>
+
+  <div class="fig">
+    <img src="img/panduan/07-riwayat-ttk.jpg" alt="Halaman riwayat training">
+    <figcaption><b>Gambar 12.</b> Riwayat Training dengan pencarian, filter jenjang/tahun, dan tautan ke detail kader.</figcaption>
+  </div>
+
+  <ul>
+    <li>Klik <b>Detail</b> pada baris untuk membuka kader terkait.</li>
+    <li>Gunakan tab jenis pada halaman kader untuk menambah riwayat baru.</li>
+    <li>Status <b>lulus</b> dihitung pada statistik kelulusan; status lain tetap tersimpan sebagai riwayat proses.</li>
+  </ul>
+
+  <div class="info">
+    <b>Konsistensi:</b> satu kader sebaiknya hanya memiliki satu riwayat aktif per jenjang pada
+    periode yang sama. Jika ada duplikat, hapus baris yang salah dari tab kader.
+  </div>
+</section>
+
+<!-- =============================================================== LEMBAGA -->
+<section class="bab" id="lembaga">
+  <h2>9. Kelembagaan &amp; organisasi <small>Jabatan kader pada PK, PD, PW, dan PB</small></h2>
+
+  <p>Menu <b>Kelembagaan</b> mencatat jabatan struktural kader. Data ini dipakai pada kartu peta
+  dan laporan kelembagaan. Setiap catatan memuat tingkat, nama lembaga, jabatan, tahun mulai,
+  dan status aktif.</p>
+
+  <h3>Menambah catatan kelembagaan</h3>
+  <ol class="langkah">
+    <li>Buka detail kader, pilih tab <b>Kelembagaan</b>.</li>
+    <li>Tekan tombol tambah, lalu isi tingkat (PK/PD/PW/PB), nama lembaga, jabatan, dan tahun mulai.</li>
+    <li>Simpan. Catatan lama yang sudah tidak aktif dapat ditandai nonaktif tanpa dihapus.</li>
+  </ol>
+
+  <div class="tip">
+    <b>Gunakan nama resmi</b> lembaga (contoh: “PD PII Kota Bandung”) agar filter dan laporan
+    konsisten. Hindari singkatan yang berbeda-beda untuk lembaga yang sama.
+  </div>
+</section>
+
+<!-- ================================================================ PROGRAM -->
+<section class="bab" id="program">
+  <h2>10. Program &amp; pendaftar <small>Mengelola kegiatan kaderisasi dan pesertanya</small></h2>
+
+  <p>Menu <b>Program Kaderisasi</b> menampilkan daftar program beserta status dan peserta.
+  Menu <b>Pendaftar Program</b> digunakan untuk meninjau pendaftar, menautkan pendaftar ke kader
+  yang sudah ada, atau membuat kader baru dari data pendaftar.</p>
+
+  <div class="fig">
+    <img src="img/panduan/08-program.jpg" alt="Halaman program kaderisasi">
+    <figcaption><b>Gambar 13.</b> Program Kaderisasi: daftar program, status berjalan, dan jumlah peserta.</figcaption>
+  </div>
+
+  <h3>Alur pendaftar</h3>
+  <ol class="langkah">
+    <li>Buka <b>Pendaftar Program</b> dan pilih program.</li>
+    <li>Periksa data pendaftar: nama, kontak, dan asal wilayah.</li>
+    <li>Bila sudah ada di database, gunakan <b>Tautkan ke kader</b> agar riwayat tidak ganda.</li>
+    <li>Bila belum ada, gunakan <b>Buat kader baru</b> lalu lengkapi biodatanya.</li>
+    <li>Perbarui status peserta: terdaftar, mengikuti, selesai, atau lulus.</li>
+  </ol>
+
+  <div class="warn">
+    <b>Hindari duplikasi:</b> sebelum membuat kader baru, cari berdasarkan email atau nama pada
+    Database Kader. Satu orang cukup memiliki satu baris kader.
+  </div>
+</section>
+
+<!-- ================================================================= IMPOR -->
+<section class="bab" id="impor">
+  <h2>11. Import &amp; ekspor data <small>Memindahkan data secara aman</small></h2>
+
+  <p>Menu <b>Import &amp; Ekspor Data</b> menyediakan unduhan template, unggah berkas, dan ekspor
+  data kader. Import memvalidasi setiap baris dan menampilkan ringkasan berhasil/gagal.</p>
+
+  <div class="fig">
+    <img src="img/panduan/09-impor-ekspor.jpg" alt="Halaman import dan ekspor">
+    <figcaption><b>Gambar 14.</b> Import &amp; Ekspor Data: template, unggah berkas, dan ekspor sesuai filter.</figcaption>
+  </div>
+
+  <h3>Langkah import yang aman</h3>
+  <ol class="langkah">
+    <li>Unduh <b>template</b> terbaru. Jangan mengubah nama kolom.</li>
+    <li>Isi data pada baris yang tersedia; kosongkan kolom opsional bila tidak ada.</li>
+    <li>Unggah berkas, lalu periksa pratinjau dan pesan kesalahan per baris.</li>
+    <li>Perbaiki baris yang gagal, ulangi import. Baris yang sudah berhasil tidak perlu diimpor ulang.</li>
+    <li>Setelah selesai, buka Database Kader untuk verifikasi dan lengkapi riwayat TTK.</li>
+  </ol>
+
+  <div class="tip">
+    <b>Ekspor untuk cadangan:</b> lakukan ekspor sebelum import besar atau perubahan massal,
+    sehingga data lama dapat dipulihkan bila terjadi kesalahan.
+  </div>
+</section>
+
+<!-- =============================================================== LAPORAN -->
+<section class="bab" id="laporan">
+  <h2>12. Laporan dan statistik <small>Bahan rapat dan evaluasi program</small></h2>
+
+  <p>Menu <b>Laporan dan Statistik</b> merangkum data kader, TTK, kelembagaan, dan program dalam
+  bentuk tabel dan grafik. Gunakan filter periode/wilayah bila tersedia, lalu ekspor atau cetak
+  sesuai kebutuhan.</p>
+
+  <div class="fig">
+    <img src="img/panduan/10-laporan.jpg" alt="Halaman laporan dan statistik">
+    <figcaption><b>Gambar 15.</b> Laporan dan Statistik: ringkasan angka dan rincian per kategori.</figcaption>
+  </div>
+
+  <div class="kartu-grid">
+    <div class="kartu"><b>Sebelum rapat</b><span>Pastikan data TTK dan kelembagaan sudah diperbarui. Angka laporan mengikuti data real-time.</span></div>
+    <div class="kartu"><b>Cetak / PDF</b><span>Gunakan cetak peramban (Ctrl+P) dan pilih “Simpan sebagai PDF”. Sidebar dan tombol otomatis disembunyikan saat dicetak.</span></div>
+  </div>
+</section>
+
+<!-- ================================================================== AKUN -->
+<section class="bab" id="akun">
+  <h2>13. Pengaturan akun <small>Kata sandi dan keamanan sesi</small></h2>
+
+  <ul>
+    <li><b>Ganti kata sandi</b> tersedia pada menu Pengaturan Akun. Gunakan minimal 10 karakter dengan kombinasi huruf dan angka.</li>
+    <li><b>Keluar</b> mengakhiri sesi pada peramban tersebut. Selalu keluar setelah memakai komputer bersama.</li>
+    <li><b>Sesi berakhir</b> muncul bila sesi kedaluwarsa atau tidak aktif terlalu lama; masuk kembali untuk melanjutkan.</li>
+    <li>Bila akun diduga disalahgunakan, hubungi pengelola PB untuk menonaktifkan penugasan dan mereset kata sandi.</li>
+  </ul>
+
+  <div class="warn">
+    <b>Jangan bagikan tautan undangan.</b> Tautan undangan bersifat pribadi dan hanya berlaku
+    untuk email yang dituju. Segera minta tautan baru bila tautan lama bocor.
+  </div>
+</section>
+
+<!-- ================================================================ MOBILE -->
+<section class="bab" id="mobile">
+  <h2>14. Tampilan tablet &amp; ponsel <small>Semua fitur tetap dapat diakses</small></h2>
+
+  <p>Pada layar <b>≥1024 px</b>, sidebar tampil tetap di kiri (272 px) dan konten berada di
+  sampingnya. Pada tablet dan ponsel, sidebar berubah menjadi <b>drawer</b> yang dibuka lewat
+  tombol menu; peta, filter, dan kartu profil menyesuaikan ukuran layar.</p>
+
+  <div class="galeri3">
+    <div class="fig">
+      <img src="img/panduan/16-mobile-menu.jpg" alt="Menu drawer pada ponsel">
+      <figcaption><b>Gambar 16.</b> Drawer navigasi pada ponsel.</figcaption>
+    </div>
+    <div class="fig">
+      <img src="img/panduan/17-mobile-peta.jpg" alt="Peta pada ponsel">
+      <figcaption><b>Gambar 17.</b> Peta pada ponsel; filter dapat diciutkan.</figcaption>
+    </div>
+    <div class="fig">
+      <img src="img/panduan/18-mobile-profil.jpg" alt="Kartu profil bottom sheet pada ponsel">
+      <figcaption><b>Gambar 18.</b> Kartu profil tampil sebagai bottom sheet.</figcaption>
+    </div>
+  </div>
+
+  <div class="fig">
+    <img src="img/panduan/19-tablet-peta.jpg" alt="Peta pada tablet">
+    <figcaption><b>Gambar 19.</b> Tampilan tablet: peta satu kolom dengan panel statistik di bawahnya, filter tetap terlihat.</figcaption>
+  </div>
+
+  <h3>Penyesuaian yang dilakukan</h3>
+  <ul>
+    <li>Sidebar menjadi drawer dengan lapisan gelap (tirai); tutup dengan mengetuk tirai atau menekan Esc.</li>
+    <li>Gulir halaman dikunci saat drawer terbuka agar tidak bergeser.</li>
+    <li>Filter peta diciutkan pada layar ≤760 px untuk memberi ruang peta.</li>
+    <li>Tabel dapat digulir horizontal; tombol aksi tetap dapat dijangkau.</li>
+    <li>Kartu profil peta berubah menjadi bottom sheet dengan tinggi maksimum 70% layar.</li>
+  </ul>
+
+  <div class="tip">
+    <b>Pasang ke layar utama:</b> pada Chrome/Safari ponsel, gunakan “Tambahkan ke Layar Utama”
+    agar dashboard terbuka seperti aplikasi.
+  </div>
+</section>
+
+<!-- =================================================================== TIPS -->
+<section class="bab" id="tips">
+  <h2>15. Tips, privasi, dan pemecahan masalah <small>Hal yang sering ditanyakan</small></h2>
+
+  <h3>Peta dan lokasi</h3>
+  <table>
+    <tr><th>Gejala</th><th>Penyebab &amp; solusi</th></tr>
+    <tr><td>Peta kosong / hanya latar biru</td><td>Belum ada kader berkoordinat. Buka <b>+ Lokasi Kader</b> dan atur titik. Jika sudah ada titik tetapi peta tetap kosong, pilih basemap lain di kanan atas.</td></tr>
+    <tr><td>Ubin peta tidak termuat</td><td>Jaringan memblokir penyedia ubin. Peta otomatis beralih ke penyedia lain; pastikan <code>tile.openstreetmap.org</code> atau <code>server.arcgisonline.com</code> tidak diblokir.</td></tr>
+    <tr><td>“Peta meminta API key”</td><td>Tidak ada API key pada peta Kaderisasi. Pesan tersebut biasanya berasal dari ekstensi peramban atau jaringan kantor. Coba mode incognito atau jaringan lain.</td></tr>
+    <tr><td>Alamat tidak ditemukan</td><td>Gunakan alamat lebih spesifik (kecamatan + kota), tempel koordinat, atau klik langsung pada peta.</td></tr>
+    <tr><td>Pin tidak tersimpan</td><td>Pastikan koordinat berada di wilayah Indonesia dan Latitude/Longitude terisi angka. Periksa pesan status di bawah formulir.</td></tr>
+  </table>
+
+  <h3>Data dan akun</h3>
+  <table>
+    <tr><th>Gejala</th><th>Penyebab &amp; solusi</th></tr>
+    <tr><td>“Verifikasi keamanan belum selesai”</td><td>Tunggu widget Turnstile selesai, lalu tekan Masuk. Muat ulang halaman bila widget tidak muncul.</td></tr>
+    <tr><td>Kontak/alamat tersamarkan</td><td>Privasi tiered sesuai peran. Hubungi PB bila memang membutuhkan akses lebih tinggi.</td></tr>
+    <tr><td>Data tidak terlihat oleh akun daerah</td><td>Kader berada di luar lingkup organisasi akun. PB dapat menambah penugasan atau memperbaiki wilayah profil.</td></tr>
+    <tr><td>Perubahan tidak muncul</td><td>Muat ulang halaman. Untuk peta, tekan <b>Terapkan Filter</b>; cache peramban juga dapat dibersihkan.</td></tr>
+  </table>
+
+  <h3>Privasi dan keamanan data</h3>
+  <ul>
+    <li>Kontak dan alamat lengkap hanya ditampilkan sesuai kewenangan; koordinat dibulatkan pada tier rendah.</li>
+    <li>Kata sandi, token sesi, dan kunci server tidak pernah dikirim ke peramban.</li>
+    <li>Setiap akses lokasi dan perubahan penting dicatat pada jejak audit.</li>
+    <li>Gunakan akun pribadi, bukan akun bersama. Laporkan segera bila ada akses mencurigakan.</li>
+  </ul>
+
+  <h3>Kebiasaan perawatan data</h3>
+  <div class="dua-kolom">
+    <ul>
+      <li>Lengkapi wilayah profil kader agar filter dan peta akurat.</li>
+      <li>Isi koordinat minimal sampai tingkat kabupaten/kota.</li>
+      <li>Periksa duplikat sebelum import atau membuat kader baru.</li>
+      <li>Perbarui status program tepat waktu.</li>
+      <li>Ekspor cadangan sebelum perubahan massal.</li>
+      <li>Arsipkan kader yang sudah tidak aktif, jangan hapus.</li>
+      <li>Gunakan foto terbaru dan seragam.</li>
+      <li>Catat riwayat TTK segera setelah kegiatan selesai.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============================================================== LAMPIRAN -->
+<section class="bab" id="lampiran">
+  <h2>16. Lampiran: daftar periksa <small>Alur kerja singkat</small></h2>
+
+  <h3>Menambah kader baru</h3>
+  <ol class="langkah">
+    <li>Cari nama/email terlebih dahulu untuk memastikan belum ada.</li>
+    <li>Tambah kader, isi biodata, unggah foto, dan simpan.</li>
+    <li>Buka detail, tambahkan Riwayat TTK.</li>
+    <li>Atur lokasi peta minimal tingkat kabupaten/kota.</li>
+    <li>Verifikasi data melalui tab detail.</li>
+  </ol>
+
+  <h3>Melengkapi peta nasional</h3>
+  <ol class="langkah">
+    <li>Buka Peta Persebaran → <b>+ Lokasi Kader</b>.</li>
+    <li>Pilih nama dari daftar “Belum Punya Koordinat”.</li>
+    <li>Cari alamat atau klik peta, pilih akurasi, lalu simpan.</li>
+    <li>Ulangi hingga daftar menipis; gunakan filter wilayah agar fokus.</li>
+    <li>Ekspor CSV untuk laporan cakupan koordinat.</li>
+  </ol>
+
+  <h3>Sebelum rapat atau laporan</h3>
+  <ol class="langkah">
+    <li>Perbarui status program dan peserta.</li>
+    <li>Lengkapi riwayat TTK kader yang baru lulus.</li>
+    <li>Cek Ringkasan: pastikan angka “Belum Punya TTK” dan “Belum Punya Koordinat” sesuai target.</li>
+    <li>Buka Laporan dan Statistik, ekspor atau cetak PDF.</li>
+  </ol>
+
+  <div class="info" style="margin-top:8mm">
+    <b>Butuh bantuan?</b> Hubungi pengelola Bidang Kaderisasi PB PII. Sertakan tangkapan layar,
+    perangkat yang dipakai, dan waktu kejadian agar penelusuran lebih cepat.
+  </div>
+
+  <div class="kaki-catatan">
+    Panduan ini disusun untuk Dashboard Kaderisasi PB PII. Nama dan data pada beberapa tangkapan
+    layar adalah contoh untuk keperluan dokumentasi. Tampilan dapat sedikit berbeda tergantung
+    perangkat, peramban, dan peran akun. Versi dokumen: Desember 2026.
+  </div>
+</section>
+
+</body>
+</html>

@@ -28,7 +28,7 @@ tertahan cache lama.
 
 | Alamat | Status | Perilaku |
 | --- | --- | --- |
-| `https://kaderisasi.pbpii.or.id/` | **Utama** | Rewrite host-scoped ke `kaderisasi.html` |
+| `https://kaderisasi.pbpii.or.id/` | **Terdaftar di DNS (CNAME)** | Belum ditambahkan ke project Vercel `pbpii-new`; redirect fase 2 **ditangguhkan** sampai subdomain terverifikasi di Vercel |
 | `https://kaderisasi.pbpii.or.id/kaderisasi` | Kanonis | Redirect 307 ke `/` (query dipertahankan) |
 | `https://kaderisasi.pbpii.or.id/app/kaderisasi` | Kanonis | Redirect 307 ke `/` |
 | `https://pbpii.or.id/kaderisasi` | Lama | Tetap berfungsi sampai DNS + domain Vercel aktif; setelah itu diarahkan ke subdomain (fase 2) |
@@ -232,15 +232,19 @@ key captcha publik saja.
 
 ## 6. Peta persebaran (versi marker + clustering)
 
+- **Tidak perlu kunci API**: Peta benar-benar berfungsi tanpa kunci API. Basemap utama adalah OpenStreetMap, dengan alternatif Esri World Street Map dan citra satelit Esri yang dapat dipilih melalui pemilih basemap (kanan bawah peta). Jika satu penyedia ubin diblokir jaringan, peta otomatis beralih ke penyedia lain. CartoDB Voyager telah dihapus karena ubinnya ber-watermark "API KEY REQUIRED" walaupun merespons HTTP 200.
 - **Tampilan peta modern**: Leaflet + OpenStreetMap, zoom/pan lancar, tombol kembali ke tampilan nasional.
 - **Marker per kader**: Setiap kader dengan koordinat valid ditampilkan sebagai marker (foto profil atau avatar inisial berwarna sesuai tier organisasi).
-- **Clustering otomatis**: Area padat (mis. 50 kader di Pontianak) digabung menjadi cluster berangka; klik cluster → zoom dan pecah ke marker individual.
-- **Kartu profil interaktif**: Klik marker → panel samping menampilkan kartu profil dengan foto, nama, ID, domisili, riwayat Training/Ta'lim/Kursus, kelembagaan, tombol "Lihat Profil Lengkap".
+- **Clustering otomatis**: Area padat digabung menjadi cluster berangka; klik cluster → zoom dan pecah ke marker individual.
+- **Kartu profil interaktif**: Klik marker → menampilkan kartu profil dengan foto, nama, ID, domisili, riwayat Training/Ta'lim/Kursus, kelembagaan, dan tombol "Lihat Profil Lengkap" / "Atur Lokasi". Pada layar ≥1024 px kartu tampil di panel samping kanan; pada tablet/ponsel tampil sebagai bottom sheet.
 - **Pencarian & filter**: Search bar untuk nama/ID/wilayah; filter jenis riwayat, jenjang, kelembagaan, tahun; hanya kader dengan koordinat.
-- **Statistik real-time**: Total kader terpetakan, jumlah provinsi/kabupaten, distribusi per tier organisasi, top 5 provinsi.
+- **Statistik real-time**: Total kader terpetakan, jumlah provinsi/kabupaten, distribusi per tier organisasi, top 5 provinsi, dan daftar kader belum punya koordinat.
+- **Editor lokasi kader**: Dari detail kader, kartu peta, atau daftar "Belum Punya Koordinat". Bisa mencari alamat (geocoding Nominatim dengan cache server), tempel koordinat, klik/geser pin, atau pakai lokasi perangkat. Tingkat akurasi dipilih sesuai kepercayaan (alamat lengkap, kelurahan, kecamatan, kabupaten/kota, atau manual). Koordinat di luar wilayah Indonesia ditolak.
 - **Geocoding dengan cache**: Alamat dikonversi ke koordinat via Nominatim (OpenStreetMap); hasil disimpan di `kaderisasi_geocache` untuk menghindari permintaan berulang.
 - **Privasi lokasi**: Koordinat hanya dapat diakses oleh pengguna dengan izin (catat akses di `kaderisasi_akses_log`). Kader tanpa koordinat tidak muncul di peta (daftar "belum terpetakan" tersedia).
 - **Provinsi tanpa polygon**: Tetap dihitung angkanya di statistik, ditampilkan di daftar tanpa batas peta.
+- **Responsif**: Sidebar tetap 272 px berdampingan konten pada layar ≥1024 px. Di bawah 1024 px sidebar berubah menjadi drawer (tombol menu + tirai), panel statistik peta berpindah ke bawah, filter diciutkan, dan kartu profil peta menjadi bottom sheet. Tidak ada luapan horizontal.
+- **Panduan lengkap**: Lihat `docs/panduan-kaderisasi.html` dan `docs/Panduan-Kaderisasi-PB-PII.pdf` (dengan tangkapan layar cara menggunakan fitur peta dan seluruh fitur dashboard).
 
 ## 7. Impor dan ekspor
 
