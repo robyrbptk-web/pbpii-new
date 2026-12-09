@@ -900,8 +900,8 @@ table.kd-tabel tbody tr:last-child td { border-bottom: 0; }
   padding: 0;
   overflow: hidden;
   margin-bottom: 0;
-  height: calc(100dvh - 132px);
-  min-height: 620px;
+  height: calc(100vh - 132px);
+  min-height: 420px;
   /* Animasi khusus tanpa transform: transform pada induk membuat anak
      ber-position fixed (bottom sheet) ikut terkurung dan terpotong. */
   animation: kdPetaIn .3s var(--kd-ease) both;
@@ -955,7 +955,7 @@ table.kd-tabel tbody tr:last-child td { border-bottom: 0; }
 .kd-peta-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 344px;
-  min-height: 0;
+  min-height: 420px;
   flex: 1;
 }
 .kd-peta-mapwrap { position: relative; min-height: 0; background: #dce9f4; }
