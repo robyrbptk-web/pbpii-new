@@ -554,9 +554,11 @@ function bulatkanKoordinat(nilai, desimal) {
 }
 
 function alamatRingkas(baris, tingkat) {
+  // Tingkat terbatas dan wilayah tidak menerima alamat jalan/kelurahan.
+  // Yang dikirim hanya sampai kecamatan (terbatas) atau kabupaten (wilayah).
   const bagian = tingkat === 'wilayah'
-    ? [baris.kecamatan, baris.kabupaten, baris.provinsi]
-    : [baris.kelurahan, baris.kecamatan, baris.kabupaten, baris.provinsi];
+    ? [baris.kabupaten, baris.provinsi]
+    : [baris.kecamatan, baris.kabupaten, baris.provinsi];
   return bagian.filter(Boolean).join(', ');
 }
 
@@ -573,6 +575,7 @@ function terapkanPrivasiPeta(baris, tingkat) {
     email: samarkanEmail(baris.email),
     telepon: terbatas ? samarkanTelepon(baris.telepon) : '',
     alamat: alamatRingkas(baris, tingkat),
+    kelurahan: '',
     latitude: bulatkanKoordinat(baris.latitude, terbatas ? 3 : 2),
     longitude: bulatkanKoordinat(baris.longitude, terbatas ? 3 : 2),
     privasi: {
@@ -891,6 +894,122 @@ async function idKaderAktif(ids) {
   }
   return aktif;
 }
+
+const KOLOM_KADER_PETA =
+  'id,name,email,aktif,role,kader_profil(provinsi_kode,provinsi_nama,kabupaten_kode,kabupaten_nama,kecamatan_nama,kelurahan_nama)';
+const KOLOM_LOKASI_PETA =
+  'kader_id,latitude,longitude,akurasi,sumber,alamat_lengkap,provinsi_kode,provinsi_nama,kabupaten_kode,kabupaten_nama,kecamatan_kode,kecamatan_nama,kelurahan_nama,diverifikasi';
+
+/** Semua kader aktif dalam lingkup aktor, dipaginasi agar tidak terpotong. */
+async function ambilKaderAktifLingkup(lingkup) {
+  if (lingkup !== null && !lingkup.size) return [];
+  const kumpulan = [];
+  if (lingkup === null) {
+    let dari = 0;
+    const ukuran = 1000;
+    while (dari < 20000) {
+      const { data } = await sb(
+        `kader?select=${KOLOM_KADER_PETA}&aktif=eq.true&order=name.asc&limit=${ukuran}&offset=${dari}`
+      );
+      const rows = data || [];
+      kumpulan.push(...rows);
+      if (rows.length < ukuran) break;
+      dari += ukuran;
+    }
+    return kumpulan;
+  }
+  const ids = [...lingkup];
+  for (let i = 0; i < ids.length; i += 120) {
+    const potong = daftarId(ids.slice(i, i + 120));
+    if (!potong) continue;
+    const { data } = await sb(
+      `kader?select=${KOLOM_KADER_PETA}&id=in.(${potong})&aktif=eq.true&limit=2000`
+    );
+    (data || []).forEach((k) => kumpulan.push(k));
+  }
+  return kumpulan;
+}
+
+/** Peta kader_id -> baris kader_lokasi dalam lingkup aktor. */
+async function ambilLokasiPetaSemua(lingkup) {
+  const map = new Map();
+  if (lingkup !== null && !lingkup.size) return map;
+  if (lingkup === null) {
+    let dari = 0;
+    const ukuran = 1000;
+    while (dari < 20000) {
+      const { data } = await sb(
+        `kader_lokasi?select=${KOLOM_LOKASI_PETA}&order=dibuat_pada.desc&limit=${ukuran}&offset=${dari}`
+      );
+      const rows = data || [];
+      rows.forEach((l) => { if (idSah(l.kader_id)) map.set(l.kader_id, l); });
+      if (rows.length < ukuran) break;
+      dari += ukuran;
+    }
+    return map;
+  }
+  const ids = [...lingkup];
+  for (let i = 0; i < ids.length; i += 120) {
+    const potong = daftarId(ids.slice(i, i + 120));
+    if (!potong) continue;
+    const { data } = await sb(
+      `kader_lokasi?select=${KOLOM_LOKASI_PETA}&kader_id=in.(${potong})&limit=1000`
+    );
+    (data || []).forEach((l) => { if (idSah(l.kader_id)) map.set(l.kader_id, l); });
+  }
+  return map;
+}
+
+/**
+ * Himpunan kandidat peta yang sudah memenuhi SEMUA filter aktif:
+ * pencarian (nama/ID/email/wilayah), provinsi, kabupaten, riwayat/kelembagaan,
+ * tahun, verifikasi lokasi, dan lingkup organisasi aktor.
+ * Setiap entri: { kader, lokasi|null }. Baris wilayah memakai data lokasi bila
+ * ada, lalu jatuh ke profil kader. Tidak pernah mengarang koordinat.
+ */
+async function kandidatPetaTerfilter(ctx, body) {
+  const lingkup = await lingkupKader(ctx);
+  if (lingkup !== null && !lingkup.size) return { lingkup, baris: [] };
+  const saring = await himpunanSaringPeta(body);
+  if (saring !== null && !saring.size) return { lingkup, baris: [] };
+
+  const provinsi = teks(body.provinsi, 10);
+  const kabupaten = teks(body.kabupaten, 12);
+  const q = bersihkanCari(body.q).toLowerCase();
+  const verifikasi = body.verifikasi === true || body.verifikasi === 'true' ||
+    body.verifikasi === 1 || body.verifikasi === '1';
+
+  const [kaderRows, lokasiMap] = await Promise.all([
+    ambilKaderAktifLingkup(lingkup),
+    ambilLokasiPetaSemua(lingkup)
+  ]);
+
+  const baris = [];
+  for (const k of kaderRows) {
+    if (!k || k.aktif === false) continue;
+    if (saring !== null && !saring.has(k.id)) continue;
+    const lok = lokasiMap.get(k.id) || null;
+    if (verifikasi && !(lok && lok.diverifikasi === true)) continue;
+    const p = k.kader_profil || {};
+    const provKode = String((lok && lok.provinsi_kode) || p.provinsi_kode || '');
+    const kabKode = String((lok && lok.kabupaten_kode) || p.kabupaten_kode || '');
+    if (provinsi && provKode !== provinsi) continue;
+    if (kabupaten && kabKode !== kabupaten) continue;
+    if (q) {
+      const hay = [
+        k.name, k.id, k.email,
+        (lok && lok.provinsi_nama) || p.provinsi_nama,
+        (lok && lok.kabupaten_nama) || p.kabupaten_nama,
+        (lok && lok.kecamatan_nama) || p.kecamatan_nama,
+        (lok && lok.kelurahan_nama) || p.kelurahan_nama
+      ].join(' ').toLowerCase();
+      if (!hay.includes(q)) continue;
+    }
+    baris.push({ kader: k, lokasi: lok });
+  }
+  return { lingkup, baris };
+}
+
 
 /* -------------------------------------------------------------------- aksi */
 
@@ -2591,53 +2710,42 @@ const AKSI = {
 
   async petaKaderList(req, body) {
     const ctx = await wajibSesi(req);
-    const q = bersihkanCari(body.q);
     const limit = Math.min(Math.max(Number(body.limit) || 500, 10), 2000);
     const tingkat = await tingkatPrivasiPeta(ctx);
-    const { lokasi } = await lokasiPetaTerlingkup(ctx, body);
-    if (!lokasi.length) return { baris: [], total: 0, privasi: tingkat };
+    const { baris: kandidat } = await kandidatPetaTerfilter(ctx, body);
+    const terpetakan = kandidat.filter((x) => x.lokasi &&
+      x.lokasi.latitude != null && x.lokasi.longitude != null &&
+      Number.isFinite(Number(x.lokasi.latitude)) && Number.isFinite(Number(x.lokasi.longitude)));
+    const dipakai = terpetakan.slice(0, limit);
+    if (!dipakai.length) return { baris: [], total: 0, privasi: tingkat };
 
-    // Tanpa pencarian teks, batasi lebih awal supaya tidak mengambil data
-    // kader yang tidak akan ditampilkan.
-    const dipakai = q ? lokasi : lokasi.slice(0, limit);
-    const ids = dipakai.map((l) => l.kader_id).filter(idSah).slice(0, 5000);
-    const kader = await ambilPerId(
-      'kader',
-      'id,name,email,picture,role,aktif,kader_profil(provinsi_nama,kabupaten_nama,kecamatan_nama,kelurahan_nama,telepon,foto)',
-      ids
-    );
-    const petaKader = new Map(kader.map((k) => [k.id, k]));
+    const idDetail = dipakai.map((x) => x.kader.id).filter(idSah).slice(0, 5000);
+    const detail = await ambilPerId('kader', 'id,picture,kader_profil(telepon,foto)', idDetail);
+    const detailMap = new Map(detail.map((k) => [k.id, k]));
 
-    const kecil = q.toLowerCase();
-    const dasar = [];
-    for (const l of lokasi) {
-      const k = petaKader.get(l.kader_id);
-      if (!k || k.aktif === false) continue;
+    const dasar = dipakai.map(({ kader: k, lokasi: l }) => {
+      const d = detailMap.get(k.id) || {};
+      const dp = d.kader_profil || {};
       const p = k.kader_profil || {};
-      const baris = {
+      return terapkanPrivasiPeta({
         kader_id: k.id,
         nama: k.name || '',
         email: k.email || '',
-        foto: k.picture || p.foto || '',
+        foto: d.picture || dp.foto || '',
         role: k.role || 'kader',
         latitude: l.latitude,
         longitude: l.longitude,
         akurasi: l.akurasi,
         sumber: l.sumber || '',
-        alamat: l.alamat_lengkap,
+        alamat: l.alamat_lengkap || '',
         provinsi: l.provinsi_nama || p.provinsi_nama || '',
         kabupaten: l.kabupaten_nama || p.kabupaten_nama || '',
         kecamatan: l.kecamatan_nama || p.kecamatan_nama || '',
         kelurahan: l.kelurahan_nama || p.kelurahan_nama || '',
-        telepon: p.telepon || '',
+        telepon: dp.telepon || '',
         diverifikasi: l.diverifikasi === true
-      };
-      if (baris.latitude == null || baris.longitude == null) continue;
-      if (q && !`${baris.nama} ${baris.email} ${baris.provinsi} ${baris.kabupaten} ${baris.kecamatan} ${baris.kelurahan}`
-        .toLowerCase().includes(kecil)) continue;
-      dasar.push(terapkanPrivasiPeta(baris, tingkat));
-      if (dasar.length >= limit) break;
-    }
+      }, tingkat);
+    });
     if (!dasar.length) return { baris: [], total: 0, privasi: tingkat };
 
     // Ringkasan TTK & kelembagaan hanya untuk kader yang tampil.
@@ -2684,29 +2792,35 @@ const AKSI = {
 
   async petaKaderStatistik(req, body) {
     const ctx = await wajibSesi(req);
-    const { lingkup, lokasi } = await lokasiPetaTerlingkup(ctx, body);
-    const totalKader = await hitungKaderAktif(ctx, lingkup);
-    const aktif = await idKaderAktif(lokasi.map((l) => l.kader_id));
-    const baris = lokasi.filter((l) => aktif.has(l.kader_id));
+    const { baris: kandidat } = await kandidatPetaTerfilter(ctx, body);
+    const terpetakan = kandidat.filter((x) => x.lokasi &&
+      x.lokasi.latitude != null && x.lokasi.longitude != null &&
+      Number.isFinite(Number(x.lokasi.latitude)) && Number.isFinite(Number(x.lokasi.longitude)));
+    const totalKader = kandidat.length;
 
     const prov = new Map();
     const kab = new Map();
-    baris.forEach((l) => {
-      const pk = l.provinsi_kode || 'xx';
-      const p = prov.get(pk) || { kode: pk, nama: l.provinsi_nama || 'Tidak diketahui', total: 0 };
-      p.total += 1;
-      prov.set(pk, p);
-      const kk = l.kabupaten_kode || 'xx';
-      const k = kab.get(kk) || { kode: kk, nama: l.kabupaten_nama || 'Tidak diketahui', total: 0 };
-      k.total += 1;
-      kab.set(kk, k);
+    terpetakan.forEach(({ kader: k, lokasi: l }) => {
+      const p = k.kader_profil || {};
+      const pk = l.provinsi_kode || p.provinsi_kode || 'xx';
+      const pn = l.provinsi_nama || p.provinsi_nama || 'Tidak diketahui';
+      const pp = prov.get(pk) || { kode: pk, nama: pn, total: 0 };
+      pp.total += 1;
+      prov.set(pk, pp);
+      const kk = l.kabupaten_kode || p.kabupaten_kode || 'xx';
+      const kn = l.kabupaten_nama || p.kabupaten_nama || 'Tidak diketahui';
+      const kkRow = kab.get(kk) || { kode: kk, nama: kn, total: 0 };
+      kkRow.total += 1;
+      kab.set(kk, kkRow);
     });
     const urut = (map) => [...map.values()].sort((a, b) => b.total - a.total || a.nama.localeCompare(b.nama));
+    const persen = totalKader ? Math.round((terpetakan.length / totalKader) * 1000) / 10 : 0;
     return {
-      total: baris.length,
+      total: terpetakan.length,
       totalKader,
-      tanpaKoordinat: Math.max(0, totalKader - baris.length),
-      terverifikasi: baris.filter((l) => l.diverifikasi === true).length,
+      tanpaKoordinat: Math.max(0, totalKader - terpetakan.length),
+      terverifikasi: terpetakan.filter((x) => x.lokasi.diverifikasi === true).length,
+      persenTerpetakan: persen,
       byProvinsi: urut(prov),
       byKabupaten: urut(kab)
     };
@@ -2714,33 +2828,11 @@ const AKSI = {
 
   async petaKaderTanpaLokasi(req, body) {
     const ctx = await wajibSesi(req);
-    const q = bersihkanCari(body.q).toLowerCase();
-    const lingkup = await lingkupKader(ctx);
-    if (lingkup !== null && !lingkup.size) return { baris: [], total: 0 };
-
-    const { data: lokasi } = await sb('kader_lokasi?select=kader_id&limit=20000');
-    const ada = new Set((lokasi || []).map((l) => l.kader_id).filter(idSah));
-    const select = 'id,name,email,aktif,role,kader_profil(provinsi_nama,kabupaten_nama,kecamatan_nama)';
-    let kaderRows = [];
-    if (lingkup === null) {
-      const { data } = await sb(`kader?select=${select}&aktif=eq.true&order=name.asc&limit=6000`);
-      kaderRows = data || [];
-    } else {
-      const ids = [...lingkup];
-      for (let i = 0; i < ids.length; i += 120) {
-        const potong = daftarId(ids.slice(i, i + 120));
-        if (!potong) continue;
-        const { data } = await sb(`kader?select=${select}&id=in.(${potong})&aktif=eq.true&limit=2000`);
-        (data || []).forEach((k) => kaderRows.push(k));
-      }
-    }
-
+    const { baris: kandidat } = await kandidatPetaTerfilter(ctx, body);
     const baris = [];
-    for (const k of kaderRows) {
-      if (!k || k.aktif === false || ada.has(k.id)) continue;
+    for (const { kader: k, lokasi: l } of kandidat) {
+      if (l && l.latitude != null && l.longitude != null) continue;
       const p = k.kader_profil || {};
-      const teksBaris = `${k.name || ''} ${k.email || ''} ${p.provinsi_nama || ''} ${p.kabupaten_nama || ''} ${p.kecamatan_nama || ''}`.toLowerCase();
-      if (q && !teksBaris.includes(q)) continue;
       baris.push({
         kader_id: k.id,
         nama: k.name || '',

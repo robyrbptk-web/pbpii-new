@@ -12,7 +12,7 @@ akun baru yang menduplikasi sistem lama.
 | --- | --- |
 | Halaman | `/` (subdomain kaderisasi) dan `/kaderisasi`, `/app/kaderisasi` → `kaderisasi.html` |
 | Backend | `api/kaderisasi.js` (satu-satunya pintu data) |
-| Migrasi | `supabase/migrations/0014_kaderisasi.sql`, `supabase/migrations/0015_kaderisasi_organisasi_lokasi.sql` |
+| Migrasi | `supabase/migrations/0014_kaderisasi.sql`, `supabase/migrations/0015_kaderisasi_organisasi_lokasi.sql`, `supabase/migrations/0016_kaderisasi_lokasi_koordinat_check.sql` |
 | Provisi akun | `scripts/buat-akun-kaderisasi.mjs` |
 | Klien API | `kaderisasi-api.js` |
 | Kerangka aplikasi | `kaderisasi-app.js` |
@@ -101,6 +101,12 @@ diganti namanya.
 RLS diaktifkan pada semua tabel baru tanpa policy, `anon`/`authenticated` dicabut,
 dan hanya `service_role` (dipakai server) yang boleh mengakses — pola yang sama
 dengan migrasi `0002`.
+
+### 2.2a Migrasi 0016 (validasi koordinat)
+
+- Menambah CHECK constraint `latitude` (-90..90) dan `longitude` (-180..180) pada `kader_lokasi` bila belum ada.
+- Menambah indeks parsial `kader_lokasi_terverifikasi_idx` dan indeks `kader_lokasi_diubah_idx`.
+- Non-destruktif: tidak mengganti nama tabel/kolom dan tidak menghapus data. Validasi ketat wilayah Indonesia (-11..6, 95..141) tetap di API.
 
 Fungsi agregat & bantuan:
 
@@ -232,16 +238,18 @@ key captcha publik saja.
 
 ## 6. Peta persebaran (versi marker + clustering)
 
-- **Tidak perlu kunci API**: Peta benar-benar berfungsi tanpa kunci API. Basemap utama adalah OpenStreetMap, dengan alternatif Esri World Street Map dan citra satelit Esri yang dapat dipilih melalui pemilih basemap (kanan bawah peta). Jika satu penyedia ubin diblokir jaringan, peta otomatis beralih ke penyedia lain. CartoDB Voyager telah dihapus karena ubinnya ber-watermark "API KEY REQUIRED" walaupun merespons HTTP 200.
-- **Tampilan peta modern**: Leaflet + OpenStreetMap, zoom/pan lancar, tombol kembali ke tampilan nasional.
+- **Tanpa kunci API**: Basemap memakai **Esri World Street Map** sebagai utama, dengan **Esri World Topographic** dan **Esri World Imagery** sebagai pilihan/fallback melalui pemilih lapisan di kanan bawah peta. Atribusi penyedia selalu tampil. Endpoint `tile.openstreetmap.org` publik **tidak dipakai** karena kebijakan pemakaiannya melarang aplikasi pihak ketiga dan sering menghasilkan HTTP 403 "Access blocked"; CARTO raster juga tidak dipakai karena ubinnya ber-watermark "API KEY REQUIRED" meski merespons HTTP 200. Penyedia dapat diganti hanya dengan mengubah `BASEMAP_LIST` di `kaderisasi-peta.js`.
+- **Penanganan gangguan penyedia**: Bila ubin gagal dimuat berulang kali, peta otomatis beralih ke penyedia berikutnya dan menampilkan status penyedia aktif. Jika semua gagal, muncul banner informatif dengan tombol **Coba lagi**.
+- **Tampilan peta modern**: Leaflet + Esri World Street Map, zoom/pan lancar, tombol kembali ke tampilan nasional.
 - **Marker per kader**: Setiap kader dengan koordinat valid ditampilkan sebagai marker (foto profil atau avatar inisial berwarna sesuai tier organisasi).
 - **Clustering otomatis**: Area padat digabung menjadi cluster berangka; klik cluster → zoom dan pecah ke marker individual.
 - **Kartu profil interaktif**: Klik marker → menampilkan kartu profil dengan foto, nama, ID, domisili, riwayat Training/Ta'lim/Kursus, kelembagaan, dan tombol "Lihat Profil Lengkap" / "Atur Lokasi". Pada layar ≥1024 px kartu tampil di panel samping kanan; pada tablet/ponsel tampil sebagai bottom sheet.
 - **Pencarian & filter**: Search bar untuk nama/ID/wilayah; filter jenis riwayat, jenjang, kelembagaan, tahun; hanya kader dengan koordinat.
-- **Statistik real-time**: Total kader terpetakan, jumlah provinsi/kabupaten, distribusi per tier organisasi, top 5 provinsi, dan daftar kader belum punya koordinat.
+- **Statistik real-time mengikuti filter**: Total kader aktif, kader terpetakan, belum punya koordinat, jumlah provinsi/kabupaten terpetakan, lokasi terverifikasi, dan persentase terpetakan. Semua angka memakai himpunan kandidat yang sama dengan marker/list sehingga konsisten saat filter berubah.
 - **Editor lokasi kader**: Dari detail kader, kartu peta, atau daftar "Belum Punya Koordinat". Bisa mencari alamat (geocoding Nominatim dengan cache server), tempel koordinat, klik/geser pin, atau pakai lokasi perangkat. Tingkat akurasi dipilih sesuai kepercayaan (alamat lengkap, kelurahan, kecamatan, kabupaten/kota, atau manual). Koordinat di luar wilayah Indonesia ditolak.
-- **Geocoding dengan cache**: Alamat dikonversi ke koordinat via Nominatim (OpenStreetMap); hasil disimpan di `kaderisasi_geocache` untuk menghindari permintaan berulang.
-- **Privasi lokasi**: Koordinat hanya dapat diakses oleh pengguna dengan izin (catat akses di `kaderisasi_akses_log`). Kader tanpa koordinat tidak muncul di peta (daftar "belum terpetakan" tersedia).
+- **Geocoding dengan cache**: Alamat dikonversi ke koordinat via Nominatim (OpenStreetMap) **di server**, hasil disimpan di `kaderisasi_geocache` untuk menghindari permintaan berulang. Browser tidak memanggil Nominatim langsung.
+- **Impor koordinat massal**: Tombol **Impor Koordinat** menerima CSV `kader_id,latitude,longitude,akurasi` (maks 300 baris/proses, validasi batas Indonesia, konkurensi 3). Setiap baris disimpan lewat `lokasiSimpan` dengan `sumber=import`.
+- **Privasi lokasi**: Tampilan default hanya sampai kabupaten/kecamatan. Tier `penuh` (PB/Superadmin) melihat koordinat presisi; `terbatas` (PW/PD) mendapat koordinat dibulatkan ±100 m; `wilayah` (PK) dibulatkan ±1 km dan alamat hanya sampai kabupaten. Field kelurahan tidak dikirim ke client pada tier non-penuh. Akses lokasi dicatat di `kaderisasi_akses_log`.
 - **Provinsi tanpa polygon**: Tetap dihitung angkanya di statistik, ditampilkan di daftar tanpa batas peta.
 - **Responsif**: Sidebar tetap 272 px berdampingan konten pada layar ≥1024 px. Di bawah 1024 px sidebar berubah menjadi drawer (tombol menu + tirai), panel statistik peta berpindah ke bawah, filter diciutkan, dan kartu profil peta menjadi bottom sheet. Tidak ada luapan horizontal.
 - **Panduan lengkap**: Lihat `docs/panduan-kaderisasi.html` dan `docs/Panduan-Kaderisasi-PB-PII.pdf` (dengan tangkapan layar cara menggunakan fitur peta dan seluruh fitur dashboard).

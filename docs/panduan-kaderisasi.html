@@ -211,7 +211,7 @@
 
   <h3>Yang baru di versi ini</h3>
   <div class="kartu-grid">
-    <div class="kartu"><b>Peta tanpa kunci API</b><span>Basemap OpenStreetMap, Esri World Street Map, dan citra Esri langsung berfungsi tanpa API key. Bila satu penyedia diblokir jaringan, peta otomatis beralih ke penyedia lain.</span></div>
+    <div class="kartu"><b>Peta tanpa kunci API</b><span>Basemap Esri World Street Map, Esri World Topographic, dan Esri World Imagery langsung berfungsi tanpa API key. Bila satu penyedia gagal, peta otomatis beralih ke penyedia berikutnya.</span></div>
     <div class="kartu"><b>Editor lokasi kader</b><span>Cari alamat otomatis, tempel koordinat, klik/geser pin, atau pakai lokasi perangkat. Titik langsung muncul di peta setelah disimpan.</span></div>
     <div class="kartu"><b>Tata letak desktop baru</b><span>Sidebar tetap 272 px dan konten di sampingnya pada layar ≥1024 px; drawer pada tablet dan ponsel.</span></div>
     <div class="kartu"><b>Filter peta pintar</b><span>Filter riwayat, jenjang, kelembagaan, tahun, verifikasi, dan heatmap densitas kader.</span></div>
@@ -387,7 +387,7 @@
   menentukan titik:</p>
 
   <div class="kartu-grid">
-    <div class="kartu"><b>1. Cari alamat</b><span>Tulis alamat atau wilayah (contoh: “Kec. Cilandak, Jakarta Selatan”) lalu tekan <b>Cari</b>. Pencarian memakai OpenStreetMap Nominatim dan di-cache di server.</span></div>
+    <div class="kartu"><b>1. Cari alamat</b><span>Tulis alamat atau wilayah (contoh: "Kec. Cilandak, Jakarta Selatan") lalu tekan <b>Cari</b>. Pencarian memakai layanan geocoding di server (Nominatim) dan di-cache agar tidak berulang.</span></div>
     <div class="kartu"><b>2. Tempel koordinat</b><span>Masukkan pasangan seperti <code>-6.288, 106.800</code> pada kolom alamat, lalu tekan <b>Cari</b>.</span></div>
     <div class="kartu"><b>3. Klik peta</b><span>Klik di lokasi yang benar untuk menaruh pin, lalu geser pin untuk koreksi halus.</span></div>
     <div class="kartu"><b>4. Lokasi Saya</b><span>Pakai GPS perangkat melalui tombol <b>Lokasi Saya</b>; izin lokasi akan diminta peramban.</span></div>
@@ -412,6 +412,16 @@
     dan bujur 95° s.d. 141°). Titik di luar rentang tersebut akan ditolak.
   </div>
 
+  <h3>6.1 Impor koordinat massal</h3>
+  <p>Untuk mengisi banyak titik sekaligus, tekan <b>Impor Koordinat</b> pada bilah aksi peta.
+  Unggah berkas CSV atau tempel data dengan kolom <code>kader_id,latitude,longitude,akurasi</code>.
+  Baris judul otomatis dilewati; maksimal 300 baris per proses. Setiap baris divalidasi
+  (ID kader dan batas wilayah Indonesia) sebelum disimpan, lalu lokasi lama pada kader yang sama
+  diperbarui. Setelah selesai, peta dan statistik langsung disegarkan.</p>
+  <p><small>Jangan mengarang koordinat dari nama provinsi/kabupaten. Jika hanya tahu wilayah,
+  pilih tingkat akurasi <b>Kabupaten/Kota</b> atau <b>Kecamatan</b> agar peta memberi label
+  bahwa titik tersebut adalah perkiraan wilayah, bukan lokasi presisi kader.</small></p>
+
   <div class="tip">
     <b>Belum tahu lokasi pasti?</b> Pilih tingkat akurasi <b>Kabupaten/Kota</b> dan taruh pin di pusat
     kota. Ini jauh lebih baik daripada membiarkan kader tanpa titik, karena peta tetap dapat
@@ -425,12 +435,15 @@
 
   <p>Menu <b>Peta Persebaran Kader</b> menampilkan marker kader, clustering, filter pintar,
   heatmap densitas, statistik wilayah, serta editor lokasi. Peta memakai penyedia ubin
-  <b>tanpa kunci API</b>: OpenStreetMap (utama), Esri World Street Map, dan citra satelit Esri.</p>
+  <b>tanpa kunci API</b>: <b>Esri World Street Map</b> (utama), <b>Esri World Topographic</b>,
+  dan <b>Esri World Imagery</b> (pilih lewat ikon lapisan di kanan bawah). Atribusi penyedia
+  selalu ditampilkan.</p>
 
   <div class="info">
     <b>Tidak perlu API key.</b> Jika peta tampak kosong, itu bukan karena kunci API. Penyebab
-    paling umum adalah belum ada kader berkoordinat, atau ubin peta terblokir jaringan. Lihat
-    bagian pemecahan masalah di bawah.
+    paling umum adalah belum ada kader berkoordinat, atau ubin peta terblokir jaringan. Bila
+    penyedia gagal, peta otomatis beralih ke penyedia berikutnya dan menampilkan status; jika
+    semua gagal muncul tombol <b>Coba lagi</b>. Lihat bagian pemecahan masalah di bawah.
   </div>
 
   <h3>7.1 Tampilan awal dan daftar belum terpetakan</h3>

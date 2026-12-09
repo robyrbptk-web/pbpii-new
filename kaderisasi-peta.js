@@ -6,7 +6,7 @@
  * - Pencarian + filter pintar: jenis riwayat, jenjang, kelembagaan, tahun, verifikasi
  * - Statistik geo real-time + daftar kader tanpa koordinat
  * - Heatmap opsional (densitas kader)
- * - Basemap keyless: CartoDB Voyager, OpenStreetMap, citra Esri + fallback otomatis
+ * - Basemap keyless: Esri World Street/Topo/Imagery + fallback otomatis
  * - Editor lokasi kader: geocoding Nominatim, klik peta, geser pin, GPS browser
  * - Privasi tiered: PB=penuh, PW/PD=terbatas, PK=wilayah
  */
@@ -43,6 +43,74 @@
 
   const IKON_PETA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18 3 21V6l6-3 6 3 6-3v15l-6 3-6-3z"/><path d="M9 3v15M15 6v15"/></svg>';
 
+  /* --------------------------------------------------------- basemap config */
+  // Penyedia ubin raster tanpa kunci API. Endpoint OpenStreetMap publik sengaja
+  // TIDAK dipakai untuk aplikasi ini karena kebijakan pemakaiannya melarang
+  // aplikasi pihak ketiga membebani tile.openstreetmap.org (sering berakhir
+  // HTTP 403 "Access blocked"). CARTO raster juga tidak dipakai karena ubinnya
+  // sekarang ber-watermark "API KEY REQUIRED" meski merespons 200.
+  // Esri World Basemaps boleh dipakai dengan atribusi dan tidak butuh kunci.
+  // Untuk mengganti penyedia, cukup ubah daftar ini.
+  const BASEMAP_LIST = [
+    {
+      id: 'jalan',
+      label: 'Jalan (Esri)',
+      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+      maxZoom: 19,
+      attribution: 'Tiles &copy; Esri — Source: Esri, HERE, Garmin, &copy; OpenStreetMap contributors'
+    },
+    {
+      id: 'topo',
+      label: 'Topografi (Esri)',
+      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+      maxZoom: 19,
+      attribution: 'Tiles &copy; Esri — Source: Esri, HERE, Garmin, &copy; OpenStreetMap contributors'
+    },
+    {
+      id: 'citra',
+      label: 'Citra Satelit (Esri)',
+      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      maxZoom: 19,
+      attribution: 'Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics, &copy; OpenStreetMap contributors'
+    }
+  ];
+  const BASEMAP_UTAMA = 'jalan';
+
+  function labelBasemap(id) {
+    const p = BASEMAP_LIST.find((x) => x.id === id);
+    return p ? p.label : '';
+  }
+
+  function buatLapisanBasemap(id) {
+    const p = BASEMAP_LIST.find((x) => x.id === id) || BASEMAP_LIST[0];
+    return L.tileLayer(p.url, {
+      maxZoom: p.maxZoom,
+      attribution: p.attribution,
+      keepBuffer: 3,
+      updateWhenIdle: false
+    });
+  }
+
+  // Basemap sederhana untuk peta editor lokasi, lengkap dengan fallback.
+  function pasangBasemapDasar(target) {
+    let indeks = 0;
+    let galat = 0;
+    const buat = () => {
+      const lapisan = buatLapisanBasemap(BASEMAP_LIST[indeks].id).addTo(target);
+      lapisan.on('tileerror', () => {
+        galat += 1;
+        if (galat >= 4 && indeks < BASEMAP_LIST.length - 1) {
+          target.removeLayer(lapisan);
+          indeks += 1;
+          galat = 0;
+          buat();
+        }
+      });
+      return lapisan;
+    };
+    return buat();
+  }
+
   function warnaTier(role) {
     if (role === 'KADERISASI_PB') return '#c7352b';
     if (role === 'KADERISASI_PW') return '#91251d';
@@ -53,6 +121,14 @@
 
   function labelTier(role) {
     return TIER_LABEL[role] || (role === 'kader' ? 'Kader' : (ROLE_LABEL[role] || role || 'Kader'));
+  }
+
+  function pesanGeolokasi(error) {
+    if (!error) return 'Lokasi perangkat tidak dapat diambil.';
+    if (error.code === 1) return 'Izin lokasi ditolak. Aktifkan akses lokasi pada pengaturan browser lalu coba lagi.';
+    if (error.code === 2) return 'Lokasi perangkat tidak tersedia. Periksa GPS atau koneksi jaringan.';
+    if (error.code === 3) return 'Pengambilan lokasi melebihi batas waktu. Coba lagi di area sinyal lebih baik.';
+    return error.message || 'Gagal mengambil lokasi perangkat.';
   }
 
   function idKader(kader) {
@@ -261,10 +337,7 @@
         zoomControl: true, attributionControl: true, minZoom: 4, maxZoom: 18
       }).setView([latAwal, lngAwal], sudahAda ? 14 : 5);
       petaLokasi.attributionControl.setPrefix('');
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-      }).addTo(petaLokasi);
+      pasangBasemapDasar(petaLokasi);
 
       const perbaruiInfo = () => {
         const lat = Number(inpLat.value);
@@ -336,7 +409,7 @@
         const tombol = isi.querySelector('#kdLokasiCari');
         tombol.disabled = true;
         tombol.textContent = 'Mencari…';
-        setStatus('Mencari alamat di OpenStreetMap…');
+        setStatus('Mencari alamat…');
         try {
           const h = await api('lokasiGeocode', { alamat: teksAlamat });
           if (h && Number.isFinite(Number(h.latitude)) && Number.isFinite(Number(h.longitude))) {
@@ -371,7 +444,7 @@
           setStatus(`Lokasi perangkat terpasang (±${Math.round(pos.coords.accuracy || 0)} m).`, 'ok');
           gps.disabled = false;
         }, (err) => {
-          setStatus(err && err.message ? err.message : 'Izin lokasi ditolak.', 'galat');
+          setStatus(pesanGeolokasi(err), 'galat');
           gps.disabled = false;
         }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
       };
@@ -481,6 +554,131 @@
     });
   }
 
+  /* -------------------------------------------- impor koordinat massal CSV */
+
+  function uraiCsvKoordinat(teks) {
+    const baris = String(teks || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    const sah = [];
+    const salah = [];
+    const terlihat = new Set();
+    const pisah = (line) => {
+      if (line.includes(';')) return line.split(';');
+      if (line.includes('\t')) return line.split('\t');
+      return line.split(',');
+    };
+    baris.forEach((line, urut) => {
+      const sel = pisah(line).map((s) => s.trim().replace(/^"(.*)"$/, '$1').trim());
+      if (!sel.length) return;
+      const id = sel[0] || '';
+      const lat = Number(String(sel[1] || '').replace(',', '.'));
+      const lng = Number(String(sel[2] || '').replace(',', '.'));
+      const akurasi = ['alamat', 'kelurahan', 'kecamatan', 'kabupaten', 'manual'].includes((sel[3] || '').toLowerCase())
+        ? (sel[3] || '').toLowerCase() : 'manual';
+      // Lewati baris judul (header) bila kolom kedua bukan angka.
+      if (urut === 0 && (String(sel[1] || '').toLowerCase().includes('lat') || !Number.isFinite(lat))) return;
+      if (!/^[A-Za-z0-9_-]{1,90}$/.test(id)) { salah.push(`Baris ${urut + 1}: ID kader tidak valid`); return; }
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) { salah.push(`Baris ${urut + 1}: koordinat bukan angka`); return; }
+      if (lat < -11 || lat > 6 || lng < 95 || lng > 141) { salah.push(`Baris ${urut + 1}: koordinat di luar Indonesia`); return; }
+      if (terlihat.has(id)) {
+        const posisi = sah.findIndex((x) => x.id === id);
+        if (posisi >= 0) sah[posisi] = { id, lat, lng, akurasi };
+        return;
+      }
+      terlihat.add(id);
+      sah.push({ id, lat, lng, akurasi });
+    });
+    return { sah: sah.slice(0, 300), salah };
+  }
+
+  function bukaImporKoordinat(setelah) {
+    bukaModal({
+      judul: 'Impor Koordinat Massal',
+      sub: 'Tempel CSV atau unggah berkas — maksimal 300 baris per proses',
+      isi: `
+        <div class="kd-field">
+          <label>Berkas CSV</label>
+          <input type="file" id="kdImporBerkas" accept=".csv,text/csv,text/plain">
+        </div>
+        <div class="kd-field">
+          <label>Data CSV</label>
+          <textarea id="kdImporTeks" rows="8" spellcheck="false" placeholder="kader_id,latitude,longitude,akurasi&#10;ADM-0001,-6.288,106.800,alamat&#10;ADM-0002,-7.250,112.750,kabupaten"></textarea>
+          <p class="kd-hint">Kolom: <b>ID kader, latitude, longitude</b>, opsional akurasi (alamat/kelurahan/kecamatan/kabupaten/manual). Baris judul otomatis dilewati.</p>
+        </div>
+        <p class="kd-lokasi-status" id="kdImporStatus"></p>
+      `,
+      kaki: `
+        <button class="kd-btn garis" type="button" data-batal>Batal</button>
+        <button class="kd-btn merah" type="button" data-mulai>Mulai Impor</button>
+      `,
+      sempit: false
+    });
+
+    const isi = KD.el('kdModalIsi');
+    const kaki = KD.el('kdModalKaki');
+    const status = isi.querySelector('#kdImporStatus');
+    const ta = isi.querySelector('#kdImporTeks');
+    const berkas = isi.querySelector('#kdImporBerkas');
+    const tombol = kaki.querySelector('[data-mulai]');
+    const setStatus = (teks, jenis) => {
+      status.textContent = teks || '';
+      status.className = 'kd-lokasi-status' + (jenis ? ' ' + jenis : '');
+    };
+
+    berkas.onchange = () => {
+      const file = berkas.files && berkas.files[0];
+      if (!file) return;
+      if (file.size > 512 * 1024) { setStatus('Berkas terlalu besar (maks 512 KB).', 'galat'); return; }
+      const reader = new FileReader();
+      reader.onload = () => { ta.value = String(reader.result || '').slice(0, 200000); setStatus('Berkas dimuat. Periksa lalu mulai impor.'); };
+      reader.onerror = () => setStatus('Gagal membaca berkas.', 'galat');
+      reader.readAsText(file);
+    };
+
+    kaki.querySelector('[data-batal]').onclick = tutupModal;
+
+    tombol.onclick = async () => {
+      const { sah, salah } = uraiCsvKoordinat(ta.value);
+      if (!sah.length) {
+        setStatus(salah.length ? salah[0] : 'Tidak ada baris koordinat yang valid.', 'galat');
+        return;
+      }
+      if (!window.confirm(`Impor ${sah.length} koordinat sekarang? Lokasi lama pada kader yang sama akan diperbarui.`)) return;
+      tombol.disabled = true;
+      tombol.textContent = 'Mengimpor…';
+      let selesai = 0;
+      const gagal = salah.slice();
+      const antre = sah.slice();
+      const kerja = async () => {
+        while (antre.length) {
+          const row = antre.shift();
+          try {
+            await api('lokasiSimpan', {
+              kader_id: row.id,
+              latitude: row.lat,
+              longitude: row.lng,
+              akurasi: row.akurasi,
+              sumber: 'import',
+              alamat_lengkap: ''
+            });
+          } catch (error) {
+            gagal.push(`${row.id}: ${error.message || 'gagal disimpan'}`);
+          }
+          selesai += 1;
+          setStatus(`Memproses ${selesai}/${sah.length} baris…`, '');
+        }
+      };
+      await Promise.all([kerja(), kerja(), kerja()]);
+      const berhasil = sah.length - gagal.length;
+      setStatus(`Selesai: ${berhasil} koordinat tersimpan, ${gagal.length} gagal.`, gagal.length ? 'galat' : 'ok');
+      tombol.disabled = false;
+      tombol.textContent = 'Impor Lagi';
+      if (berhasil > 0 && typeof setelah === 'function') setelah();
+      if (gagal.length) {
+        setStatus(`Selesai: ${berhasil} tersimpan, ${gagal.length} gagal. ${gagal.slice(0, 3).join(' · ')}`, 'galat');
+      }
+    };
+  }
+
   /* ------------------------------------------------------------- modul peta */
 
   function modulPeta() {
@@ -494,6 +692,12 @@
     let filterAktif = { provinsi: '', kabupaten: '', q: '', jenis: '', jenjang: '', lembaga: '', tahun: '', verifikasi: false, heatmap: false, hanyaBersedia: true };
     let privasiTier = 'wilayah';
     let statistikExtra = null;
+    let basemapAktif = null;
+    let basemapId = BASEMAP_UTAMA;
+    let kontrolBasemap = null;
+    let heatLegend = null;
+    let versiMuatKader = 0;
+    let versiMuatTanpa = 0;
 
     function adaFilter() {
       return Boolean(filterAktif.q || filterAktif.provinsi || filterAktif.kabupaten || filterAktif.jenis || filterAktif.jenjang || filterAktif.lembaga || filterAktif.tahun || filterAktif.verifikasi);
@@ -536,6 +740,7 @@
     }
 
     async function muatKader() {
+      const versi = ++versiMuatKader;
       const tombol = wadah.querySelector('#kdMuatPeta');
       if (tombol) { tombol.disabled = true; tombol.textContent = 'Memuat…'; }
       try {
@@ -545,6 +750,7 @@
           api('petaKaderList', badan),
           api('petaKaderStatistik', badan)
         ]);
+        if (versi !== versiMuatKader) return;
         if (hasilList.status === 'rejected') throw hasilList.reason;
         const hasil = hasilList.value;
         dataKader = hasil.baris || [];
@@ -555,17 +761,21 @@
         updateBadge();
         updateKosong();
       } catch (error) {
+        if (versi !== versiMuatKader) return;
         if (error.kode === 'sesi_berakhir') return KD.paksaMasuk();
         toast(error.message, true);
       } finally {
-        if (tombol) { tombol.disabled = false; tombol.textContent = 'Terapkan Filter'; }
+        if (versi === versiMuatKader && tombol) { tombol.disabled = false; tombol.textContent = 'Terapkan Filter'; }
       }
     }
 
     async function muatTanpaLokasi() {
+      const versi = ++versiMuatTanpa;
       try {
-        const hasil = await api('petaKaderTanpaLokasi', { q: filterAktif.q });
+        const hasil = await api('petaKaderTanpaLokasi', { ...filterAktif });
+        if (versi !== versiMuatTanpa) return;
         dataTanpaLokasi = hasil.baris || [];
+        statistikExtra = statistikExtra || null;
         updateStatistik();
         updateKosong();
       } catch (error) {
@@ -573,44 +783,93 @@
       }
     }
 
-    function basemap() {
-      // Semua penyedia di bawah ini benar-benar tanpa kunci API. CartoDB
-      // ditinggalkan karena ubinnya ber-watermark "API KEY REQUIRED" walau
-      // merespons HTTP 200.
-      const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-      });
-      const jalan = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-        maxZoom: 19,
-        attribution: 'Tiles &copy; Esri — Source: Esri, HERE, Garmin, OpenStreetMap contributors'
-      });
-      const citra = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-        maxZoom: 19,
-        attribution: 'Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics'
-      });
-      osm.addTo(peta);
-      L.control.layers(
-        { 'Jalan (OpenStreetMap)': osm, 'Jalan (Esri)': jalan, 'Citra Satelit': citra },
-        null,
-        { position: 'bottomright', collapsed: true }
-      ).addTo(peta);
+    let petaStatusTimer = null;
 
-      // Bila OSM diblokir jaringan tertentu, beralih otomatis ke Esri World
-      // Street Map (juga tanpa kunci API) agar peta tetap tampil.
+    function statusPeta(teks, jenis) {
+      const kotak = wadah && wadah.querySelector('#kdPetaStatus');
+      if (!kotak) return;
+      if (petaStatusTimer) { clearTimeout(petaStatusTimer); petaStatusTimer = null; }
+      if (!teks) { kotak.hidden = true; kotak.innerHTML = ''; return; }
+      kotak.hidden = false;
+      kotak.className = 'kd-peta-status' + (jenis ? ' ' + jenis : '');
+      kotak.innerHTML = jenis === 'galat'
+        ? `<span>${esc(teks)}</span><button type="button" class="kd-btn kecil" id="kdPetaCobaLagi">Coba lagi</button>`
+        : `<span>${esc(teks)}</span>`;
+      const tombol = kotak.querySelector('#kdPetaCobaLagi');
+      if (tombol) tombol.onclick = () => pasangBasemap();
+      if (jenis !== 'galat') {
+        petaStatusTimer = setTimeout(() => { if (kotak) { kotak.hidden = true; kotak.innerHTML = ''; } }, 4200);
+      }
+    }
+
+    // Basemap utama + fallback berantai. Setiap penyedia memakai ubin raster
+    // tanpa kunci API; hanya Esri yang dipakai (lihat BASEMAP_LIST).
+    function pasangBasemap() {
+      const lapisan = {};
+      BASEMAP_LIST.forEach((p) => { lapisan[p.label] = buatLapisanBasemap(p.id); });
+      const urutan = BASEMAP_LIST.map((p) => p.id);
+      let indeks = Math.max(0, urutan.indexOf(BASEMAP_UTAMA));
+      let aktif = lapisan[BASEMAP_LIST[indeks].label];
       let galat = 0;
-      let dialihkan = false;
-      osm.on('tileerror', () => {
-        galat += 1;
-        if (!dialihkan && galat >= 4) {
-          dialihkan = true;
-          try {
-            peta.removeLayer(osm);
-            jalan.addTo(peta);
-            toast('Basemap OpenStreetMap tidak dapat dimuat. Beralih ke Esri World Street Map.', true);
-          } catch (e) { /* diabaikan */ }
+      let sibuk = false;
+
+      // Hapus basemap lama bila ada (untuk tombol "Coba lagi").
+      if (typeof basemapAktif !== 'undefined' && basemapAktif) {
+        try { peta.removeLayer(basemapAktif); } catch (e) { /* diabaikan */ }
+      }
+      aktif.addTo(peta);
+      basemapAktif = aktif;
+
+      const pilih = (id) => {
+        const i = urutan.indexOf(id);
+        if (i < 0) return;
+        indeks = i;
+        galat = 0;
+        if (basemapAktif && basemapAktif !== lapisan[BASEMAP_LIST[i].label]) {
+          try { peta.removeLayer(basemapAktif); } catch (e) { /* diabaikan */ }
         }
+        aktif = lapisan[BASEMAP_LIST[i].label];
+        basemapAktif = aktif;
+        if (!peta.hasLayer(aktif)) aktif.addTo(peta);
+        statusPeta(`Basemap: ${labelBasemap(id)}`, '');
+      };
+
+      const gantiKarenaGalat = () => {
+        if (sibuk) return;
+        sibuk = true;
+        let berikut = indeks + 1;
+        if (berikut >= urutan.length) {
+          statusPeta('Basemap tidak dapat dimuat. Periksa koneksi internet Anda lalu coba lagi.', 'galat');
+          sibuk = false;
+          return;
+        }
+        const idBaru = urutan[berikut];
+        pilih(idBaru);
+        statusPeta(`Penyedia peta sebelumnya gagal. Beralih ke ${labelBasemap(idBaru)}.`, '');
+        setTimeout(() => { sibuk = false; }, 800);
+      };
+
+      const pantau = (lyr) => {
+        lyr.on('tileerror', () => {
+          if (lyr !== basemapAktif) return;
+          galat += 1;
+          if (galat >= 5) gantiKarenaGalat();
+        });
+        lyr.on('load', () => { galat = 0; });
+      };
+      Object.values(lapisan).forEach(pantau);
+
+      if (typeof kontrolBasemap !== 'undefined' && kontrolBasemap) {
+        try { peta.removeControl(kontrolBasemap); } catch (e) { /* diabaikan */ }
+      }
+      kontrolBasemap = L.control.layers(lapisan, null, { position: 'bottomright', collapsed: true }).addTo(peta);
+      peta.off('baselayerchange');
+      peta.on('baselayerchange', (e) => {
+        const p = BASEMAP_LIST.find((x) => x.label === e.name);
+        if (p) pilih(p.id);
       });
+      basemapId = urutan[indeks];
+      statusPeta(`Basemap: ${labelBasemap(basemapId)}`, '');
     }
 
     function gambarMarker() {
@@ -642,18 +901,18 @@
         const points = dataKader.map((k) => [k.latitude, k.longitude, 0.6]);
         heatLayer = L.heatLayer(points, { radius: 26, blur: 16, maxZoom: 14, gradient: { 0.35: '#efe6c8', 0.6: '#e3b23c', 1: '#c7352b' } });
         peta.addLayer(heatLayer);
-        if (!wadah.querySelector('.kd-heatmap-legend')) {
-          const legend = L.control({ position: 'bottomleft' });
-          legend.onAdd = () => {
+        if (!heatLegend) {
+          heatLegend = L.control({ position: 'bottomleft' });
+          heatLegend.onAdd = () => {
             const div = L.DomUtil.create('div', 'kd-heatmap-legend');
             div.innerHTML = '<span>Rendah</span><i></i><span>Tinggi</span>';
             return div;
           };
-          legend.addTo(peta);
+          heatLegend.addTo(peta);
         }
-      } else {
-        const lama = wadah.querySelector('.kd-heatmap-legend');
-        if (lama) lama.remove();
+      } else if (heatLegend) {
+        try { peta.removeControl(heatLegend); } catch (e) { /* diabaikan */ }
+        heatLegend = null;
       }
 
       if (dataKader.length) {
@@ -703,7 +962,6 @@
     function updateStatistik() {
       const stat = wadah.querySelector('#kdPetaStatistik');
       if (!stat) return;
-      const total = dataKader.length;
       const byProv = {};
       const byKab = {};
       const byRole = {};
@@ -714,13 +972,33 @@
         byRole[k.role] = (byRole[k.role] || 0) + 1;
         byAkurasi[k.akurasi] = (byAkurasi[k.akurasi] || 0) + 1;
       });
-      const provLengkap = Object.entries(byProv).sort((a, b) => b[1] - a[1]).slice(0, 5);
+      const extra = (statistikExtra && typeof statistikExtra === 'object') ? statistikExtra : {};
+      const angkaAman = (v, cadangan) => Number.isFinite(Number(v)) ? Number(v) : cadangan;
+      const terpetakan = angkaAman(extra.total, dataKader.length);
+      const totalAktif = angkaAman(extra.totalKader, terpetakan + dataTanpaLokasi.length);
+      const tanpa = angkaAman(extra.tanpaKoordinat, dataTanpaLokasi.length);
+      const terverifikasi = angkaAman(extra.terverifikasi, dataKader.filter((k) => k.diverifikasi).length);
+      const provCount = Array.isArray(extra.byProvinsi) ? extra.byProvinsi.length : Object.keys(byProv).length;
+      const kabCount = Array.isArray(extra.byKabupaten) ? extra.byKabupaten.length : Object.keys(byKab).length;
+      const persen = angkaAman(extra.persenTerpetakan, totalAktif ? Math.round((terpetakan / totalAktif) * 1000) / 10 : 0);
+      const provLengkap = Array.isArray(extra.byProvinsi) && extra.byProvinsi.length
+        ? extra.byProvinsi.slice(0, 5).map((p) => [p.nama, p.total])
+        : Object.entries(byProv).sort((a, b) => b[1] - a[1]).slice(0, 5);
 
       let html = `
         <div class="kd-stat-grid">
-          <div class="kd-stat"><b>${angka(total)}</b><span>Kader Terpetakan</span></div>
-          <div class="kd-stat"><b>${angka(Object.keys(byProv).length)}</b><span>Provinsi</span></div>
-          <div class="kd-stat"><b>${angka(Object.keys(byKab).length)}</b><span>Kab/Kota</span></div>
+          <div class="kd-stat"><b>${angka(totalAktif)}</b><span>Total Kader Aktif</span></div>
+          <div class="kd-stat hijau"><b>${angka(terpetakan)}</b><span>Kader Terpetakan</span></div>
+          <div class="kd-stat kuning"><b>${angka(tanpa)}</b><span>Belum Punya Koordinat</span></div>
+        </div>
+        <div class="kd-stat-grid" style="margin-top:8px">
+          <div class="kd-stat"><b>${angka(provCount)}</b><span>Provinsi Terpetakan</span></div>
+          <div class="kd-stat"><b>${angka(kabCount)}</b><span>Kab/Kota Terpetakan</span></div>
+          <div class="kd-stat"><b>${angka(terverifikasi)}</b><span>Lokasi Diverifikasi</span></div>
+        </div>
+        <div class="kd-peta-persen">
+          <div class="bar"><i style="width:${Math.max(0, Math.min(100, persen))}%"></i></div>
+          <span><b>${angka(persen)}%</b> kader aktif sudah memiliki koordinat</span>
         </div>`;
 
       if (Object.keys(byRole).length) {
@@ -737,16 +1015,6 @@
 
       if (provLengkap.length) {
         html += `<div style="margin-top:8px;font-size:11.5px;color:#3b4b5a;line-height:1.55">Top provinsi: ${provLengkap.map(([n, j]) => `${esc(n || 'Tidak diketahui')} (${angka(j)})`).join(', ')}</div>`;
-      }
-
-      if (statistikExtra && typeof statistikExtra === 'object') {
-        html += `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--kd-line)">
-          <div class="kd-stat-grid">
-            <div class="kd-stat"><b>${angka(statistikExtra.totalKader || 0)}</b><span>Total Kader Aktif</span></div>
-            <div class="kd-stat kuning"><b>${angka(statistikExtra.tanpaKoordinat || 0)}</b><span>Belum Punya Koordinat</span></div>
-            <div class="kd-stat hijau"><b>${angka(statistikExtra.terverifikasi || 0)}</b><span>Lokasi Diverifikasi</span></div>
-          </div>
-        </div>`;
       }
 
       html += `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--kd-line)">
@@ -841,11 +1109,27 @@
     }
 
     function eksporCsv() {
-      if (!dataKader.length) { toast('Tidak ada data untuk diekspor.', true); return; }
-      const kepala = ['Nama', 'ID Kader', 'Peran', 'Provinsi', 'Kabupaten', 'Kecamatan', 'Latitude', 'Longitude', 'Akurasi', 'Diverifikasi'];
+      if (!dataKader.length) { toast('Tidak ada data untuk diekspor pada filter saat ini.', true); return; }
+      const kepala = [
+        'ID Kader', 'Nama', 'Provinsi', 'Kabupaten/Kota', 'Jenjang',
+        'Status Verifikasi', 'Latitude', 'Longitude', 'Status Koordinat'
+      ];
+      const statusKoordinat = (k) => {
+        const label = AKURASI_LABEL[k.akurasi] || k.akurasi || '';
+        return (k.akurasi === 'alamat' || k.akurasi === 'manual')
+          ? 'Presisi/manual'
+          : `Perkiraan wilayah${label ? ' (' + label + ')' : ''}`;
+      };
       const baris = dataKader.map((k) => [
-        k.nama, k.kader_id, labelTier(k.role), k.provinsi, k.kabupaten, k.kecamatan,
-        k.latitude, k.longitude, AKURASI_LABEL[k.akurasi] || k.akurasi, k.diverifikasi ? 'Ya' : 'Tidak'
+        k.kader_id,
+        k.nama,
+        k.provinsi,
+        k.kabupaten,
+        [k.training, k.talim, k.kursus].filter(Boolean).join('; '),
+        k.diverifikasi ? 'Terverifikasi' : 'Belum terverifikasi',
+        k.latitude,
+        k.longitude,
+        statusKoordinat(k)
       ]);
       const csv = [kepala, ...baris].map((r) => r.map((v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
       const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
@@ -857,6 +1141,7 @@
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 3000);
+      toast(`${angka(dataKader.length)} baris diekspor sesuai filter aktif.`);
     }
 
     function lokasiSaya() {
@@ -878,7 +1163,7 @@
         peta.setView([lat, lng], 11);
         toast('Menampilkan lokasi perangkat Anda.');
       }, (err) => {
-        toast(err && err.message ? err.message : 'Izin lokasi ditolak.', true);
+        toast(pesanGeolokasi(err), true);
       }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
     }
 
@@ -901,6 +1186,7 @@
             <div class="kd-spacer"></div>
             <div class="kd-aksi">
               <button class="kd-btn garis" type="button" id="kdToggleFilter">Filter</button>
+              <button class="kd-btn garis" type="button" id="kdImporPeta">Impor Koordinat</button>
               <button class="kd-btn garis" type="button" id="kdTambahLokasi">+ Lokasi Kader</button>
               <button class="kd-btn garis" type="button" id="kdEksporPeta">Ekspor CSV</button>
               <button class="kd-btn merah" type="button" id="kdMuatPeta">Terapkan Filter</button>
@@ -918,6 +1204,10 @@
               <label class="kd-cek"><input type="checkbox" id="kdPetaVerifikasi"> Hanya diverifikasi</label>
               <label class="kd-cek"><input type="checkbox" id="kdPetaHeatmap"> Heatmap densitas</label>
             </div>
+            <div class="kd-peta-filteraksi">
+              <button class="kd-btn garis kecil" type="button" id="kdResetPeta">Reset Filter</button>
+              <span class="kd-peta-petunjuk">Filter berlaku otomatis. Statistik, marker, heatmap, dan ekspor mengikuti filter aktif.</span>
+            </div>
           </div>
           <div class="kd-peta-body">
             <div class="kd-peta-mapwrap">
@@ -927,6 +1217,7 @@
                 <button class="kd-btn" type="button" id="kdPetaPenuh">⛶ Layar Penuh</button>
               </div>
               <div class="kd-peta-badge" id="kdPetaBadge"><i></i> Memuat…</div>
+              <div class="kd-peta-status" id="kdPetaStatus" hidden></div>
               <div class="kd-peta-kosong" id="kdPetaKosong" hidden>
                 <div class="ikon">${IKON_PETA}</div>
                 <b id="kdKosongJudul">Peta belum memiliki titik</b>
@@ -966,7 +1257,7 @@
         minZoom: 4, maxZoom: 18, scrollWheelZoom: true, worldCopyJump: true
       }).setView([-2.5, 118], 5);
       peta.attributionControl.setPrefix('');
-      basemap();
+      pasangBasemap();
 
       // Filter bar bisa diciutkan di layar kecil.
       const filterBar = container.querySelector('#kdPetaFilterBar');
@@ -1005,6 +1296,8 @@
         if (window.innerWidth <= 760) { filterBar.classList.add('tertutup'); toggleFilter.textContent = 'Filter'; }
       };
       container.querySelector('#kdTambahLokasi').onclick = () => bukaDaftarTanpaLokasi(() => { muatKader(); muatTanpaLokasi(); });
+      container.querySelector('#kdImporPeta').onclick = () => bukaImporKoordinat(() => { muatKader(); muatTanpaLokasi(); });
+      container.querySelector('#kdResetPeta').onclick = resetPeta;
       container.querySelector('#kdEksporPeta').onclick = eksporCsv;
       container.querySelector('#kdPetaLokasiSaya').onclick = lokasiSaya;
       container.querySelector('#kdPetaPenuh').onclick = layarPenuh;

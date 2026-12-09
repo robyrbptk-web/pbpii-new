@@ -936,6 +936,22 @@ table.kd-tabel tbody tr:last-child td { border-bottom: 0; }
   font-size: 12px; font-weight: 650; color: var(--kd-navy); cursor: pointer;
 }
 .kd-peta-filtergrid .kd-cek input { width: 16px; height: 16px; accent-color: var(--kd-blue); }
+.kd-peta-filteraksi {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--kd-line);
+}
+.kd-peta-petunjuk { font-size: 11px; color: var(--kd-muted); line-height: 1.4; }
+.kd-peta-persen { margin-top: 10px; }
+.kd-peta-persen .bar {
+  height: 8px; border-radius: 99px; background: #e7eef5; overflow: hidden; margin-bottom: 5px;
+}
+.kd-peta-persen .bar i {
+  display: block; height: 100%; border-radius: 99px;
+  background: linear-gradient(90deg, var(--kd-blue), #2fa664);
+  transition: width .45s var(--kd-ease);
+}
+.kd-peta-persen span { font-size: 11px; color: var(--kd-muted); }
+.kd-peta-persen span b { color: var(--kd-navy); }
 .kd-peta-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 344px;
@@ -974,6 +990,16 @@ table.kd-tabel tbody tr:last-child td { border-bottom: 0; }
   font-size: 11.5px; font-weight: 750; color: var(--kd-navy);
 }
 .kd-peta-badge i { width: 8px; height: 8px; border-radius: 50%; background: #2fa664; box-shadow: 0 0 0 3px rgb(47 166 100 / 18%); }
+.kd-peta-status {
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 540;
+  display: flex; align-items: center; gap: 10px; max-width: calc(100% - 132px);
+  padding: 8px 12px; border-radius: 10px;
+  background: rgb(255 255 255 / 97%); border: 1px solid var(--kd-line);
+  box-shadow: 0 6px 18px rgb(11 39 67 / 16%);
+  font-size: 11.5px; font-weight: 650; color: var(--kd-navy);
+}
+.kd-peta-status.galat { background: #fff4f2; border-color: #f0c4bc; color: var(--kd-red-deep); }
+.kd-peta-status .kd-btn.kecil { min-height: 30px; padding: 4px 10px; font-size: 11px; }
 /* Ikon pemilih basemap: stok Leaflet menunjuk gambar yang tidak disertakan,
    jadi tampilkan ikon lapisan lewat SVG data URI agar tidak kotak kosong. */
 .leaflet-control-layers-toggle {
