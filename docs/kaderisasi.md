@@ -28,10 +28,10 @@ tertahan cache lama.
 
 | Alamat | Status | Perilaku |
 | --- | --- | --- |
-| `https://kaderisasi.pbpii.or.id/` | **Terdaftar di DNS (CNAME)** | Belum ditambahkan ke project Vercel `pbpii-new`; redirect fase 2 **ditangguhkan** sampai subdomain terverifikasi di Vercel |
+| `https://kaderisasi.pbpii.or.id/` | **Aktif** | Rewrite host-scoped ke `kaderisasi.html` (alias menunjuk deploy production terbaru) |
 | `https://kaderisasi.pbpii.or.id/kaderisasi` | Kanonis | Redirect 307 ke `/` (query dipertahankan) |
 | `https://kaderisasi.pbpii.or.id/app/kaderisasi` | Kanonis | Redirect 307 ke `/` |
-| `https://pbpii.or.id/kaderisasi` | Lama | Tetap berfungsi sampai DNS + domain Vercel aktif; setelah itu diarahkan ke subdomain (fase 2) |
+| `https://pbpii.or.id/kaderisasi` | Lama | Redirect 307 ke `https://kaderisasi.pbpii.or.id/` (query dipertahankan browser; fragmen ikut terbawa) |
 
 - Modul ini **bukan aplikasi terpisah**: satu project Vercel `pbpii-new`
   melayani `pbpii.or.id`, `www`, `sso`, dan `kaderisasi` (subdomain). Tidak ada
@@ -53,12 +53,12 @@ tertahan cache lama.
   `https://kaderisasi.pbpii.or.id/?undangan=…`, di domain lama tetap
   `/kaderisasi?undangan=…`.
 
-**Langkah manual (di luar repo):** tambahkan `kaderisasi` CNAME di cPanel
-mengarah ke `cname.vercel-dns.com` (TTL 300), lalu tambahkan domain
-`kaderisasi.pbpii.or.id` ke project Vercel `pbpii-new`. Setelah keduanya aktif
-dan diuji, barulah redirect domain lama (`/kaderisasi` → subdomain) diaktifkan
-pada deploy berikutnya. HSTS sudah `includeSubDomains`, jadi subdomain wajib
-HTTPS (Vercel menyediakan sertifikat otomatis).
+**Status pemasangan:** CNAME `kaderisasi` sudah aktif, domain sudah terpasang di
+project Vercel `pbpii-new`, dan alias `kaderisasi.pbpii.or.id` otomatis mengikuti
+deploy production terbaru. Redirect domain lama (`/kaderisasi`,
+`/kaderisasi.html`, dan `/app/kaderisasi` → subdomain) sudah diaktifkan di
+`vercel.json` dan diuji pada deploy ini. HSTS sudah `includeSubDomains`, jadi
+subdomain wajib HTTPS (Vercel menyediakan sertifikat otomatis).
 
 
 ## 2. Arsitektur data

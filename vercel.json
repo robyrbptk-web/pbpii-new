@@ -29,6 +29,24 @@
       "has": [{ "type": "host", "value": "kaderisasi\\.pbpii\\.or\\.id" }],
       "destination": "/",
       "permanent": false
+    },
+    {
+      "source": "/kaderisasi",
+      "has": [{ "type": "host", "value": "^(www\\.)?pbpii\\.or\\.id$" }],
+      "destination": "https://kaderisasi.pbpii.or.id/",
+      "permanent": false
+    },
+    {
+      "source": "/kaderisasi.html",
+      "has": [{ "type": "host", "value": "^(www\\.)?pbpii\\.or\\.id$" }],
+      "destination": "https://kaderisasi.pbpii.or.id/",
+      "permanent": false
+    },
+    {
+      "source": "/app/kaderisasi",
+      "has": [{ "type": "host", "value": "^(www\\.)?pbpii\\.or\\.id$" }],
+      "destination": "https://kaderisasi.pbpii.or.id/",
+      "permanent": false
     }
   ],
   "rewrites": [
