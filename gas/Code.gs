@@ -3157,6 +3157,16 @@ function normalizeWa_(nomor) {
   return /^62\d{8,14}$/.test(angka) ? angka : '';
 }
 
+/** Titik pendaftaran harus berada di wilayah Indonesia. */
+function koordinatIndonesia_(lat, lng) {
+  var a = String(lat == null ? '' : lat).trim();
+  var b = String(lng == null ? '' : lng).trim();
+  if (!a || !b) return false;
+  var x = Number(a);
+  var y = Number(b);
+  return isFinite(x) && isFinite(y) && x >= -11.5 && x <= 6.5 && y >= 94 && y <= 142;
+}
+
 function orgRegister_(body) {
   throttle_('org-register', clientIp_(body));
   assertCaptcha_(body);
@@ -3196,6 +3206,16 @@ function orgRegister_(body) {
   if (skUrl && !/^https:\/\//i.test(skUrl)) {
     throw new Error('Tautan SK harus diawali https://');
   }
+  if (!koordinatIndonesia_(body.latitude, body.longitude)) {
+    throw new Error('Izin lokasi diperlukan. Akun belum bisa dibuat tanpa titik lokasi yang valid di wilayah Indonesia.');
+  }
+
+  const latitude = Math.round(Number(body.latitude) * 1e6) / 1e6;
+  const longitude = Math.round(Number(body.longitude) * 1e6) / 1e6;
+  const akurasi = Math.max(0, Math.min(100000, Math.round(Number(body.locationAccuracy) || 0)));
+  const infoLokasi = 'Lokasi pendaftaran (sekali): ' + latitude.toFixed(6) + ', ' + longitude.toFixed(6) +
+    (akurasi ? ' (±' + akurasi + ' m)' : '');
+  const catatan = ((note ? note.slice(0, 430) + ' | ' : '') + infoLokasi).slice(0, 500);
 
   const orgs = rows_(APP.SHEET_ORGS);
   if (orgs.some(function (org) { return String(org.email).toLowerCase() === email; })) {
@@ -3225,7 +3245,7 @@ function orgRegister_(body) {
   sheet_(APP.SHEET_ORGS).appendRow([
     id, jenjang, name, province, district, subdistrict, parent.id,
     email, sandi.hash, sandi.salt, phone, skUrl, 'pending',
-    '', '', now, now, '', note || ('Menunggu verifikasi ' + parent.name)
+    '', '', now, now, '', catatan
   ]);
 
   notifKirim_(NOTIF_KOTAK_ADMIN, {

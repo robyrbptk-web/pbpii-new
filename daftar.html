@@ -39,6 +39,18 @@
     .hint.warn{color:#8a5a00}
     .preview{margin-top:7px;padding:12px 14px;border:1px dashed #c9d7e4;border-radius:10px;background:#f8fbfd;font-size:12.5px;color:#42546a}
     .preview b{color:var(--navy)}
+    .lokasi-box{display:flex;gap:13px;align-items:flex-start;padding:14px;border:1px solid #d5e0eb;border-radius:12px;background:#f8fbfd}
+    .lokasi-ikon{flex:none;width:40px;height:40px;border-radius:11px;background:#e8f1f8;color:var(--blue);display:grid;place-items:center}
+    .lokasi-teks{flex:1;min-width:0;font-size:12.5px;line-height:1.55;color:#42546a}
+    .lokasi-teks b{display:block;color:var(--navy);font-size:13px;margin-bottom:2px}
+    .lokasi-teks p{margin:0 0 6px}
+    .lokasi-status{font-weight:750;color:var(--muted)}
+    .lokasi-status.ok{color:var(--green)}
+    .lokasi-status.err{color:var(--red)}
+    .lokasi-status.proses{color:var(--blue)}
+    button.lokasi-ambil{flex:none;border:1px solid #b9cee1;background:#fff;color:var(--navy);border-radius:10px;padding:10px 13px;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;min-height:42px;transition:background .2s,border-color .2s}
+    button.lokasi-ambil:hover{background:#eef6fc;border-color:#8fb9d8}
+    button.lokasi-ambil:disabled{opacity:.6;cursor:wait}
     .consent{display:flex;gap:10px;align-items:flex-start;padding:12px 13px;border:1px solid #d5e0eb;border-radius:10px;background:#f8fbfd;font-size:12.5px;line-height:1.55;color:#42546a}
     .consent input{width:18px;height:18px;min-height:0;flex:none;margin-top:2px;padding:0;accent-color:var(--navy)}
     .consent a{color:var(--blue);font-weight:700}
@@ -51,7 +63,7 @@
     .msg.ok{background:#eff9f0;color:#17642c;border:1px solid #d2ead6}
     .foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:20px;font-size:12.5px;font-weight:700}
     .foot a{display:inline-flex;align-items:center;min-height:44px}
-    @media(max-width:560px){.grid{grid-template-columns:minmax(0,1fr)}.card{padding:21px 17px;border-radius:15px}.seg{grid-template-columns:1fr}.seg label{display:flex;justify-content:space-between;align-items:center;text-align:left;padding:12px 14px}.seg small{margin:0}.seg small{margin-left:8px}input,select,textarea{font-size:16px}select{max-width:100%}.brand small,.hint{font-size:12px}.seg small{font-size:11.5px}.preview{font-size:12.5px}}
+    @media(max-width:560px){.grid{grid-template-columns:minmax(0,1fr)}.card{padding:21px 17px;border-radius:15px}.seg{grid-template-columns:1fr}.seg label{display:flex;justify-content:space-between;align-items:center;text-align:left;padding:12px 14px}.seg small{margin:0}.seg small{margin-left:8px}input,select,textarea{font-size:16px}select{max-width:100%}.brand small,.hint{font-size:12px}.seg small{font-size:11.5px}.preview{font-size:12.5px}.lokasi-box{flex-wrap:wrap;gap:10px}.lokasi-ambil{width:100%}}
   </style>
   <link rel="stylesheet" href="/design.css">
   <link rel="stylesheet" href="/captcha.css">
@@ -67,7 +79,7 @@
 
     <main class="card">
       <h1>Daftar akun lembaga</h1>
-      <p class="intro">Akun untuk Pengurus Wilayah (provinsi), Pengurus Daerah (kota/kabupaten), dan Pengurus Komisariat (kecamatan). Setelah didaftarkan, atasan langsung atau PB PII akan memverifikasi agar akun berstatus resmi.</p>
+      <p class="intro">Akun untuk Pengurus Wilayah (provinsi), Pengurus Daerah (kota/kabupaten), dan Pengurus Komisariat (kecamatan). Nomor WhatsApp dan titik lokasi wajib diisi. Lokasi diambil <b>sekali</b> saat pendaftaran untuk mencocokkan wilayah lembaga — setelah itu kami tidak melacak lokasi Anda. Atasan langsung atau PB PII akan memverifikasi agar akun berstatus resmi.</p>
 
       <form id="registerForm" novalidate>
         <label class="lbl">Jenjang lembaga</label>
@@ -99,16 +111,31 @@
             <div class="hint" id="regionHint" hidden></div>
           </div>
 
+          <div class="field full">
+            <label class="lbl">Lokasi saat ini *</label>
+            <div class="lokasi-box">
+              <div class="lokasi-ikon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+              </div>
+              <div class="lokasi-teks">
+                <b>Diperlukan sekali untuk verifikasi wilayah</b>
+                <p>Titik lokasi dipakai hanya untuk mencocokkan wilayah lembaga saat pendaftaran. Setelah itu kami tidak memantau atau memperbarui lokasi Anda secara otomatis. Akun belum bisa dibuat tanpa izin lokasi.</p>
+                <div class="lokasi-status" id="lokasiStatus" role="status" aria-live="polite">Lokasi belum diambil. Klik “Ambil lokasi”, lalu izinkan akses lokasi saat browser bertanya.</div>
+              </div>
+              <button class="lokasi-ambil" type="button" id="lokasiBtn">Ambil lokasi</button>
+            </div>
+          </div>
+
           <div class="field full"><label class="lbl" for="email">Email lembaga *</label><input id="email" type="email" autocomplete="email" placeholder="sekretariat@contoh.org" required><div class="hint">Satu email untuk satu lembaga. Email ini dipakai untuk login.</div></div>
           <div class="field"><label class="lbl" for="password">Kata sandi *</label><input id="password" type="password" autocomplete="new-password" minlength="8" placeholder="Minimal 8 karakter" required></div>
           <div class="field"><label class="lbl" for="password2">Ulangi kata sandi *</label><input id="password2" type="password" autocomplete="new-password" minlength="8" required></div>
-          <div class="field"><label class="lbl" for="phone">Nomor WhatsApp *</label><input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="08xx xxxx xxxx" required aria-required="true"><div class="hint">Wajib. Nomor ini dipakai verifikator untuk menghubungi lembaga.</div></div>
+          <div class="field"><label class="lbl" for="phone">Nomor WhatsApp (wajib) *</label><input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="08xx xxxx xxxx" required aria-required="true"><div class="hint">Wajib diisi. Tanpa nomor WhatsApp yang valid, akun tidak dapat dibuat. Nomor ini dipakai verifikator untuk menghubungi lembaga.</div></div>
           <div class="field"><label class="lbl" for="skUrl">Tautan SK / surat tugas</label><input id="skUrl" type="url" placeholder="https://drive.google.com/..."><div class="hint">Opsional, memudahkan verifikasi.</div></div>
           <div class="field full"><label class="lbl" for="note">Catatan untuk verifikator</label><textarea id="note" maxlength="500" placeholder="Contoh: SK periode 2025–2029, kontak sekretaris."></textarea></div>
           <div class="field full">
             <label class="consent" for="consent">
               <input id="consent" type="checkbox" required>
-              <span>Saya telah membaca dan menyetujui <a href="/privasi.html" target="_blank" rel="noopener">Kebijakan Privasi</a> SuperApp PB PII, termasuk pemrosesan data pribadi untuk keperluan keanggotaan dan verifikasi lembaga.</span>
+              <span>Saya telah membaca dan menyetujui <a href="/privasi.html" target="_blank" rel="noopener">Kebijakan Privasi</a> SuperApp PB PII, termasuk nomor WhatsApp dan titik lokasi yang saya kirimkan satu kali untuk keperluan verifikasi lembaga.</span>
             </label>
           </div>
           <div class="field full">
@@ -142,6 +169,7 @@
     let wilayah = { province: '', regencies: [], regencyCodeByName: {}, districts: [], districtsRegency: '' };
     const wilayahCache = new Map();
     let verifikasi = null;
+    let lokasiPendaftaran = null;
 
     const $ = (id) => document.getElementById(id);
     const form = $('registerForm');
@@ -168,6 +196,60 @@
       message.className = 'msg show ' + type;
       message.textContent = text;
     }
+
+    function setStatusLokasi(text, jenis) {
+      const status = $('lokasiStatus');
+      if (status) {
+        status.className = 'lokasi-status' + (jenis ? ' ' + jenis : '');
+        status.textContent = text;
+      }
+      const tombol = $('lokasiBtn');
+      if (tombol) tombol.textContent = lokasiPendaftaran ? 'Perbarui lokasi' : 'Ambil lokasi';
+    }
+
+    /**
+     * Ambil titik lokasi satu kali untuk verifikasi wilayah. Tidak ada
+     * pelacakan berkelanjutan: posisi hanya dikirim bersama formulir.
+     */
+    function ambilLokasi() {
+      return new Promise((resolve) => {
+        const tombol = $('lokasiBtn');
+        if (!navigator.geolocation) {
+          setStatusLokasi('Browser ini tidak mendukung pengambilan lokasi. Akun belum bisa dibuat tanpa izin lokasi.', 'err');
+          resolve(false);
+          return;
+        }
+        if (tombol) tombol.disabled = true;
+        setStatusLokasi('Meminta izin lokasi… Setelah diizinkan, titik diambil satu kali.', 'proses');
+        navigator.geolocation.getCurrentPosition((posisi) => {
+          if (tombol) tombol.disabled = false;
+          const lat = Math.round(posisi.coords.latitude * 1e6) / 1e6;
+          const lng = Math.round(posisi.coords.longitude * 1e6) / 1e6;
+          const akurasi = Math.max(0, Math.round(Number(posisi.coords.accuracy) || 0));
+          if (!(lat >= -11.5 && lat <= 6.5 && lng >= 94 && lng <= 142)) {
+            lokasiPendaftaran = null;
+            setStatusLokasi('Titik lokasi berada di luar Indonesia. Pastikan izin lokasi aktif dan Anda mendaftar dari wilayah Indonesia.', 'err');
+            resolve(false);
+            return;
+          }
+          lokasiPendaftaran = { latitude: lat, longitude: lng, accuracy: akurasi };
+          setStatusLokasi('Lokasi tercatat: ' + lat + ', ' + lng + (akurasi ? ' (±' + akurasi + ' m)' : '') +
+            '. Hanya dipakai sekali untuk verifikasi, tidak dilacak.', 'ok');
+          resolve(true);
+        }, (galat) => {
+          if (tombol) tombol.disabled = false;
+          const pesan = galat && galat.code === 1
+            ? 'Izin lokasi ditolak. Akun belum bisa dibuat tanpa izin lokasi. Buka pengaturan situs di browser, izinkan Lokasi, lalu coba lagi.'
+            : galat && galat.code === 2
+              ? 'Lokasi tidak tersedia. Aktifkan GPS/lokasi perangkat lalu coba lagi.'
+              : 'Pengambilan lokasi terlalu lama. Coba lagi di tempat dengan sinyal lebih baik.';
+          setStatusLokasi(pesan, 'err');
+          resolve(false);
+        }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+      });
+    }
+
+    $('lokasiBtn').addEventListener('click', () => { ambilLokasi(); });
 
     async function fetchWilayah(level, parent) {
       const key = level + ':' + (parent || '');
@@ -439,6 +521,7 @@
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
+      const button = $('submitBtn');
       const level = jenjang();
       const province = $('province').value;
       const district = currentDistrict();
@@ -459,12 +542,28 @@
         return showMessage('Centang kotak verifikasi keamanan dulu, lalu kirim.', 'err');
       }
 
+      // Akun tidak boleh dibuat tanpa izin lokasi. Bila pengguna menekan
+      // Kirim tanpa menekan tombol lokasi, minta izin saat itu juga.
+      if (!lokasiPendaftaran) {
+        button.disabled = true;
+        button.textContent = 'Mengambil lokasi…';
+        const dapatLokasi = await ambilLokasi();
+        if (!dapatLokasi) {
+          button.disabled = false;
+          button.textContent = 'Kirim pendaftaran';
+          return showMessage('Akun belum bisa dibuat tanpa izin lokasi. Izinkan akses lokasi saat browser bertanya, lalu kirim ulang pendaftaran.', 'err');
+        }
+      }
+
       const payload = {
         action: 'orgRegister',
         jenjang: level,
         province,
         district,
         subdistrict,
+        latitude: lokasiPendaftaran.latitude,
+        longitude: lokasiPendaftaran.longitude,
+        locationAccuracy: lokasiPendaftaran.accuracy,
         email: $('email').value.trim(),
         password: password,
         phone: phoneWa,
@@ -474,7 +573,6 @@
         ...(verifikasi ? verifikasi.fields() : {})
       };
 
-      const button = $('submitBtn');
       button.disabled = true;
       button.textContent = 'Mengirim pendaftaran…';
       try {
@@ -492,6 +590,8 @@
         form.reset();
         document.querySelectorAll('#jenjangSeg label').forEach((label, index) => label.classList.toggle('sel', index === 0));
         wilayah = { province: '', regencies: [], regencyCodeByName: {}, districts: [], districtsRegency: '' };
+        lokasiPendaftaran = null;
+        setStatusLokasi('Lokasi belum diambil. Klik “Ambil lokasi”, lalu izinkan akses lokasi saat browser bertanya.', '');
         $('district').innerHTML = '';
         $('subdistrictSelect').innerHTML = '';
         await loadProvinces();

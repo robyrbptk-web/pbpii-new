@@ -794,6 +794,25 @@ export default async function handler(req, res) {
       });
     }
     body.phone = wa;
+
+    // Titik lokasi wajib dikirim satu kali saat pendaftaran. Koordinat
+    // dibatasi ke wilayah Indonesia agar tidak bisa diisi asal-asalan.
+    const latMentah = String(body.latitude == null ? '' : body.latitude).trim();
+    const lngMentah = String(body.longitude == null ? '' : body.longitude).trim();
+    const latitude = Number(latMentah);
+    const longitude = Number(lngMentah);
+    if (!latMentah || !lngMentah || !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+        latitude < -11.5 || latitude > 6.5 || longitude < 94 || longitude > 142) {
+      return res.status(400).json({
+        ok: false,
+        code: 'lokasi_wajib',
+        error: 'Izin lokasi diperlukan. Akun belum bisa dibuat tanpa titik lokasi yang valid di wilayah Indonesia.'
+      });
+    }
+    body.latitude = Math.round(latitude * 1e6) / 1e6;
+    body.longitude = Math.round(longitude * 1e6) / 1e6;
+    const akurasi = Number(body.locationAccuracy);
+    body.locationAccuracy = Number.isFinite(akurasi) && akurasi > 0 ? Math.min(Math.round(akurasi), 100000) : 0;
   }
 
   const rule = ruleFor(action);

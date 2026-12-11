@@ -1091,13 +1091,17 @@ check('peserta tercatat satu baris', rowsOf('Participants').length, pesertaAwal 
 const botPendaftaran = request({ action: 'publicRegister', formId: 'form-kadaria', name: 'Spam Bot', phone: '081100011', ip: '203.0.113.71', captchaToken: 'token-valid', ...BOT_JEBAK });
 check('kolom jebakan tetap menolak pendaftaran bot', botPendaftaran.code, 'bot');
 check('pesanan bot tidak tercatat', rowsOf('Participants').length, pesertaAwal + 1);
-const daftarLolos = request({ action: 'orgRegister', jenjang: 'PK', province: 'Kalimantan Barat', district: 'Kota Pontianak', subdistrict: 'Kec. Pontianak Timur', email: 'pk-baru@example.com', password: 'rahasia123', phone: '081298765432', ip: '198.51.100.40', captchaToken: 'token-valid' });
+const daftarLolos = request({ action: 'orgRegister', jenjang: 'PK', province: 'Kalimantan Barat', district: 'Kota Pontianak', subdistrict: 'Kec. Pontianak Timur', email: 'pk-baru@example.com', password: 'rahasia123', phone: '081298765432', latitude: -0.0263, longitude: 109.3425, locationAccuracy: 25, ip: '198.51.100.40', captchaToken: 'token-valid' });
 check('lembaga baru terdaftar dengan verifikasi Turnstile', daftarLolos.data.status, 'pending');
 check('nomor WhatsApp pendaftaran dinormalkan ke format internasional',
   rowsOf('Orgs').find((row) => row.email === 'pk-baru@example.com')?.phone, '6281298765432');
-const daftarTanpaWa = request({ action: 'orgRegister', jenjang: 'PK', province: 'Kalimantan Barat', district: 'Kota Pontianak', subdistrict: 'Kec. Pontianak Barat', email: 'pk-tanpa-wa@example.com', password: 'rahasia123', ip: '198.51.100.42', captchaToken: 'token-valid' });
+check('titik lokasi pendaftaran tercatat untuk verifikasi',
+  /Lokasi pendaftaran \(sekali\): -0\.026300, 109\.342500/.test(String(rowsOf('Orgs').find((row) => row.email === 'pk-baru@example.com')?.note || '')), true);
+const daftarTanpaWa = request({ action: 'orgRegister', jenjang: 'PK', province: 'Kalimantan Barat', district: 'Kota Pontianak', subdistrict: 'Kec. Pontianak Barat', email: 'pk-tanpa-wa@example.com', password: 'rahasia123', latitude: -0.0263, longitude: 109.3425, ip: '198.51.100.42', captchaToken: 'token-valid' });
 check('pendaftaran lembaga tanpa nomor WhatsApp ditolak', [daftarTanpaWa.ok, /WhatsApp/.test(String(daftarTanpaWa.error || ''))], [false, true]);
-const daftarBot = request({ action: 'orgRegister', jenjang: 'PK', province: 'Kalimantan Barat', district: 'Kota Pontianak', subdistrict: 'Kec. Pontianak Timur', email: 'pk-bot@example.com', password: 'rahasia123', phone: '081298765433', ip: '198.51.100.41', captchaToken: 'token-valid', ...BOT_JEBAK });
+const daftarTanpaLokasi = request({ action: 'orgRegister', jenjang: 'PK', province: 'Kalimantan Barat', district: 'Kota Pontianak', subdistrict: 'Kec. Pontianak Selatan', email: 'pk-tanpa-lokasi@example.com', password: 'rahasia123', phone: '081298765434', ip: '198.51.100.43', captchaToken: 'token-valid' });
+check('pendaftaran lembaga tanpa izin lokasi ditolak', [daftarTanpaLokasi.ok, /lokasi/i.test(String(daftarTanpaLokasi.error || ''))], [false, true]);
+const daftarBot = request({ action: 'orgRegister', jenjang: 'PK', province: 'Kalimantan Barat', district: 'Kota Pontianak', subdistrict: 'Kec. Pontianak Timur', email: 'pk-bot@example.com', password: 'rahasia123', phone: '081298765433', latitude: -0.0263, longitude: 109.3425, ip: '198.51.100.41', captchaToken: 'token-valid', ...BOT_JEBAK });
 check('pendaftaran lembaga bot ditolak', daftarBot.code, 'bot');
 check('pesan kegagalan bot tidak membocorkan mekanisme', daftarBot.error, PESAN_BOT);
 

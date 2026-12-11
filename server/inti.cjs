@@ -3152,6 +3152,26 @@ function orgLookup_() {
   };
 }
 
+function normalizeWa_(nomor) {
+  var angka = String(nomor == null ? '' : nomor).replace(/[^\d+]/g, '');
+  if (!angka) return '';
+  if (angka.charAt(0) === '+') angka = angka.slice(1);
+  if (angka.charAt(0) === '0') angka = '62' + angka.slice(1);
+  else if (angka.charAt(0) === '8') angka = '62' + angka;
+  else if (angka.indexOf('62') !== 0) angka = '62' + angka;
+  return /^62\d{8,14}$/.test(angka) ? angka : '';
+}
+
+/** Titik pendaftaran harus berada di wilayah Indonesia. */
+function koordinatIndonesia_(lat, lng) {
+  var a = String(lat == null ? '' : lat).trim();
+  var b = String(lng == null ? '' : lng).trim();
+  if (!a || !b) return false;
+  var x = Number(a);
+  var y = Number(b);
+  return isFinite(x) && isFinite(y) && x >= -11.5 && x <= 6.5 && y >= 94 && y <= 142;
+}
+
 function orgRegister_(body) {
   throttle_('org-register', clientIp_(body));
   assertCaptcha_(body);
@@ -3166,15 +3186,21 @@ function orgRegister_(body) {
   const subdistrict = cleanText_(body.subdistrict).slice(0, 120);
   const email = String(body.email || '').trim().toLowerCase();
   const password = String(body.password || '');
-  const phone = cleanText_(body.phone).slice(0, 40);
+  const phone = normalizeWa_(body.phone);
   const note = cleanText_(body.note).slice(0, 500);
   const skUrl = String(body.skUrl || '').trim();
 
+  if (!province) {
+    throw new Error('Provinsi wajib dipilih.');
+  }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
     throw new Error('Alamat email lembaga tidak valid.');
   }
   if (password.length < 8) {
     throw new Error('Kata sandi minimal 8 karakter.');
+  }
+  if (!phone) {
+    throw new Error('Nomor WhatsApp wajib diisi dan valid (contoh 0812xxxxxxx atau 62812xxxxxxx).');
   }
   if ((jenjang === 'PD' || jenjang === 'PK') && !district) {
     throw new Error('Nama kota/kabupaten wajib diisi.');
@@ -3185,6 +3211,16 @@ function orgRegister_(body) {
   if (skUrl && !/^https:\/\//i.test(skUrl)) {
     throw new Error('Tautan SK harus diawali https://');
   }
+  if (!koordinatIndonesia_(body.latitude, body.longitude)) {
+    throw new Error('Izin lokasi diperlukan. Akun belum bisa dibuat tanpa titik lokasi yang valid di wilayah Indonesia.');
+  }
+
+  const latitude = Math.round(Number(body.latitude) * 1e6) / 1e6;
+  const longitude = Math.round(Number(body.longitude) * 1e6) / 1e6;
+  const akurasi = Math.max(0, Math.min(100000, Math.round(Number(body.locationAccuracy) || 0)));
+  const infoLokasi = 'Lokasi pendaftaran (sekali): ' + latitude.toFixed(6) + ', ' + longitude.toFixed(6) +
+    (akurasi ? ' (±' + akurasi + ' m)' : '');
+  const catatan = ((note ? note.slice(0, 430) + ' | ' : '') + infoLokasi).slice(0, 500);
 
   const orgs = rows_(APP.SHEET_ORGS);
   if (orgs.some(function (org) { return String(org.email).toLowerCase() === email; })) {
@@ -3214,7 +3250,7 @@ function orgRegister_(body) {
   sheet_(APP.SHEET_ORGS).appendRow([
     id, jenjang, name, province, district, subdistrict, parent.id,
     email, sandi.hash, sandi.salt, phone, skUrl, 'pending',
-    '', '', now, now, '', note || ('Menunggu verifikasi ' + parent.name)
+    '', '', now, now, '', catatan
   ]);
 
   notifKirim_(NOTIF_KOTAK_ADMIN, {
@@ -9756,4 +9792,4 @@ function notifLembaga_(orgId, kabar, id) {
   return notifKirim_('o:' + String(orgId || ''), kabar, id);
 }
 
-module.exports = { doPost, doGet, health_, BACKEND_VERSION, jumlahFungsi: 383 };
+module.exports = { doPost, doGet, health_, BACKEND_VERSION, jumlahFungsi: 385 };
