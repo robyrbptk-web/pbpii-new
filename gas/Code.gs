@@ -3147,6 +3147,16 @@ function orgLookup_() {
   };
 }
 
+function normalizeWa_(nomor) {
+  var angka = String(nomor == null ? '' : nomor).replace(/[^\d+]/g, '');
+  if (!angka) return '';
+  if (angka.charAt(0) === '+') angka = angka.slice(1);
+  if (angka.charAt(0) === '0') angka = '62' + angka.slice(1);
+  else if (angka.charAt(0) === '8') angka = '62' + angka;
+  else if (angka.indexOf('62') !== 0) angka = '62' + angka;
+  return /^62\d{8,14}$/.test(angka) ? angka : '';
+}
+
 function orgRegister_(body) {
   throttle_('org-register', clientIp_(body));
   assertCaptcha_(body);
@@ -3161,15 +3171,21 @@ function orgRegister_(body) {
   const subdistrict = cleanText_(body.subdistrict).slice(0, 120);
   const email = String(body.email || '').trim().toLowerCase();
   const password = String(body.password || '');
-  const phone = cleanText_(body.phone).slice(0, 40);
+  const phone = normalizeWa_(body.phone);
   const note = cleanText_(body.note).slice(0, 500);
   const skUrl = String(body.skUrl || '').trim();
 
+  if (!province) {
+    throw new Error('Provinsi wajib dipilih.');
+  }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
     throw new Error('Alamat email lembaga tidak valid.');
   }
   if (password.length < 8) {
     throw new Error('Kata sandi minimal 8 karakter.');
+  }
+  if (!phone) {
+    throw new Error('Nomor WhatsApp wajib diisi dan valid (contoh 0812xxxxxxx atau 62812xxxxxxx).');
   }
   if ((jenjang === 'PD' || jenjang === 'PK') && !district) {
     throw new Error('Nama kota/kabupaten wajib diisi.');

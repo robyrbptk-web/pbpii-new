@@ -285,6 +285,8 @@ body.kd {
 .kd-btn.garis { background: #fff; border-color: var(--kd-line); color: var(--kd-ink); box-shadow: none; }
 .kd-btn.garis:hover { background: var(--kd-soft); filter: none; box-shadow: 0 4px 12px rgb(11 39 67 / 8%); }
 .kd-btn.merah { background: linear-gradient(135deg, #d9453a, var(--kd-red-deep)); }
+.kd-btn.hijau { background: linear-gradient(135deg, #1c9c5a, #14763f); }
+.kd-btn.hijau:hover { filter: brightness(1.05); }
 .kd-btn.kuning { background: linear-gradient(135deg, var(--kd-gold), var(--kd-gold-deep)); color: #3a2700; }
 .kd-btn.biru { background: linear-gradient(135deg, #2b86c7, var(--kd-blue)); }
 .kd-btn.kecil { min-height: 32px; padding: 5px 11px; font-size: 11.5px; border-radius: 8px; box-shadow: none; }
@@ -901,7 +903,8 @@ table.kd-tabel tbody tr:last-child td { border-bottom: 0; }
   overflow: hidden;
   margin-bottom: 0;
   height: calc(100vh - 132px);
-  min-height: 420px;
+  height: calc(100dvh - 132px);
+  min-height: 0;
   /* Animasi khusus tanpa transform: transform pada induk membuat anak
      ber-position fixed (bottom sheet) ikut terkurung dan terpotong. */
   animation: kdPetaIn .3s var(--kd-ease) both;
@@ -920,12 +923,12 @@ table.kd-tabel tbody tr:last-child td { border-bottom: 0; }
 .kd-peta-kepala h2 { margin: 0; font-size: 17px; letter-spacing: -.3px; color: var(--kd-navy); }
 .kd-peta-kepala p { margin: 3px 0 0; font-size: 12px; color: var(--kd-muted); max-width: 720px; }
 .kd-peta-kepala .kd-aksi { margin-left: auto; }
-.kd-peta-filterbar { padding: 12px 18px; border-bottom: 1px solid var(--kd-line); background: #fff; }
+.kd-peta-filterbar { padding: 10px 18px; border-bottom: 1px solid var(--kd-line); background: #fff; }
 .kd-peta-filterbar.tertutup { display: none; }
 .kd-peta-filtergrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 10px 12px;
+  grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
+  gap: 8px 10px;
   align-items: end;
 }
 .kd-peta-filtergrid .kd-field { margin-bottom: 0; }
@@ -936,6 +939,9 @@ table.kd-tabel tbody tr:last-child td { border-bottom: 0; }
   font-size: 12px; font-weight: 650; color: var(--kd-navy); cursor: pointer;
 }
 .kd-peta-filtergrid .kd-cek input { width: 16px; height: 16px; accent-color: var(--kd-blue); }
+.kd-hanya-program { display: none !important; }
+.kd-peta-filterbar.mode-program .kd-hanya-program { display: block !important; }
+.kd-peta-filterbar.mode-program .kd-hanya-kader { display: none !important; }
 .kd-peta-filteraksi {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--kd-line);
@@ -954,11 +960,13 @@ table.kd-tabel tbody tr:last-child td { border-bottom: 0; }
 .kd-peta-persen span b { color: var(--kd-navy); }
 .kd-peta-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 344px;
-  min-height: 420px;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  min-height: 0;
   flex: 1;
 }
 .kd-peta-mapwrap { position: relative; min-height: 0; background: #dce9f4; }
+.kd-peta-mapwrap:fullscreen { width: 100vw; height: 100dvh; background: #dce9f4; }
+.kd-peta-mapwrap:-webkit-full-screen { width: 100vw; height: 100dvh; background: #dce9f4; }
 .kd-peta-mapwrap #kdPeta { position: absolute; inset: 0; width: 100%; height: 100%; }
 .kd-peta-sisi {
   border-left: 1px solid var(--kd-line);
@@ -971,7 +979,7 @@ table.kd-tabel tbody tr:last-child td { border-bottom: 0; }
 }
 /* Digeser ke kanan agar tidak menimpa kontrol zoom Leaflet di kiri atas. */
 .kd-peta-tools {
-  position: absolute; top: 12px; left: 56px; z-index: 520;
+  position: absolute; top: 12px; left: 56px; z-index: 700;
   display: flex; gap: 6px; flex-wrap: wrap; max-width: calc(100% - 68px);
 }
 .kd-peta-tools .kd-btn {
@@ -981,8 +989,132 @@ table.kd-tabel tbody tr:last-child td { border-bottom: 0; }
   border-radius: 10px; backdrop-filter: blur(6px);
 }
 .kd-peta-tools .kd-btn:hover { background: #fff; border-color: #b9cee1; }
+
+/* ------------------------------------------------- mode peta (kader/kaderisasi) */
+.kd-peta-mode-switcher {
+  display: inline-flex;
+  align-items: stretch;
+  padding: 3px;
+  gap: 3px;
+  background: var(--kd-soft);
+  border: 1px solid var(--kd-line);
+  border-radius: 11px;
+  flex: 0 0 auto;
+}
+.kd-peta-mode-switcher button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--kd-muted);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 750;
+  line-height: 1.2;
+  padding: 7px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .16s ease, color .16s ease, box-shadow .16s ease;
+}
+.kd-peta-mode-switcher button:hover { color: var(--kd-navy); background: rgb(255 255 255 / 70%); }
+.kd-peta-mode-switcher button.aktif {
+  background: var(--kd-navy);
+  color: #fff;
+  box-shadow: 0 3px 9px rgb(11 39 67 / 24%);
+}
+
+/* ------------------------------------------------- panggilan (callout) marker */
+.kd-callout {
+  position: absolute;
+  left: 0;
+  top: 0;
+  /* Di atas marker (z-index 600) & tooltip Leaflet (650), di bawah kontrol
+     peta (1000) agar tombol zoom tetap bisa diklik. */
+  z-index: 760;
+  width: 296px;
+  max-width: calc(100% - 16px);
+  pointer-events: auto;
+  display: none;
+}
+/* Sisakan ruang di atas untuk pita kontrol peta (zoom/tools/badge) agar kartu
+   tidak menutupinya. */
+.kd-callout.tampil { display: flex; flex-direction: column; max-height: calc(100% - 74px); }
+.kd-callout-content {
+  position: relative;
+  z-index: 1;
+  background: #fff;
+  border: 1px solid var(--kd-line);
+  border-radius: 14px;
+  box-shadow: 0 18px 44px rgb(3 18 36 / 30%);
+  overflow: hidden;
+  min-height: 0;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.kd-callout-content > .kd-kartu-profil { height: auto; max-height: inherit; }
+.kd-callout-content .kd-kartu-kopf { padding: 12px 14px; }
+.kd-callout-content .kd-kartu-badan { max-height: 360px; overflow-y: auto; padding: 10px 12px !important; }
+.kd-callout-tip {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: #fff;
+  border: 1px solid var(--kd-line);
+  transform: rotate(45deg);
+  z-index: 0;
+  border-radius: 2px;
+  pointer-events: none;
+}
+.kd-callout-tutup {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  z-index: 3;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgb(255 255 255 / 45%);
+  background: rgb(0 0 0 / 22%);
+  color: #fff;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.kd-callout-tutup:hover { background: rgb(0 0 0 / 38%); }
+
+/* Kartu profil memakai lebar tetap di callout supaya badge/tombol tidak melar. */
+.kd-callout .kd-kartu-kopf h3 { font-size: 15px; }
+.kd-callout .kd-kartu-badan > div { min-width: 0; }
+.kd-callout .kd-badge { width: fit-content; max-width: 100%; }
+.kd-callout .kd-kartu-badan [style*="grid-template-columns:1fr 1fr"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.kd-callout .kd-kartu-badan .kd-btn { min-height: 34px; padding: 6px 8px; font-size: 11.5px; }
+
+/* Panel foto + tautan WhatsApp */
+.kd-kartu-wa {
+  margin: 0 12px 10px;
+  padding: 9px 11px;
+  border: 1px solid var(--kd-line);
+  border-radius: 10px;
+  background: #f6fbf8;
+  font-size: 12px;
+  color: #3b4b5a;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.kd-kartu-wa[hidden] { display: none !important; }
+.kd-kartu-wa b { color: var(--kd-navy); font-variant-numeric: tabular-nums; }
+.kd-kartu-wa .kd-btn { min-height: 30px; padding: 4px 10px; font-size: 11.5px; width: auto; }
+.kd-kartu-wa .kd-wa-nihil { color: var(--kd-muted); font-size: 11.5px; }
+.kd-avatar-besar[data-wa-toggle] { cursor: pointer; }
+
 .kd-peta-badge {
-  position: absolute; right: 12px; top: 12px; z-index: 520;
+  position: absolute; right: 12px; top: 12px; z-index: 700;
   display: flex; align-items: center; gap: 7px;
   padding: 7px 12px; border-radius: 999px;
   background: rgb(255 255 255 / 96%); border: 1px solid var(--kd-line);
@@ -991,7 +1123,7 @@ table.kd-tabel tbody tr:last-child td { border-bottom: 0; }
 }
 .kd-peta-badge i { width: 8px; height: 8px; border-radius: 50%; background: #2fa664; box-shadow: 0 0 0 3px rgb(47 166 100 / 18%); }
 .kd-peta-status {
-  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 540;
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 700;
   display: flex; align-items: center; gap: 10px; max-width: calc(100% - 132px);
   padding: 8px 12px; border-radius: 10px;
   background: rgb(255 255 255 / 97%); border: 1px solid var(--kd-line);
@@ -1208,6 +1340,10 @@ table.kd-tabel tbody tr:last-child td { border-bottom: 0; }
     display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
   }
   .kd-peta-kepala .kd-aksi .kd-btn { width: 100%; justify-content: center; }
+  .kd-peta-mode-switcher { grid-column: 1 / -1; width: 100%; }
+  .kd-peta-mode-switcher button { flex: 1; }
+  .kd-callout { width: min(272px, calc(100% - 16px)); }
+  .kd-callout-content .kd-kartu-badan { max-height: 46dvh; }
   .kd-peta-filterbar { padding: 10px 14px; }
   .kd-peta-filtergrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
   .kd-peta-filtergrid .kd-field:first-child,

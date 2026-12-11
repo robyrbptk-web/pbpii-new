@@ -102,7 +102,7 @@
           <div class="field full"><label class="lbl" for="email">Email lembaga *</label><input id="email" type="email" autocomplete="email" placeholder="sekretariat@contoh.org" required><div class="hint">Satu email untuk satu lembaga. Email ini dipakai untuk login.</div></div>
           <div class="field"><label class="lbl" for="password">Kata sandi *</label><input id="password" type="password" autocomplete="new-password" minlength="8" placeholder="Minimal 8 karakter" required></div>
           <div class="field"><label class="lbl" for="password2">Ulangi kata sandi *</label><input id="password2" type="password" autocomplete="new-password" minlength="8" required></div>
-          <div class="field"><label class="lbl" for="phone">Nomor WhatsApp</label><input id="phone" inputmode="tel" placeholder="08xx"></div>
+          <div class="field"><label class="lbl" for="phone">Nomor WhatsApp *</label><input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="08xx xxxx xxxx" required aria-required="true"><div class="hint">Wajib. Nomor ini dipakai verifikator untuk menghubungi lembaga.</div></div>
           <div class="field"><label class="lbl" for="skUrl">Tautan SK / surat tugas</label><input id="skUrl" type="url" placeholder="https://drive.google.com/..."><div class="hint">Opsional, memudahkan verifikasi.</div></div>
           <div class="field full"><label class="lbl" for="note">Catatan untuk verifikator</label><textarea id="note" maxlength="500" placeholder="Contoh: SK periode 2025–2029, kontak sekretaris."></textarea></div>
           <div class="field full">
@@ -148,6 +148,15 @@
     const message = $('message');
     const norm = (value) => String(value == null ? '' : value).trim().toUpperCase();
     const provKey = (value) => PROVINCE_ALIAS[norm(value)] || norm(value);
+    function normalizeWA(value) {
+      let angka = String(value == null ? '' : value).replace(/[^\d+]/g, '');
+      if (!angka) return '';
+      if (angka.startsWith('+')) angka = angka.slice(1);
+      if (angka.startsWith('0')) angka = '62' + angka.slice(1);
+      else if (angka.startsWith('8')) angka = '62' + angka;
+      else if (!angka.startsWith('62')) angka = '62' + angka;
+      return /^62\d{8,14}$/.test(angka) ? angka : '';
+    }
     const escapeHTML = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, (c) =>
       ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -441,6 +450,8 @@
         return showMessage(level === 'PD' ? 'Pilih kota/kabupaten terlebih dahulu.' : 'Pilih kota/kabupaten induk PD.', 'err');
       }
       if (level === 'PK' && !subdistrict) return showMessage('Pilih atau tulis nama kecamatan.', 'err');
+      const phoneWa = normalizeWA($('phone').value);
+      if (!phoneWa) return showMessage('Nomor WhatsApp wajib diisi dan valid (contoh 0812xxxxxxx atau 62812xxxxxxx).', 'err');
       if (password.length < 8) return showMessage('Kata sandi minimal 8 karakter.', 'err');
       if (password !== $('password2').value) return showMessage('Kata sandi dan ulangannya tidak sama.', 'err');
       if (!$('consent').checked) return showMessage('Setujui Kebijakan Privasi terlebih dahulu sebelum mengirim pendaftaran.', 'err');
@@ -456,7 +467,7 @@
         subdistrict,
         email: $('email').value.trim(),
         password: password,
-        phone: $('phone').value.trim(),
+        phone: phoneWa,
         skUrl: $('skUrl').value.trim(),
         note: $('note').value.trim(),
         pii_hp: $('registerForm').elements.pii_hp.value,

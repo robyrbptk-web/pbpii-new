@@ -723,6 +723,17 @@ function validateCsrf(req) {
   return Boolean(cookieToken && headerToken && cookieToken === headerToken);
 }
 
+/** Normalisasi nomor WhatsApp Indonesia menjadi format internasional 62... */
+function normalisasiWA(nomor) {
+  let angka = String(nomor == null ? '' : nomor).replace(/[^\d+]/g, '');
+  if (!angka) return '';
+  if (angka.startsWith('+')) angka = angka.slice(1);
+  if (angka.startsWith('0')) angka = '62' + angka.slice(1);
+  else if (angka.startsWith('8')) angka = '62' + angka;
+  else if (!angka.startsWith('62')) angka = '62' + angka;
+  return /^62\d{8,14}$/.test(angka) ? angka : '';
+}
+
 export default async function handler(req, res) {
   if (req.method === 'GET') {
     // Bootstrap CSRF cookie on any GET so pages have it before first POST.
@@ -758,6 +769,33 @@ export default async function handler(req, res) {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const action = String(body.action || '');
   const ip = clientIp(req);
+
+  // Validasi pendaftaran lembaga sebelum diteruskan ke backend: WhatsApp dan
+  // wilayah wajib diisi. Ini menjaga klien lama/curang tetap ditolak server.
+  if (action === 'orgRegister') {
+    const jenjang = String(body.jenjang || '').toUpperCase();
+    if (!['PW', 'PD', 'PK'].includes(jenjang)) {
+      return res.status(400).json({ ok: false, error: 'Jenjang lembaga tidak valid.' });
+    }
+    if (!String(body.province || '').trim()) {
+      return res.status(400).json({ ok: false, error: 'Provinsi wajib dipilih.' });
+    }
+    if (jenjang !== 'PW' && !String(body.district || '').trim()) {
+      return res.status(400).json({ ok: false, error: 'Kota/kabupaten wajib dipilih.' });
+    }
+    if (jenjang === 'PK' && !String(body.subdistrict || '').trim()) {
+      return res.status(400).json({ ok: false, error: 'Kecamatan wajib diisi.' });
+    }
+    const wa = normalisasiWA(body.phone);
+    if (!wa) {
+      return res.status(400).json({
+        ok: false,
+        error: 'Nomor WhatsApp wajib diisi dan valid (contoh 0812xxxxxxx atau 62812xxxxxxx).'
+      });
+    }
+    body.phone = wa;
+  }
+
   const rule = ruleFor(action);
   const decision = await allowPersistent(`${action || 'kosong'}|${ip}`, rule);
 

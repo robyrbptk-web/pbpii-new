@@ -1592,13 +1592,13 @@ const AKSI = {
   async programList(req) {
     await wajibSesi(req);
     const { data } = await sb(
-      'activities?category=ilike.kaderisasi&select=id,title,tanggal,jenjang_kaderisasi,status,org_id,kuota,tanggal_raw&order=tanggal.desc.nullslast&limit=200'
+      'activities?category=ilike.kaderisasi&select=id,title,tanggal,tanggal_selesai,jenjang_kaderisasi,status,org_id,kuota,peserta,peserta_aktual,lokasi,deskripsi,geolintar,geolongitur,tanggal_raw&order=tanggal.desc.nullslast&limit=200'
     );
     const daftar = data || [];
     const ids = daftar.map((a) => a.id).filter(idSah);
     let formMap = {};
     if (ids.length) {
-      const { data: forms } = await sb(`forms?activity_id=in.(${daftarId(ids)})&select=id,activity_id,title`);
+      const { data: forms } = await sb(`forms?activity_id=in.(${daftarId(ids)})&select=id,activity_id,title,status`);
       formMap = (forms || []).reduce((acc, f) => {
         if (!acc[f.activity_id]) acc[f.activity_id] = [];
         acc[f.activity_id].push(f);
@@ -1609,11 +1609,17 @@ const AKSI = {
       id: a.id,
       judul: a.title || '',
       tanggal: a.tanggal || '',
+      tanggalSelesai: a.tanggal_selesai || '',
       jenjang: a.jenjang_kaderisasi || '',
       status: a.status || '',
       org_id: a.org_id || '',
       kuota: Number(a.kuota) || 0,
-      form: (formMap[a.id] || []).map((f) => ({ id: f.id, judul: f.title || '' }))
+      peserta: Number(a.peserta_aktual || a.peserta) || 0,
+      lokasi: a.lokasi || '',
+      deskripsi: a.deskripsi || '',
+      latitude: a.geolintar,
+      longitude: a.geolongitur,
+      form: (formMap[a.id] || []).map((f) => ({ id: f.id, judul: f.title || '', status: f.status || '' }))
     }));
   },
 
