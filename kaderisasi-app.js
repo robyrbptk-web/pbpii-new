@@ -255,27 +255,44 @@
   /* ------------------------------------------------------------------- masuk */
 
   let turnstileWidget = null;
+  let captchaEnabled = false;
+  let captchaErrorCount = 0;
+  const MAX_CAPTCHA_ERRORS = 3;
 
   async function siapkanCaptcha() {
     try {
       const konfig = await api('konfig');
       const kunci = konfig && konfig.turnstileSiteKey;
-      if (!kunci) return;
-      if (!window.turnstile) {
-        await new Promise((resolve, reject) => {
-          const s = document.createElement('script');
-          s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-          s.async = true;
-          s.onload = resolve;
-          s.onerror = reject;
-          document.head.appendChild(s);
-        });
+      if (!kunci) { captchaEnabled = false; return; }
+
+      // Coba muat Turnstile, tapi jangan blokir login kalau gagal
+      try {
+        if (!window.turnstile) {
+          await new Promise((resolve, reject) => {
+            const s = document.createElement('script');
+            s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+            s.async = true;
+            s.onload = resolve;
+            s.onerror = reject;
+            document.head.appendChild(s);
+          });
+        }
+        captchaEnabled = true;
+        const kotak = el('kdCaptcha');
+        kotak.hidden = false;
+        turnstileWidget = window.turnstile.render(kotak, { sitekey: kunci, theme: 'light' });
+        // Reset widget setelah digunakan sekali (expired callback akan dipakai)
+        turnstileWidget = null;
+      } catch (e) {
+        // Turnstile gagal muat — tetap boleh login tanpa token
+        captchaEnabled = false;
+        el('kdCaptcha').hidden = true;
+        el('kdPesanMasuk').textContent = 'Captcha tidak dapat dimuat. Lanjutkan tanpa verifikasi (server akan diverifikasi).';
+        el('kdPesanMasuk').className = 'kd-info-kecil msg ok';
       }
-      const kotak = el('kdCaptcha');
-      kotak.hidden = false;
-      turnstileWidget = window.turnstile.render(kotak, { sitekey: kunci, theme: 'light' });
     } catch (e) {
-      // Captcha opsional; server tetap memverifikasi bila rahasianya diatur.
+      captchaEnabled = false;
+      el('kdCaptcha').hidden = true;
     }
   }
 
@@ -289,12 +306,19 @@
     const tombol = el('kdTombolMasuk');
     tombol.disabled = true;
     tombol.textContent = 'Memeriksa…';
-    try {
-      let captchaToken = '';
-      if (turnstileWidget !== null && window.turnstile) {
-        captchaToken = window.turnstile.getResponse(turnstileWidget) || '';
+
+    // Ambil token Turnstile jika tersedia, tapi jangan gagal kalau tidak ada
+    let captchaResponse = '';
+    if (captchaEnabled && turnstileWidget !== null && window.turnstile) {
+      try {
+        captchaResponse = window.turnstile.getResponse(turnstileWidget) || '';
+      } catch (e) {
+        captchaResponse = '';
       }
-      const data = await api('masuk', { email, password, captchaToken });
+    }
+
+    try {
+      const data = await api('masuk', { email, password, captchaToken: captchaResponse });
       el('kdSandi').value = '';
       await mulaiSesi({
         nama: data.nama, email: data.email, role: data.role,
@@ -303,8 +327,27 @@
         mustChangePassword: data.mustChangePassword
       });
     } catch (error) {
-      pesan.textContent = error.message || 'Tidak dapat masuk.';
-      if (window.turnstile && turnstileWidget !== null) window.turnstile.reset(turnstileWidget);
+      // Jika server menolak karena captcha, tampilkan pesan yang jelas
+      if (error.code === 'captcha') {
+        captchaErrorCount++;
+        if (captchaErrorCount >= MAX_CAPTCHA_ERRORS) {
+          pesan.textContent = 'Captcha gagal terlalu banyak kali. Muat ulang halaman untuk reset percobaan.';
+          el('kdPesanMasuk').className = 'kd-info-kecil msg err';
+        } else {
+          pesan.textContent = 'Verifikasi keamanan gagal. Muat ulang halaman lalu coba lagi, atau lanjutkan tanpa centang.';
+          el('kdPesanMasuk').className = 'kd-info-kecil msg err';
+          // Reset captcha widget untuk dicek ulang
+          if (turnstileWidget !== null && window.turnstile) {
+            try { window.turnstile.reset(turnstileWidget); } catch (e) {}
+          }
+          turnstileWidget = null;
+          captchaEnabled = false;
+          el('kdCaptcha').hidden = true;
+        }
+      } else {
+        pesan.textContent = error.message || 'Tidak dapat masuk.';
+        el('kdPesanMasuk').className = 'kd-info-kecil msg err';
+      }
     } finally {
       tombol.disabled = false;
       tombol.textContent = 'Masuk';

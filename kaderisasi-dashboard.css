@@ -93,6 +93,63 @@ body.kd {
 .kd-masuk h1 { font-size: 24px; margin: 0 0 4px; letter-spacing: -.6px; color: var(--kd-navy); }
 .kd-masuk p.kd-lede { margin: 0 0 22px; color: var(--kd-muted); font-size: 13px; }
 
+/* Login form inputs & buttons */
+.kd-masuk-kartu input {
+  min-height: 48px;
+  padding: 14px 16px;
+  font-size: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--kd-line);
+  background: #fff;
+  color: var(--kd-ink);
+  transition: border-color .2s, box-shadow .2s;
+}
+.kd-masuk-kartu input:focus {
+  border-color: var(--kd-blue);
+  box-shadow: 0 0 0 3px rgb(23 109 168 / 16%);
+  outline: none;
+}
+.kd-masuk-kartu button.kd-btn {
+  width: 100%;
+  min-height: 48px;
+  padding: 14px 16px;
+  font-size: 16px;
+  border-radius: 12px;
+  transition: background .2s, transform .2s, box-shadow .2s;
+}
+.kd-masuk-kartu button.kd-btn:disabled {
+  opacity: .6;
+  cursor: wait;
+  transform: none;
+  background: var(--kd-soft);
+}
+.kd-masuk-kartu button.kd-btn.merah:disabled {
+  background: var(--kd-soft);
+  color: rgba(145,37,29,.6);
+}
+
+/* Responsive mobile tweaks */
+@media (max-width: 560px) {
+  .kd-masuk-kartu { padding: 26px 22px 24px; border-radius: 20px; }
+  .kd-masuk h1 { font-size: 22px; }
+  .kd-masuk p.kd-lede { font-size: 13px; line-height: 1.6; }
+  .kd-merek img { width: 40px; height: 48px; }
+  .kd-merek b { font-size: 14px; }
+  .kd-merek span { font-size: 10px; }
+}
+
+/* Landscape mobile */
+@media (max-width: 560px) and (orientation: landscape) {
+  .kd-masuk-kartu { padding: 20px 22px 22px; }
+  .kd-masuk h1 { font-size: 20px; }
+}
+
+/* Touch-friendly tap targets */
+@media (pointer: coarse) {
+  .kd-masuk-kartu button.kd-btn { min-height: 50px; }
+  .kd-masuk-kartu input { min-height: 50px; }
+}
+
 /* --------------------------------------------------------------- kerangka */
 .kd-app {
   display: grid;

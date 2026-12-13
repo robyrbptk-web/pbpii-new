@@ -40,9 +40,10 @@
           <label for="kdEmail">Email atau username</label>
           <input id="kdEmail" name="email" type="text" autocomplete="username" inputmode="email" placeholder="kaderisasi@pbpii.or.id" required>
         </div>
-        <div class="kd-field">
+        <div class="kd-field" style="position:relative">
           <label for="kdSandi">Kata sandi</label>
-          <input id="kdSandi" name="password" type="password" autocomplete="current-password" placeholder="Kata sandi akun" required>
+          <input id="kdSandi" name="password" type="password" autocomplete="current-password" placeholder="Kata sandi akun" required style="padding-right:44px">
+          <button type="button" style="position:absolute;right:10px;top:calc(50% + 8px);transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--kd-muted);font-size:18px;line-height:1;padding:4px" aria-label="Tampilkan/ sembunyikan kata sandi" onclick="const i=this.previousElementSibling;i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁️':'🙈'" tabindex="-1">👁️</button>
         </div>
         <div id="kdCaptcha" class="kd-field" hidden></div>
         <p id="kdPesanMasuk" class="kd-info-kecil" role="alert" style="min-height:18px;color:#91251d"></p>
@@ -69,17 +70,20 @@
       <h1>Ganti Kata Sandi</h1>
       <p class="kd-lede">Kata sandi awal wajib diganti sebelum dashboard dapat dipakai. Minimal 10 karakter, memuat huruf dan angka.</p>
       <form id="kdFormGanti" novalidate>
-        <div class="kd-field">
+        <div class="kd-field" style="position:relative">
           <label for="kdSandiLama">Kata sandi saat ini</label>
-          <input id="kdSandiLama" type="password" autocomplete="current-password" required>
+          <input id="kdSandiLama" type="password" autocomplete="current-password" required style="padding-right:44px">
+          <button type="button" style="position:absolute;right:10px;top:calc(50% + 8px);transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--kd-muted);font-size:18px;line-height:1;padding:4px" aria-label="Tampilkan/ sembunyikan kata sandi" onclick="const i=this.previousElementSibling;i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁️':'🙈'" tabindex="-1">👁️</button>
         </div>
-        <div class="kd-field">
+        <div class="kd-field" style="position:relative">
           <label for="kdSandiBaru">Kata sandi baru</label>
-          <input id="kdSandiBaru" type="password" autocomplete="new-password" minlength="10" required>
+          <input id="kdSandiBaru" type="password" autocomplete="new-password" minlength="10" required style="padding-right:44px">
+          <button type="button" style="position:absolute;right:10px;top:calc(50% + 8px);transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--kd-muted);font-size:18px;line-height:1;padding:4px" aria-label="Tampilkan/ sembunyikan kata sandi" onclick="const i=this.previousElementSibling;i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁️':'🙈'" tabindex="-1">👁️</button>
         </div>
-        <div class="kd-field">
+        <div class="kd-field" style="position:relative">
           <label for="kdSandiUlang">Ulangi kata sandi baru</label>
-          <input id="kdSandiUlang" type="password" autocomplete="new-password" minlength="10" required>
+          <input id="kdSandiUlang" type="password" autocomplete="new-password" minlength="10" required style="padding-right:44px">
+          <button type="button" style="position:absolute;right:10px;top:calc(50% + 8px);transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--kd-muted);font-size:18px;line-height:1;padding:4px" aria-label="Tampilkan/ sembunyikan kata sandi" onclick="const i=this.previousElementSibling;i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁️':'🙈'" tabindex="-1">👁️</button>
         </div>
         <p id="kdPesanGanti" class="kd-info-kecil" role="alert" style="min-height:18px;color:#91251d"></p>
         <button class="kd-btn merah" type="submit" style="width:100%">Simpan Kata Sandi Baru</button>
