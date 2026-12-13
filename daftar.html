@@ -32,9 +32,10 @@
     .field{min-width:0}
     .field.full{grid-column:1/-1}
     label.lbl{display:block;font-size:12.5px;font-weight:750;margin:0 0 6px}
-    input,select,textarea{display:block;width:100%;border:1px solid #d5e0eb;border-radius:10px;padding:12px 13px;font:inherit;font-size:14px;background:#fff;color:var(--ink);outline:none}
-    textarea{resize:vertical;min-height:74px}
+    input,select,textarea{display:block;width:100%;border:1px solid #d5e0eb;border-radius:10px;padding:14px 13px;font:inherit;font-size:14px;background:#fff;color:var(--ink);outline:none;-webkit-tap-highlight-color:transparent}
     input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px #176da81b}
+    input:focus-visible,select:focus-visible,textarea:focus-visible{border-color:var(--blue);box-shadow:0 0 0 3px #176da81b;outline:2px solid var(--blue);outline-offset:2px}
+    textarea{resize:vertical;min-height:74px}
     .hint{font-size:11.5px;color:var(--muted);margin-top:5px;line-height:1.5}
     .hint.warn{color:#8a5a00}
     .preview{margin-top:7px;padding:12px 14px;border:1px dashed #c9d7e4;border-radius:10px;background:#f8fbfd;font-size:12.5px;color:#42546a}
@@ -48,13 +49,13 @@
     .lokasi-status.ok{color:var(--green)}
     .lokasi-status.err{color:var(--red)}
     .lokasi-status.proses{color:var(--blue)}
-    button.lokasi-ambil{flex:none;border:1px solid #b9cee1;background:#fff;color:var(--navy);border-radius:10px;padding:10px 13px;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;min-height:42px;transition:background .2s,border-color .2s}
+    button.lokasi-ambil{flex:none;border:1px solid #b9cee1;background:#fff;color:var(--navy);border-radius:10px;padding:10px 13px;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;min-height:44px;transition:background .2s,border-color .2s;touch-action:manipulation}
     button.lokasi-ambil:hover{background:#eef6fc;border-color:#8fb9d8}
     button.lokasi-ambil:disabled{opacity:.6;cursor:wait}
     .consent{display:flex;gap:10px;align-items:flex-start;padding:12px 13px;border:1px solid #d5e0eb;border-radius:10px;background:#f8fbfd;font-size:12.5px;line-height:1.55;color:#42546a}
     .consent input{width:18px;height:18px;min-height:0;flex:none;margin-top:2px;padding:0;accent-color:var(--navy)}
     .consent a{color:var(--blue);font-weight:700}
-    button.primary{width:100%;border:0;background:var(--navy);color:#fff;padding:14px;border-radius:11px;font:inherit;font-weight:800;margin-top:22px;cursor:pointer;transition:background .2s,transform .2s}
+    button.primary{width:100%;border:0;background:var(--navy);color:#fff;padding:14px;border-radius:11px;font:inherit;font-weight:800;margin-top:22px;cursor:pointer;min-height:44px;transition:background .2s,transform .2s;touch-action:manipulation}
     button.primary:hover{background:var(--blue);transform:translateY(-1px)}
     button.primary:disabled{opacity:.6;cursor:wait;transform:none}
     .msg{display:none;margin-top:16px;padding:13px 14px;border-radius:10px;font-size:13px;line-height:1.6}
@@ -63,7 +64,50 @@
     .msg.ok{background:#eff9f0;color:#17642c;border:1px solid #d2ead6}
     .foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:20px;font-size:12.5px;font-weight:700}
     .foot a{display:inline-flex;align-items:center;min-height:44px}
-    @media(max-width:560px){.grid{grid-template-columns:minmax(0,1fr)}.card{padding:21px 17px;border-radius:15px}.seg{grid-template-columns:1fr}.seg label{display:flex;justify-content:space-between;align-items:center;text-align:left;padding:12px 14px}.seg small{margin:0}.seg small{margin-left:8px}input,select,textarea{font-size:16px}select{max-width:100%}.brand small,.hint{font-size:12px}.seg small{font-size:11.5px}.preview{font-size:12.5px}.lokasi-box{flex-wrap:wrap;gap:10px}.lokasi-ambil{width:100%}}
+    @media(max-width:560px){.grid{grid-template-columns:minmax(0,1fr)}.card{padding:21px 17px;border-radius:15px}.seg{grid-template-columns:1fr}.seg label{display:flex;justify-content:space-between;align-items:center;text-align:left;padding:12px 14px}.seg small{margin:0}.seg small{margin-left:8px}input,select,textarea{font-size:16px;padding:16px 14px}select{max-width:100%}.brand small,.hint{font-size:12px}.seg small{font-size:11.5px}.preview{font-size:12.5px}.lokasi-box{flex-wrap:wrap;gap:10px}.lokasi-ambil{width:100%}.seg input[type=radio]+span{padding:10px;height:auto}.seg label{cursor:pointer}.seg{gap:4px}.seg label.sel{border-width:2px}.seg small{font-size:10px}.lokasi-status{font-size:12px}button.primary{font-size:16px;padding:16px}button.lokasi-ambil{font-size:14px;padding:12px 16px}}.separator{height:1px;background:#e0e7ef;margin:12px 0}.tap-highlight{webkit-tap-highlight-color:transparent}
+
+    /* Mobile improvements */
+    @media (max-width: 560px) {
+      .card { box-shadow: none; border-radius: 0; border-left: none; border-right: none; }
+      .brand img { width: 52px; height: 60px; }
+      .brand b { font-size: 17px; }
+      h1 { font-size: 26px; }
+      .intro { font-size: 14px; line-height: 1.6; }
+      .seg label { min-height: 56px; display: flex; align-items: center; padding: 14px 16px; font-size: 15px; }
+      .seg small { font-size: 11px; margin-left: 8px; }
+      .field.full { margin-bottom: 8px; }
+      label.lbl { font-size: 14px; }
+      .hint { font-size: 12px; }
+      .preview { font-size: 13px; padding: 14px; }
+      .lokasi-box { padding: 16px; }
+      .lokasi-teks { font-size: 13.5px; }
+      .lokasi-teks b { font-size: 14.5px; }
+      .consent { font-size: 13px; padding: 14px; }
+      .consent input { width: 20px; height: 20px; }
+      .msg { font-size: 14px; padding: 14px 16px; }
+      .foot a { min-height: 48px; font-size: 13px; }
+    }
+
+    /* Landscape mobile */
+    @media (max-width: 560px) and (orientation: landscape) {
+      .card { padding: 16px 20px; }
+      .seg label { min-height: 48px; }
+      .lokasi-box { padding: 12px; }
+    }
+
+    /* Large touch targets for better usability */
+    @media (pointer: coarse) {
+      button.primary { min-height: 48px; }
+      button.lokasi-ambil { min-height: 48px; }
+      .seg label { min-height: 52px; }
+      input, select, textarea { min-height: 48px; }
+      .consent input { width: 22px; height: 22px; }
+    }
+
+    /* Better keyboard hints */
+    input[type="tel"] { font-family: 'SF Mono', 'Fira Code', monospace; }
+    input[type="email"] { font-family: inherit; }
+    input[type="password"] { font-family: 'SF Mono', 'Fira Code', monospace; }
   </style>
   <link rel="stylesheet" href="/design.css">
   <link rel="stylesheet" href="/captcha.css">
@@ -518,6 +562,31 @@
       syncRegionControls();
       setPreview();
     })();
+
+    // Validasi real-time untuk field WhatsApp
+    const phoneInput = $('phone');
+    if (phoneInput) {
+      phoneInput.addEventListener('input', () => {
+        const val = phoneInput.value;
+        let cleaned = String(val).replace(/[^\d+]/g, '');
+        if (cleaned.startsWith('+')) cleaned = cleaned.slice(1);
+        if (cleaned.startsWith('0')) cleaned = '62' + cleaned.slice(1);
+        else if (cleaned.startsWith('8')) cleaned = '62' + cleaned;
+        else if (!cleaned.startsWith('62')) cleaned = '62' + cleaned;
+        const valid = /^62\d{8,14}$/.test(cleaned);
+        phoneInput.value = valid ? cleaned : val;
+      });
+    }
+
+    // Auto-focus pada field WhatsApp setelah jenjang dipilih
+    document.querySelectorAll('input[name="jenjang"]').forEach((input) => {
+      input.addEventListener('change', () => {
+        setTimeout(() => {
+          const phone = $('phone');
+          if (phone) phone.focus();
+        }, 100);
+      });
+    });
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
