@@ -202,6 +202,35 @@
     list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'
   };
 
+  const NAV_BAWAH = [
+    { id: 'ringkasan', label: 'Home', ikon: 'grid' },
+    { id: 'kader', label: 'Kader', ikon: 'users' },
+    { id: 'program', label: 'Program', ikon: 'calendar' },
+    { id: 'peta', label: 'Peta', ikon: 'map' }
+  ];
+
+  function gambarBawah() {
+    const host = el('kdBawah');
+    if (!host) return;
+    const tombol = NAV_BAWAH.map((i) => {
+      const ikon = `<svg viewBox="0 0 24 24" aria-hidden="true">${IKON[i.ikon] || IKON.grid}</svg>`;
+      return `<button type="button" data-route="${i.id}" class="${state.route === i.id ? 'aktif' : ''}">${ikon}<span>${esc(i.label)}</span></button>`;
+    }).join('');
+    const menuIkon = `<svg viewBox="0 0 24 24" aria-hidden="true">${IKON.list}</svg>`;
+    host.innerHTML = tombol + `<button type="button" data-menu="1">${menuIkon}<span>Menu</span></button>`;
+    $$('#kdBawah button[data-route]').forEach((b) => {
+      b.onclick = () => pindah(b.dataset.route);
+    });
+    const menu = host.querySelector('button[data-menu]');
+    if (menu) menu.onclick = bukaSide;
+  }
+
+  function bukaSide() {
+    el('kdSide').classList.add('terbuka');
+    el('kdTirai').classList.add('tampil');
+    document.body.classList.add('kd-laci');
+  }
+
   function gambarNav() {
     const items = navBawaan();
     state.nav = items;
@@ -218,6 +247,7 @@
     $$('#kdNav button').forEach((b) => {
       b.onclick = () => { pindah(b.dataset.route); tutupSide(); };
     });
+    gambarBawah();
   }
 
   function tutupSide() {
@@ -232,10 +262,11 @@
     if (!tanpaHash) {
       try { history.replaceState(null, '', '#' + item.id); } catch (e) { /* diabaikan */ }
     }
-    $$('#kdNav button').forEach((b) => b.classList.toggle('aktif', b.dataset.route === item.id));
+    $$('#kdNav button, #kdBawah button[data-route]').forEach((b) => b.classList.toggle('aktif', b.dataset.route === item.id));
     el('kdJudul').textContent = item.judul;
     el('kdSub').textContent = item.sub;
     el('kdTopAksi').innerHTML = '';
+    try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
     const isi = el('kdIsi');
     const modul = KD.modul[item.id];
     if (!modul) {
@@ -498,11 +529,7 @@
       if (!el('kdModal').hidden) tutupModal();
       else if (el('kdSide').classList.contains('terbuka')) tutupSide();
     });
-    el('kdToggleSide').addEventListener('click', () => {
-      el('kdSide').classList.add('terbuka');
-      el('kdTirai').classList.add('tampil');
-      document.body.classList.add('kd-laci');
-    });
+    el('kdToggleSide').addEventListener('click', bukaSide);
     el('kdTirai').addEventListener('click', tutupSide);
     window.addEventListener('hashchange', () => {
       const r = (location.hash || '').replace('#', '');
