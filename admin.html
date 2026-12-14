@@ -909,17 +909,24 @@
       const headers = {'Content-Type':'application/json'};
       const csrf = getCsrfToken();
       if (csrf) headers['X-CSRF-Token'] = csrf;
-      const response = await fetch(API_ENDPOINT, {
-        method:'POST',
-        headers,
-        body:JSON.stringify({action, ...extra}),
-        credentials: 'include'
-      });
+      let response;
+      try {
+        response = await fetch(API_ENDPOINT, {
+          method:'POST',
+          headers,
+          body:JSON.stringify({action, ...extra}),
+          credentials: 'include'
+        });
+      } catch (e) {
+        const error = new Error('Tidak dapat menghubungi server. Periksa koneksi lalu coba lagi.');
+        error.jaringan = true;
+        throw error;
+      }
       const result = await response.json();
       if (!response.ok || !result.ok) {
         const error = new Error(result.error || 'Permintaan gagal.');
         if (/sesi berakhir|token tidak valid/i.test(error.message)) {
-          window.location.replace('/login.html');
+          window.location.replace('/login.html?expired=1');
         }
         throw error;
       }
@@ -1158,9 +1165,14 @@
       button.addEventListener('click', () => showPage(button.dataset.goto))
     );
 
-    $('userName').textContent = localStorage.getItem('pbpii_admin_username') || 'Administrator';
-    $('sessionUser').textContent = $('userName').textContent;
-    $('userAvatar').textContent = ($('userName').textContent.trim().charAt(0) || 'A').toUpperCase();
+    function tampilkanPengguna(nama) {
+      const label = String(nama || 'Administrator').trim() || 'Administrator';
+      $('userName').textContent = label;
+      $('sessionUser').textContent = label;
+      $('userAvatar').textContent = (label.charAt(0) || 'A').toUpperCase();
+    }
+
+    tampilkanPengguna('Administrator');
 
     let articleQuery = '';
     let articleFilter = 'all';
@@ -2257,7 +2269,6 @@
 
     $('logoutButton').addEventListener('click', async () => {
       try { await api('logout'); } catch (e) {}
-      localStorage.removeItem('pbpii_admin_token');
       localStorage.removeItem('pbpii_admin_username');
       window.location.replace('/login.html');
     });
@@ -2534,19 +2545,33 @@
 
     async function start() {
       try {
-        // Verify session via whoami - will redirect to login if invalid
-        await api('whoami');
+        // Verifikasi sesi lewat cookie HttpOnly; tidak ada token di localStorage.
+        const siapa = await api('whoami');
+        if (!siapa || siapa.role !== 'admin') {
+          window.location.replace('/login.html?expired=1');
+          return;
+        }
+        tampilkanPengguna(siapa.name && siapa.name !== 'Admin PB PII' ? siapa.name : 'Administrator');
         await loadData();
         const halaman = new URLSearchParams(window.location.search).get('halaman');
         if (halaman && document.getElementById('page-' + halaman)) showPage(halaman);
+
+        /* Denyut sesi: whoami memperbarui lastActivity di server. Tanpa ini,
+           pengurus yang menulis artikel lama bisa kehilangan sesi karena batas
+           idle 30 menit walau tabnya masih terbuka. */
+        setInterval(() => { api('whoami').catch(() => {}); }, 10 * 60 * 1000);
       } catch (e) {
-        window.location.replace('/login.html');
+        if (e && e.jaringan) {
+          notify('Koneksi ke server terputus. Periksa jaringan lalu muat ulang halaman.', 'err');
+          return;
+        }
+        window.location.replace('/login.html?expired=1');
       }
     }
 
     start();
   </script>
-  <script src="notifikasi.js" data-sesi="admin" defer></script>
+  <script src="notifikasi.js?v=8" data-sesi="admin" defer></script>
   <script src="site.js" defer></script>
   <script src="/design.js" defer></script>
   </body>

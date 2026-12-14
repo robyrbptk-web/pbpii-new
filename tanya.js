@@ -14,8 +14,6 @@
   'use strict';
 
   const ENDPOINT = window.PBPII_CONFIG?.chatEndpoint || '/api/chat';
-  const ADMIN_TOKEN_KEY = 'pbpii_admin_token';
-  const ORG_TOKEN_KEY = 'pbpii_org_token';
   /** Riwayat lama: satu percakapan tunggal, dimigrasikan ke daftar di bawah. */
   const THREAD_KEY = 'pbpii_tanya_thread';
   const THREAD_VERSION_KEY = 'pbpii_tanya_thread_version';
@@ -34,13 +32,12 @@
   })[character]);
 
   /**
-   * Sesi ikut terkirim supaya kuota longgar diberikan ke akun yang benar:
-   * kader (Google atau email) dari PBPIIAkun, pengurus/admin dari sesi login halaman dashboard.
+   * Sesi hidup di cookie HttpOnly dan tidak dibaca skrip. Penanda `pbpii_sesi`
+   * (atau status akun.js) cukup untuk tahu ada sesi; token asli dibaca server
+   * dari cookie pada setiap permintaan.
    */
-  const sessionToken = () => window.PBPIIAkun?.sessionToken?.()
-    || localStorage.getItem(ADMIN_TOKEN_KEY)
-    || localStorage.getItem(ORG_TOKEN_KEY)
-    || '';
+  const sesiAda = () => /(?:^|;\s*)pbpii_sesi=/.test(String(document.cookie || ''))
+    || Boolean(window.PBPIIAkun?.account?.()?.role && window.PBPIIAkun.account().role !== 'tamu');
 
   function deviceId() {
     let stored = localStorage.getItem(DEVICE_KEY);
@@ -195,13 +192,13 @@
    * pernah dijalankan sama sekali karena tamu menyimpan riwayatnya sendiri.
    */
   async function panggilRiwayat(action, payload) {
-    const token = sessionToken();
-    if (!token) return null;
+    if (!sesiAda()) return null;
     try {
       const response = await fetch(API, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, token, device: deviceId(), ...payload })
+        credentials: 'include',
+        body: JSON.stringify({ action, device: deviceId(), ...payload })
       });
       const hasil = await response.json().catch(() => null);
       if (!hasil || !hasil.ok || !hasil.data) return null;
@@ -302,6 +299,7 @@
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
+      credentials: 'include',
       signal
     });
     const result = await response.json().catch(() => null);
@@ -320,6 +318,7 @@
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
       body: JSON.stringify({ ...payload, stream: true }),
+      credentials: 'include',
       signal
     });
     const tipe = String(response.headers.get('content-type') || '');
@@ -701,7 +700,7 @@
           : '';
       }
 
-      const tautanPustaka = sessionToken()
+      const tautanPustaka = sesiAda()
         ? ' · <a class="tanya-sumber-link" href="pustaka.html">buka Pustaka</a>'
         : '';
       const barisResmi = resmiData.slice(0, 3).map((sumber) => {
@@ -1185,7 +1184,7 @@
      * kalah menarik ulang salinan server. Penanda hapus (tombstone) membuat
      * penghapusan ikut sampai ke perangkat lain alih-alih muncul lagi besok.
      */
-    let sinkonAwan = !!sessionToken();
+    let sinkonAwan = !!sesiAda();
     let penanda = bacaPeta(SYNC_KEY);   // { id percakapan: diubah yang diakui server }
     let kuburan = bacaPeta(HAPUS_KEY);  // { id percakapan: diubah saat dihapus }
     let jedaTulis = null;
@@ -1195,7 +1194,7 @@
     const DORONG_BERTAHAP = 8;
 
     function hidupkanSinkron() {
-      const akun = !!sessionToken();
+      const akun = !!sesiAda();
       if (akun === sinkonAwan) return;
       sinkonAwan = akun;
       if (akun) tarikRiwayat();
@@ -1605,7 +1604,6 @@
           message: text,
           riwayat: sebelum,
           lampiran: kiriman.length ? kiriman : undefined,
-          token: sessionToken(),
           device: deviceId()
         }, pembatal?.signal, tumbuh);
         row.remove();
@@ -1687,12 +1685,12 @@
 
     function showQuota(data) {
       if (typeof data?.sisa !== 'number') return;
-      paintMeter({ sisa: data.sisa, batas: data.batas, akun: data.akun || (sessionToken() ? 'akun' : 'tamu') });
+      paintMeter({ sisa: data.sisa, batas: data.batas, akun: data.akun || (sesiAda() ? 'akun' : 'tamu') });
     }
 
     async function loadQuota() {
       try {
-        const status = await askServer({ action: 'chatStatus', token: sessionToken(), device: deviceId() });
+        const status = await askServer({ action: 'chatStatus', device: deviceId() });
         const kemampuan = status?.lampiran;
         if (kemampuan && typeof kemampuan === 'object') {
           kapLampiran.gambar = Boolean(kemampuan.gambar);
@@ -1710,7 +1708,7 @@
         paintMeter({
           sisa: status.sisa,
           batas: status.batas,
-          akun: status.akun || (sessionToken() ? 'akun' : 'tamu'),
+          akun: status.akun || (sesiAda() ? 'akun' : 'tamu'),
         });
       } catch {
         quota.hidden = true;
@@ -2107,10 +2105,10 @@
     bawah?.addEventListener('click', () => { stick(true); aturBawah(); });
 
     // Ganti akun (misal baru daftar) langsung memperbarui jatah yang tampil.
-    let tokenTerakhir = sessionToken();
+    let tokenTerakhir = sesiAda();
     window.PBPIIAkun?.onChange?.(() => {
-      if (sessionToken() === tokenTerakhir) return;
-      tokenTerakhir = sessionToken();
+      if (sesiAda() === tokenTerakhir) return;
+      tokenTerakhir = sesiAda();
       loadQuota();
       hidupkanSinkron();
     });

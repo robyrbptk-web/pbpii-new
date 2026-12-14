@@ -31,7 +31,10 @@
   const akun = () => window.PBPIIAkun || null;
   /** Sesi peran apa pun boleh menyukai dan mengomentari — jangan minta login ulang. */
   const tokenSaya = () => window.PBPIIAkun?.sessionToken?.() || window.PBPIIAkun?.token?.() || '';
-  let lastToken = '';
+  /* Token ada di cookie HttpOnly; penanda peran atau akun cukup untuk tahu sesi. */
+  const adaSesi = () => /(?:^|;\s*)pbpii_sesi=/.test(String(document.cookie || ''))
+    || Boolean(window.PBPIIAkun?.account?.()?.role && window.PBPIIAkun.account().role !== 'tamu');
+  let lastSesi = null;
   // Kartu dirender setelah site.js memasang pengamatnya, jadi halaman ini punya
   // pengamat sendiri. Tanpa pengamat, kelas .reveal akan mengunci kartu di
   // opacity 0 — karena itu kelas itu hanya ditempel kalau animasi memang jalan.
@@ -686,10 +689,10 @@
       paint();
     }
 
-    lastToken = tokenSaya();
+    lastSesi = adaSesi();
     let data;
     try {
-      data = await api({ action: 'public', token: lastToken });
+      data = await api({ action: 'public' });
     } catch (error) {
       if (!cached) {
         listEl.innerHTML = `<div class="empty-state"><h3>Koneksi belum tersambung</h3><p>${escapeHTML(error.message)} Periksa jaringan lalu muat ulang halaman.</p></div>`;
@@ -751,7 +754,7 @@
     load();
     // Suka per kader, jadi daftar suka diambil ulang begitu sesi berganti.
     akun()?.onChange?.(() => {
-      if (tokenSaya() !== lastToken) load();
+      if (adaSesi() !== lastSesi) load();
     });
   });
 })();

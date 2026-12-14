@@ -74,7 +74,7 @@
 <body>
   <div class="wrap">
     <div class="brand">
-      <img src="/assets/logo-pii.webp" alt="Logo PII" onerror="this.onerror=null;this.src='assets/logo-pii.png'">
+      <img src="/assets/logo-pii.webp" alt="Logo PII" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/logo-pii.png'">
       <div><b>PB PII</b><small>Pendaftaran peserta kegiatan</small></div>
     </div>
 
@@ -125,16 +125,9 @@
     let verifikasi = null;
 
     /* Kunci yang sama dipakai semua halaman (lihat akun.js). Panitia mendaftar
-       lewat dashboard, bukan lewat formulirnya sendiri, jadi sesi pengurus ikut
-       dikirim supaya server bisa menjelaskan hal itu. */
-    const sesiAktif = () => {
-      try {
-        return localStorage.getItem('pbpii_kader_token') ||
-          ['pbpii_admin_token', 'pbpii_org_token'].map((key) => localStorage.getItem(key) || '').find(Boolean) || '';
-      } catch (error) {
-        return '';
-      }
-    };
+       lewat dashboard, bukan lewat formulirnya sendiri; penanda sesi cookie
+       cukup supaya server bisa menjelaskan hal itu tanpa membaca token. */
+    const sesiAktif = () => /(?:^|;\s*)pbpii_sesi=/.test(String(document.cookie || ''));
 
     function showError(text) {
       $('errorBox').className = 'msg show err';
@@ -371,6 +364,7 @@
         const response = await fetch(API_ENDPOINT, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
           body: JSON.stringify({
             action: 'publicRegister',
             formId,
@@ -381,7 +375,6 @@
             phone,
             email,
             note: String(answers.note || '').trim(),
-            ...(sesiAktif() ? { token: sesiAktif() } : {}),
             pii_hp: $('registerForm').elements.pii_hp.value,
             ...(verifikasi ? verifikasi.fields() : {})
           })

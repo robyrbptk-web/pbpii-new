@@ -22,7 +22,6 @@
   'use strict';
 
   const API = () => (window.PBPII_CONFIG && window.PBPII_CONFIG.apiEndpoint) || '/api/pii';
-  const KUNCI_TOKEN = ['pbpii_kader_token', 'pbpii_admin_token', 'pbpii_org_token'];
   const KUNCI_CIUT = 'pbpii_sisi_ciut';
   const LOGO = '/assets/logo-pii.webp';
   const LOGO_CADANGAN = '/assets/logo-pii.png';
@@ -79,7 +78,24 @@
   // Alamat lama berbentuk /feed.html?kabar=… dan /acara.html?event=… dipakai
   // tautan notifikasi serta bagikan, jadi tidak boleh dilempar dari sana.
   const diLanding = diBeranda && (jalur === '/' || jalur === '/index.html');
-  const tokenSaya = () => KUNCI_TOKEN.map((kunci) => localStorage.getItem(kunci) || '').find(Boolean) || '';
+  /* Token sesi hidup di cookie HttpOnly, jadi skrip tidak bisa membacanya.
+     `pbpii_sesi` hanyalah penanda peran yang ditulis server agar halaman tahu
+     ada sesi sebelum whoami menjawab; server tetap memverifikasi token. */
+  const punyaSesi = () => /(?:^|;\s*)pbpii_sesi=/.test(String(document.cookie || ''));
+
+  /** Hapus penanda sesi basi supaya tamu tidak terus memicu whoami. */
+  function lupakanSesi() {
+    try {
+      document.cookie = 'pbpii_sesi=; Path=/; Max-Age=0; SameSite=Strict';
+      document.cookie = 'pbpii_sesi=; Path=/; Max-Age=0; SameSite=Strict; Secure';
+    } catch (error) { /* mode privat */ }
+  }
+
+  /** Cookie CSRF double-submit; dibaca skrip supaya aksi tulis tidak ditolak. */
+  function csrfSekarang() {
+    const cocok = String(document.cookie || '').match(/(?:^|;\s*)__Host-csrf=([^;]*)/);
+    return cocok ? decodeURIComponent(cocok[1]) : '';
+  }
 
   function elemen(tag, kelas, teks) {
     const node = document.createElement(tag);
@@ -108,10 +124,14 @@
   }
 
   async function json(badan) {
+    const headers = { 'Content-Type': 'application/json' };
+    const csrf = csrfSekarang();
+    if (csrf) headers['X-CSRF-Token'] = csrf;
     const respons = await fetch(API(), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(Object.assign({ token: tokenSaya() }, badan))
+      headers,
+      body: JSON.stringify(badan),
+      credentials: 'include'
     });
     const hasil = await respons.json().catch(() => null);
     if (!hasil || !hasil.ok) throw new Error((hasil && hasil.error) || 'Belum dapat dimuat.');
@@ -131,7 +151,7 @@
     const daftar = () => {
       if (!window.PBPIIAkun || !window.PBPIIAkun.onChange) return;
       window.PBPIIAkun.onChange((akun) => {
-        if (!tokenSaya() || !akun || akun.role === 'tamu') return;
+        if (!akun || akun.role === 'tamu') return;
         location.replace('/app');
       });
     };
@@ -142,13 +162,15 @@
     }
   }
 
-  if (!tokenSaya()) {
+  if (!punyaSesi()) {
     // Tamu tidak punya alasan berada di dalam aplikasi.
     if (diAplikasi) location.replace('/');
     else jagaMasuk();
     return;
   }
   document.documentElement.classList.add('aplikasi-mencek');
+  // Siapkan cookie CSRF sebelum aksi tulis pertama (mis. tandai kabar dibaca).
+  fetch(API() + '?csrf=1', { credentials: 'include' }).catch(() => {});
 
   let kepala = null;
   let sisi = null;
@@ -768,18 +790,21 @@
     else if (tampilan === 'notifikasi') isiNotifikasi();
     else if (diBeranda) isiBeranda();
 
-    // Keluar dari chip akun = token hilang = wajah publik kembali dipakai.
+    // Keluar dari chip akun = sesi berakhir = wajah publik kembali dipakai.
     if (window.PBPIIAkun && window.PBPIIAkun.onChange) {
-      window.PBPIIAkun.onChange(() => {
-        if (!tokenSaya()) location.replace('/');
+      window.PBPIIAkun.onChange((akun) => {
+        if (akun && akun.role === 'tamu' && !akun.unknown) {
+          lupakanSesi();
+          if (diAplikasi) location.replace('/');
+          return;
+        }
         hiasAkun();
       });
     }
   }
 
   async function pastikan() {
-    const token = tokenSaya();
-    if (!token) {
+    if (!punyaSesi()) {
       if (diAplikasi) location.replace('/');
       else hapusSplash();
       return;
@@ -789,7 +814,8 @@
       const respons = await fetch(API(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'whoami', token })
+        body: JSON.stringify({ action: 'whoami' }),
+        credentials: 'include'
       });
       const hasil = await respons.json().catch(() => null);
       data = hasil && hasil.ok ? hasil.data : null;
@@ -797,8 +823,8 @@
       data = null;
     }
 
-    if (data && data.role === 'tamu') {
-      // Token lama dibersihkan akun.js; sementara itu wajah publik dikembalikan.
+    if (data && data.role === 'tamu' && !data.unknown) {
+      lupakanSesi();
       if (diAplikasi) location.replace('/');
       else bongkar();
       return;

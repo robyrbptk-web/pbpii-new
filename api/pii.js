@@ -306,7 +306,7 @@ async function serveDrivePdf(req, res) {
   if (!/^[A-Za-z0-9_-]{10,128}$/.test(driveId) || !/^[\w.-]{1,60}$/.test(docId)) {
     return res.status(400).json({ ok: false, error: 'Berkas Pustaka tidak dikenali.' });
   }
-  const sesi = String(req.headers['x-pii-sesi'] || '').slice(0, 140);
+  const sesi = String(req.headers['x-pii-sesi'] || '').slice(0, 140) || getSessionTokenFromCookie(req);
   const ip = clientIp(req);
 
   const decision = allow('pustaka-pdf|' + ip, RULES.read);
@@ -617,7 +617,7 @@ async function serveFormFile(req, res) {
     return res.status(400).json({ ok: false, error: 'ID lampiran tidak valid.' });
   }
   const ip = clientIp(req);
-  const token = String(req.headers['x-pii-sesi'] || '').slice(0, 160);
+  const token = String(req.headers['x-pii-sesi'] || '').slice(0, 160) || getSessionTokenFromCookie(req);
   const decision = await allowPersistent('form-file|' + ip, RULES.read);
   if (!decision.ok) {
     res.setHeader('Retry-After', String(decision.retryAfter));
@@ -702,17 +702,37 @@ function setSessionCookie(res, kind, token) {
   appendCookie(res, `pbpii_${kind}_token=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=2592000`);
 }
 
+/**
+ * Penanda sesi untuk JavaScript (bukan rahasia): token tetap HttpOnly, tetapi
+ * halaman perlu tahu apakah ada sesi tanpa mencoba membaca token. Nilainya hanya
+ * peran, bukan token, jadi aman dibaca skrip dan tidak bisa dipakai untuk masuk.
+ */
+const SESSION_HINT_COOKIE = 'pbpii_sesi';
+function setSessionHintCookie(res, kind) {
+  appendCookie(res, `${SESSION_HINT_COOKIE}=${encodeURIComponent(kind)}; Path=/; SameSite=Strict; Secure; Max-Age=2592000`);
+}
+
 /** Clear all session cookies on logout. */
 function clearSessionCookies(res) {
   ['kader', 'org', 'admin'].forEach((kind) => {
     appendCookie(res, `pbpii_${kind}_token=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`);
   });
+  appendCookie(res, `${SESSION_HINT_COOKIE}=; Path=/; SameSite=Strict; Secure; Max-Age=0`);
 }
 
 /** Read session token from cookie (priority: admin > org > kader). */
 function getSessionTokenFromCookie(req) {
   const cookies = parseCookies(req);
   return cookies.pbpii_admin_token || cookies.pbpii_org_token || cookies.pbpii_kader_token || '';
+}
+
+/**
+ * Token sesi dibaca dari cookie HttpOnly. Fungsi proxy lain (chat, situasi)
+ * memakai ini supaya tidak lagi bergantung pada token yang dulu disimpan di
+ * localStorage — tempat yang memang tidak boleh dibaca skrip lagi.
+ */
+export function tokenSesiCookie(req) {
+  return getSessionTokenFromCookie(req);
 }
 
 /** Validate CSRF double-submit token (header must match cookie). */
@@ -857,7 +877,7 @@ export default async function handler(req, res) {
   // Actions that bypass cookie-token injection (login/registration use their own credentials).
   const NO_TOKEN_ACTIONS = new Set([
     'health', 'public', 'captcha', 'login', 'orgLogin', 'kaderLogin', 'kaderEmailLogin',
-    'kaderRegister', 'orgRegister', 'publicRegister', 'orgLookup', 'publicForm'
+    'kaderRegister', 'orgRegister', 'orgLookup', 'publicForm'
   ]);
 
   const url = process.env.GAS_WEB_APP_URL || DEFAULT_GAS_WEB_APP_URL;
@@ -870,15 +890,29 @@ export default async function handler(req, res) {
       requestBody.token = getSessionTokenFromCookie(req);
     }
 
-    const data = await kirimAksi(requestBody, url);
+    const hasil = await kirimAksi(requestBody, url);
 
     // Set session cookie on successful login. Role from the backend decides the
-    // cookie kind (ssoLogin can return either kader or org).
-    if (LOGIN_ACTIONS.has(action) && data?.token) {
-      const role = String(data.role || '');
+    // cookie kind (ssoLogin can return either kader or org). Backend membungkus
+    // balasan sebagai { ok, data }, jadi token dibaca dari dalamnya — bukan dari
+    // sampul — supaya cookie benar-benar terpasang setelah login.
+    const isi = hasil && hasil.data && typeof hasil.data === 'object' ? hasil.data : null;
+    if (LOGIN_ACTIONS.has(action) && isi && isi.token) {
+      const role = String(isi.role || '');
       const kind = role === 'admin' ? 'admin' : role === 'org' ? 'org' :
         action === 'login' ? 'admin' : action === 'orgLogin' ? 'org' : 'kader';
-      setSessionCookie(res, kind, data.token);
+      setSessionCookie(res, kind, isi.token);
+      setSessionHintCookie(res, kind);
+    }
+
+    // Sesi lama (dibuat sebelum cookie penanda ada) tetap dikenali halaman:
+    // cerminkan jenis cookie sesi yang sudah dikirim browser.
+    const kue = parseCookies(req);
+    if (!kue[SESSION_HINT_COOKIE]) {
+      const kind = kue.pbpii_admin_token ? 'admin'
+        : kue.pbpii_org_token ? 'org'
+          : kue.pbpii_kader_token ? 'kader' : '';
+      if (kind) setSessionHintCookie(res, kind);
     }
 
     // Clear session cookies on logout
@@ -887,7 +921,7 @@ export default async function handler(req, res) {
     }
 
     // Never return raw session tokens or unexpected upstream error text.
-    const rapi = bersihkanGalat(rapikanRespons(rewriteDriveImages(data), action));
+    const rapi = bersihkanGalat(rapikanRespons(rewriteDriveImages(hasil), action));
     if (rapi && rapi.data && typeof rapi.data === 'object') delete rapi.data.token;
     return res.status(200).json(rapi);
   } catch (e) {

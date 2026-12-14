@@ -16,7 +16,7 @@
  * backend-nya mendukung; kalau belum, pembatas lunak di memori fungsi ini yang
  * berlaku.
  */
-import { DEFAULT_GAS_WEB_APP_URL, kirimAksi } from './pii.js';
+import { DEFAULT_GAS_WEB_APP_URL, kirimAksi, tokenSesiCookie } from './pii.js';
 
 /** Backend yang melayani sisa aplikasi; Tanya PII tidak boleh membaca lembar lain. */
 const URL_BACKEND = process.env.GAS_WEB_APP_URL || DEFAULT_GAS_WEB_APP_URL;
@@ -1198,6 +1198,9 @@ export default async function handler(req, res) {
   }
 
   const body = await readBody(req);
+  /* Token sesi hidup di cookie HttpOnly, jadi browser tidak lagi mengirimnya.
+     Ambil dari cookie supaya kuota akun dan kutipan Pustaka tetap berlaku. */
+  if (!body.token) body.token = tokenSesiCookie(req);
   const action = String(body.action || '');
   if (['chat', 'chatStatus'].indexOf(action) < 0) {
     reply(res, 400, { ok: false, error: 'Aksi chat tidak dikenali.' });

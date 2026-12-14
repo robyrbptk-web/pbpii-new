@@ -98,6 +98,9 @@
   };
 
   const tokenSaya = () => window.PBPIIAkun?.sessionToken?.() || window.PBPIIAkun?.token?.() || '';
+  /* Token ada di cookie HttpOnly; cukup tahu ada sesi lewat penanda atau akun. */
+  const adaSesi = () => /(?:^|;\s*)pbpii_sesi=/.test(String(document.cookie || ''))
+    || Boolean(window.PBPIIAkun?.account?.()?.role && window.PBPIIAkun.account().role !== 'tamu');
 
   /* "Pengaturan akun" di menu header menaut ke sini. Dibaca sekali di awal
      karena muat() membersihkan query string lewat history.replaceState. */
@@ -317,7 +320,7 @@
     if (!data) return;
     const profil = data.profil || {};
     const statistik = data.statistik || {};
-    const punyaSesi = Boolean(tokenSaya());
+    const punyaSesi = adaSesi();
 
     el.kartu.hidden = false;
     el.tabs.hidden = false;
@@ -450,7 +453,7 @@
       el.tabs.hidden = true;
       el.daftar.innerHTML = '';
       el.kosong.hidden = true;
-      el.cariForm.hidden = !tokenSaya();
+      el.cariForm.hidden = !adaSesi();
       const hilang = /tidak ditemukan/i.test(String(error.message));
       tampilkanKeadaan(hilang
         ? 'Profil yang dicari belum ada. Coba cari kader lewat namanya di bawah ini.'
@@ -792,7 +795,7 @@
   /* ------------------------------------------------------------------ mulai */
 
   function mulai() {
-    const sesi = tokenSaya();
+    const sesi = adaSesi();
     if (sesi === state.sesiTerakhir && state.data) { catatProfil(); return; }
     state.sesiTerakhir = sesi;
     state.data = null;

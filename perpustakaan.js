@@ -57,11 +57,9 @@
 
   const penanda = () => muat(KUNCI.lanjut, {});
 
-  /** Sesi mengikuti pola situs: kader dari akun.js, pengurus dari sesi login. */
-  const sesiToken = () => (window.PBPIIAkun && window.PBPIIAkun.sessionToken && window.PBPIIAkun.sessionToken())
-    || localStorage.getItem('pbpii_admin_token')
-    || localStorage.getItem('pbpii_org_token')
-    || '';
+  /** Sesi HttpOnly; penanda `pbpii_sesi` cukup untuk tahu ada sesi. */
+  const sesiAda = () => /(?:^|;\s*)pbpii_sesi=/.test(String(document.cookie || ''))
+    || Boolean(window.PBPIIAkun?.account?.()?.role && window.PBPIIAkun.account().role !== 'tamu');
 
   async function minta(path, params) {
     const url = new URL(path, window.location.origin);
@@ -939,8 +937,7 @@
       hanyaAsli: true,
       berkas: [],
       pdf: {
-        alamat: `/api/pii?pdf=${encodeURIComponent(driveId)}&doc=${encodeURIComponent(doc.id || '')}`,
-        header: { 'X-PII-Sesi': sesiToken() },
+        alamat: `/api/pii?pdf=${encodeURIComponent(driveId)}&doc=${encodeURIComponent(doc.id || '')}`
       },
       mundur: (pesan) => {
         if (typeof opsi.mundur === 'function') opsi.mundur(String(pesan || ''));
@@ -1097,7 +1094,7 @@
     pasangPencetus();
 
     const parameter = new URLSearchParams(window.location.search);
-    const sudahLogin = window.PBPIIAkun && window.PBPIIAkun.sessionToken && window.PBPIIAkun.sessionToken();
+    const sudahLogin = sesiAda();
     const arahLama = parameter.get('doc') || parameter.get('hal');
     tampilkan(!sudahLogin && !arahLama ? 'perpustakaan' : 'berkas');
 

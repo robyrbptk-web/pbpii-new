@@ -1070,7 +1070,7 @@
 <body class="pustaka-page">
   <header class="site-header">
     <a class="brand" href="./">
-      <img src="/assets/logo-pii.webp" alt="Logo Pelajar Islam Indonesia" onerror="this.onerror=null;this.src='assets/logo-pii.png'">
+      <img src="/assets/logo-pii.webp" alt="Logo Pelajar Islam Indonesia" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/logo-pii.png'">
       <span><b>PB PII</b><small>Pustaka Organisasi</small></span>
     </a>
     <nav id="nav" aria-label="Navigasi utama">
@@ -1139,7 +1139,7 @@
 
     <!-- Pengunjung tanpa akun tidak diberi pesan kesalahan: yang muncul ajakan masuk. -->
     <section class="pustaka-gate" id="pustakaGate" hidden>
-      <img src="/assets/logo-pii.webp" alt="" onerror="this.onerror=null;this.src='assets/logo-pii.png'">
+      <img src="/assets/logo-pii.webp" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/logo-pii.png'">
       <p class="eyebrow">PUSTAKA ORGANISASI</p>
       <h1>Pustaka PII, dicari langsung dari isinya</h1>
       <p>Ta&rsquo;dib, silabus LBT / LAT / Mentra, PPO, PKU, serta kodifikasi hasil Muktamar dan Rapimnas tersedia di satu tempat.</p>
@@ -1258,7 +1258,7 @@
 
   <footer>
     <a class="brand footer-brand" href="./">
-      <img src="/assets/logo-pii.webp" alt="Logo PII" onerror="this.onerror=null;this.src='assets/logo-pii.png'">
+      <img src="/assets/logo-pii.webp" alt="Logo PII" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/logo-pii.png'">
       <span><b>PB PII</b><small>Pelajar Islam Indonesia</small></span>
     </a>
     <p>Pengurus Besar Pelajar Islam Indonesia</p>
@@ -1289,8 +1289,6 @@
       const MUAT_BERKAS = 10;
       const POTONG_PER_MUAT = 12;
       const POTONG_LOMPAT = 40;
-      const ADMIN_TOKEN_KEY = 'pbpii_admin_token';
-      const ORG_TOKEN_KEY = 'pbpii_org_token';
       const TEMA_KEY = 'pbpii_pustaka_tema';
       const PENANDA_KEY = 'pbpii_pustaka_penanda';
       const TEMA = ['putih', 'krem', 'malam'];
@@ -1325,12 +1323,10 @@
       const bagianPenanda = el('pustakaPenandaBagian');
       const daftarPenanda = el('pustakaPenanda');
 
-      /** Sesi mengikuti pola situs: kader dari akun.js, pengurus dari sesi login.
-          Token disimpan di localStorage agar sesi tetap hidup walau tab ditutup. */
-      const sessionToken = () => window.PBPIIAkun?.sessionToken?.()
-        || localStorage.getItem(ADMIN_TOKEN_KEY)
-        || localStorage.getItem(ORG_TOKEN_KEY)
-        || '';
+      /** Token sesi HttpOnly; penanda `pbpii_sesi` cukup untuk tahu ada sesi.
+          Server memverifikasi token dari cookie pada setiap permintaan. */
+      const sesiAda = () => /(?:^|;\s*)pbpii_sesi=/.test(String(document.cookie || ''))
+        || Boolean(window.PBPIIAkun?.account?.()?.role && window.PBPIIAkun.account().role !== 'tamu');
 
       const state = {
         dimuat: false,
@@ -1394,7 +1390,8 @@
         const response = await fetch(ENDPOINT, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...payload, token: sessionToken() })
+          body: JSON.stringify(payload),
+          credentials: 'include'
         });
         const result = await response.json().catch(() => null);
         if (!result || !result.ok) {
@@ -1429,7 +1426,7 @@
         const lama = gate.querySelector('.pustaka-gate-kunci');
         if (lama) lama.textContent = pesan || 'Bagian ini dibuka untuk akun PII. Silakan masuk lebih dulu untuk membaca dan mencari isinya.';
         tutupPembaca();
-        document.body.classList.toggle('ada-sesi', Boolean(sessionToken()));
+        document.body.classList.toggle('ada-sesi', sesiAda());
       }
 
       function tampilkanApp() {
@@ -1441,7 +1438,7 @@
 
       /** Server menolak: tamu diberi ajakan masuk, sesi lama diminta masuk ulang. */
       function suruhMasuk() {
-        tampilkanGate(sessionToken()
+        tampilkanGate(sesiAda()
           ? 'Sesi Anda sudah berakhir. Silakan masuk kembali untuk membuka pustaka.'
           : 'Bagian ini dibuka untuk akun PII. Silakan masuk lebih dulu untuk membaca dan mencari isinya.');
       }
@@ -2366,8 +2363,8 @@
 
       /** Isi halaman hanya dimuat bila ada sesi; penolakan untuk tamu itu normal, bukan galat. */
       function terapkan() {
-        document.body.classList.toggle('ada-sesi', Boolean(sessionToken()));
-        if (sessionToken()) tampilkanApp();
+        document.body.classList.toggle('ada-sesi', sesiAda());
+        if (sesiAda()) tampilkanApp();
         else if (gate.hidden) tampilkanGate();
       }
 

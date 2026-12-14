@@ -1,8 +1,11 @@
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const TOKENS = ['pbpii_kader_token', 'pbpii_admin_token', 'pbpii_org_token'];
-  const token = () => TOKENS.map((key) => localStorage.getItem(key)).find(Boolean) || '';
+  /* Sesi hidup di cookie HttpOnly; skrip hanya tahu ada/tidak lewat penanda
+     peran `pbpii_sesi` (atau status akun.js). Token asli dibaca server. */
+  const sesiAda = () => /(?:^|;\s*)pbpii_sesi=/.test(String(document.cookie || ''))
+    || Boolean(window.PBPIIAkun?.account?.()?.role && window.PBPIIAkun.account().role !== 'tamu');
+  const token = () => (sesiAda() ? 'cookie' : '');
   const OFFICE = {
     lat: -6.1844917, lon: 106.8344897, zoom: 5,
     name: 'Sekretariat PB PII',
@@ -77,8 +80,9 @@
     if (!session) throw Object.assign(new Error('Masuk untuk membuka Ruang Situasi.'), { status: 401 });
     const response = await fetch('/api/situasi', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session}` },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ kind, city: $('city').value }),
+      credentials: 'include',
       signal: signal || AbortSignal.timeout(55000),
       cache: 'no-store',
     });

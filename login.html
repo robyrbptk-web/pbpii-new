@@ -27,7 +27,7 @@
   <main class="auth-shell">
     <aside class="auth-aside">
       <div class="auth-logo">
-        <img src="/assets/logo-pii.webp" alt="Logo PII" onerror="this.onerror=null;this.src='assets/logo-pii.png'">
+        <img src="/assets/logo-pii.webp" alt="Logo PII" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/logo-pii.png'">
       </div>
       <p class="auth-kicker">Ruangan Pengelola</p>
       <h1>PENGURUS BESAR<br>PELAJAR ISLAM INDONESIA</h1>
@@ -92,6 +92,10 @@
     function showMessage(text, type) {
       message.className = 'message ' + type;
       message.textContent = text;
+    }
+
+    if (new URLSearchParams(location.search).get('expired') === '1') {
+      showMessage('Sesi Anda sudah berakhir atau belum terpasang. Silakan masuk kembali.', 'error');
     }
 
     document.getElementById('togglePassword').addEventListener('click', function () {

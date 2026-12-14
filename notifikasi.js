@@ -12,7 +12,6 @@
   'use strict';
 
   const API = () => (window.PBPII_CONFIG && window.PBPII_CONFIG.apiEndpoint) || '/api/pii';
-  const KUNCI_TOKEN = { kader: 'pbpii_kader_token', admin: 'pbpii_admin_token', lembaga: 'pbpii_org_token' };
   const KUNCI_SUARA = 'pbpii_notif_suara';
   const KUNCI_BROWSER = 'pbpii_notif_browser';
   const JEDA_TAMPIL = 15000;
@@ -94,37 +93,38 @@
   let idDikenalDimulai = false;
   const kurangGerak = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
-  /** Lihat komentar di `peranHalaman()` mengenai urutan peran pada satu peramban. */
-  let kunciHalaman = null;
-
-  function peranHalaman() {
-    if (kunciHalaman !== null) return kunciHalaman;
-    const tag = document.querySelector('script[src*="notifikasi.js"]');
-    const peran = String((tag && tag.getAttribute('data-sesi')) || '').trim();
-    kunciHalaman = KUNCI_TOKEN[peran] ? peran : '';
-    return kunciHalaman;
+  /**
+   * Token sesi hidup di cookie HttpOnly dan tidak dibaca skrip. Cukup ketahui
+   * apakah ada sesi lewat penanda peran `pbpii_sesi` (atau status akun.js);
+   * server tetap memverifikasi token pada setiap permintaan.
+   */
+  function sesi() {
+    if (/(?:^|;\s*)pbpii_sesi=/.test(String(document.cookie || ''))) return 'cookie';
+    const akun = window.PBPIIAkun && window.PBPIIAkun.account ? window.PBPIIAkun.account() : null;
+    return akun && akun.role && akun.role !== 'tamu' ? 'akun' : '';
   }
 
-  function sesi() {
-    const peran = peranHalaman();
-    // Halaman menyatakan perannya. Memakai token peran lain yang kebetulan
-    // tersimpan di perambang yang sama akan membuka kotak orang lain.
-    if (peran) return localStorage.getItem(KUNCI_TOKEN[peran]) || '';
-    return Object.keys(KUNCI_TOKEN).map((nama) => localStorage.getItem(KUNCI_TOKEN[nama]) || '')
-      .find(Boolean) || '';
+  function cookie(nama) {
+    const cocok = String(document.cookie || '').match(
+      new RegExp('(?:^|;\\s*)' + nama.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '=([^;]*)')
+    );
+    return cocok ? decodeURIComponent(cocok[1]) : '';
   }
 
   async function kirim(badan, opsi) {
-    const token = sesi();
-    if (!token) {
+    if (!sesi()) {
       const error = new Error('Sesi tidak tersedia.');
       error.code = 'sesi';
       throw error;
     }
+    const headers = { 'Content-Type': 'application/json' };
+    const csrf = cookie('__Host-csrf');
+    if (csrf) headers['X-CSRF-Token'] = csrf;
     const respons = await fetch(API(), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(Object.assign({ token }, badan)),
+      headers,
+      credentials: 'include',
+      body: JSON.stringify(badan),
       // Tandai baca boleh menyusul meski halaman segera berpindah.
       keepalive: Boolean(opsi && opsi.keepalive)
     });
@@ -992,6 +992,8 @@
   function mulai() {
     pasang();
     segarkanIzin();
+    // Pastikan cookie CSRF ada sebelum notifRead (tulis) dipanggil.
+    fetch(API() + '?csrf=1', { credentials: 'include' }).catch(() => {});
     void muat();
     jadwalkan();
     document.addEventListener('visibilitychange', () => {

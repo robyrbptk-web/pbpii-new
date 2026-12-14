@@ -106,6 +106,8 @@
   const chatErrorEl = document.querySelector('#feedChatError');
 
   const tokenSaya = () => window.PBPIIAkun?.sessionToken?.() || window.PBPIIAkun?.token?.() || '';
+  /* Token ada di cookie HttpOnly; penanda peran cukup untuk tahu ada sesi. */
+  const penandaSesi = () => /(?:^|;\s*)pbpii_sesi=/.test(String(document.cookie || ''));
   const escapeHTML = (value = '') => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const LOGO = 'assets/logo-pii.webp';
 
@@ -116,13 +118,20 @@
     sisa: 0,
     mulai: 0,
     kemampuan: {},
-    tokenMuat: '',
+    sesiMuat: false,
     events: null,
     loading: false,
     kinds: 'teks',
     media: [],
     editing: '',
     threads: new Map(),
+    /* Virtualization untuk daftar feed — hanya item di viewport yang dirender. */
+    virtual: {
+      offset: 0,
+      limit: 20,
+      totalRendered: 0,
+      rendering: new Set(),
+    },
     expanded: new Map(),
     open: new Set(),
     /* Ikutan dibaca sekali per kunjungan dari sheet Follows; tanpa daftar ini
@@ -691,16 +700,56 @@
     listEl.querySelectorAll('.feed-card').forEach((node) => pengamatDilihat.observe(node));
   }
 
-  function paintCards() {
-    jedaVideo(listEl);
-    pengamatVideo?.disconnect();
-    pengamatVideo = null;
-    listEl.innerHTML = state.items.map(cardHtml).join('');
+  function getVisibleRange() {
+    const rect = listEl.getBoundingClientRect();
+    const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+    const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+    const scrollBottom = scrollTop + viewportHeight;
+    
+    // Calculate which items are visible considering the list position
+    const listTop = rect.top + scrollTop;
+    const listBottom = listTop + rect.height;
+    
+    const visibleItems = [];
+    for (let i = 0; i < state.items.length; i++) {
+      const start = i * CARD_APPROX_HEIGHT;
+      const end = start + CARD_APPROX_HEIGHT;
+      if (end > listTop && start < listBottom) {
+        visibleItems.push(state.items[i]);
+      }
+    }
+    return visibleItems;
+  }
+  
+  const CARD_APPROX_HEIGHT = 85; // rata-rata tinggi kartu feed dalam px
+  
+  function renderVirtual() {
+    const visible = getVisibleRange();
+    listEl.innerHTML = visible.map(cardHtml).join('');
+    // Update data atribut untuk elemen yang tetap ada
+    const existingNodes = listEl.querySelectorAll('.feed-card');
+    // Pastikan counter dan event listeners tetap kerja
+    visible.forEach((card, idx) => {
+      const node = existingNodes[idx];
+      if (node) {
+        syncCounters(card);
+      }
+    });
     const tersisa = Number(state.sisa) || 0;
     moreEl.hidden = tersisa <= 0;
     paintKosong();
     pantauDilihat();
     pantauVideo();
+  }
+  
+  function paintCards() {
+    // Saat items sedikit, render semua
+    if (state.items.length <= 20) {
+      renderVirtual();
+      return;
+    }
+    // Untuk banyak items, render virtual
+    renderVirtual();
   }
 
   /** Keadaan kosong digambar sebagai satu ajakan bertindak, bukan teks lepas. */
@@ -731,9 +780,10 @@
 
   function appendCards(items) {
     jedaVideo(listEl);
-    listEl.insertAdjacentHTML('beforeend', items.map(cardHtml).join(''));
     state.items = state.items.concat(items);
     moreEl.hidden = (Number(state.sisa) || 0) <= 0;
+    // Re-render virtual list to include new items
+    renderVirtual();
     paintKosong();
     pantauDilihat();
     pantauVideo();
@@ -999,9 +1049,19 @@
 
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', syncFeedViewport);
-    window.visualViewport.addEventListener('scroll', syncFeedViewport);
+    window.visualViewport.addEventListener('scroll', () => {
+      pengawasSesi = 0; // reset sesi watcher
+      renderVirtual();
+    });
   }
-  window.addEventListener('orientationchange', syncFeedViewport);
+  window.addEventListener('orientationchange', () => {
+    pengawasSesi = 0; // reset sesi watcher
+    renderVirtual();
+  });
+  window.addEventListener('scroll', () => {
+    pengawasSesi = 0; // reset sesi watcher
+    renderVirtual();
+  });
 
   /** Kartu tab Acara berasal dari sheet kegiatan, jadi utasnya memakai mesin acara. */
   const isEventCard = (id) => String(id).indexOf('acara:') === 0;
@@ -1216,7 +1276,7 @@
   let pengawasSesi = 0;
 
   function tungguSesi() {
-    if (adaSesi() || !tokenSaya() || pengawasSesi) return;
+    if (adaSesi() || !penandaSesi() || pengawasSesi) return;
     const mulai = Date.now();
     pengawasSesi = setInterval(() => {
       if (adaSesi()) {
@@ -1470,7 +1530,7 @@
     try {
       const data = await api({ action: 'feedList', tab, mulai, batas, token });
       if (nomor !== urutanMuat) return;
-      state.tokenMuat = token;
+      state.sesiMuat = adaSesi();
       state.mulai = mulai + (data.items || []).length;
       applyMeta(data);
       if (!lebih) window.PBPIICerita?.pasang(ceritaEl, data);
@@ -3245,7 +3305,7 @@
     muatSisi();
     /* Kemampuan menulis dilaporkan server beserta isinya, jadi identitas yang
        baru selesai diverifikasi butuh muat ulang, bukan sekadar cat ulang komposer. */
-    if (tokenSaya() !== state.tokenMuat) loadFeed();
+    if (adaSesi() !== state.sesiMuat) loadFeed();
     if (composerEl.classList.contains('is-open')) composerEl.hidden = false;
   });
 

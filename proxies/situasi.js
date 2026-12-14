@@ -1,4 +1,4 @@
-import { kirimAksi, DEFAULT_GAS_WEB_APP_URL } from '../api/pii.js';
+import { kirimAksi, DEFAULT_GAS_WEB_APP_URL, tokenSesiCookie } from '../api/pii.js';
 import { getSituation } from '../lib/situasi.js';
 
 const backend = (body) => kirimAksi(body, process.env.GAS_WEB_APP_URL || DEFAULT_GAS_WEB_APP_URL, 14000);
@@ -9,7 +9,9 @@ export function createSituationHandler(call = backend, load = getSituation) {
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('Vary', 'Authorization');
     if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Metode tidak diizinkan.' });
-    const token = /^Bearer\s+(\S+)$/i.exec(String(req.headers?.authorization || ''))?.[1] || '';
+    /* Bearer lama tetap diterima, tetapi sesi baru hidup di cookie HttpOnly. */
+    const token = /^Bearer\s+(\S+)$/i.exec(String(req.headers?.authorization || ''))?.[1]
+      || tokenSesiCookie(req);
     if (!token || token.length > 160) return res.status(401).json({ ok: false, error: 'Silakan masuk untuk membuka Ruang Situasi.' });
     const ip = String(req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || '').split(',')[0].slice(0, 64);
     const now = Date.now();
