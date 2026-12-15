@@ -29,7 +29,8 @@ const READ_ACTIONS = new Set([
   'pustakaAdminList',
   'feedList', 'feedThread', 'kaderProfil', 'kaderJaringan', 'kaderCari', 'ceritaList', 'ceritaDetail',
   'feedTakenDownList', 'feedModerasiLog',
-  'threadList', 'threadIsi', 'dmList', 'dmThread', 'notifList'
+  'threadList', 'threadIsi', 'dmList', 'dmThread', 'notifList',
+  'ektaTemplateList', 'ektaTemplateGet'
 ]);
 
 const WRITE_ACTIONS = new Set([
@@ -38,7 +39,8 @@ const WRITE_ACTIONS = new Set([
   'feedUpload', 'feedPost', 'feedEdit', 'feedDelete', 'feedLike', 'feedComment', 'feedRepost', 'feedBookmark', 'feedFollow',
   'feedTakeDown', 'feedRestore', 'feedModerateComment', 'ceritaTurunkan',
   'kaderProfilSimpan', 'ceritaTeks', 'ceritaHapus', 'ceritaLihat', 'ceritaSuka', 'ceritaBalas',
-  'threadSimpan', 'threadHapus', 'dmSend', 'dmAudio', 'dmRead', 'notifRead'
+  'threadSimpan', 'threadHapus', 'dmSend', 'dmAudio', 'dmRead', 'notifRead',
+  'ektaTemplateSave', 'ektaTemplateApprove'
 ]);
 
 /** Every password/OAuth entry point shares the strictest budget. */

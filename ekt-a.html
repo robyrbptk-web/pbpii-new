@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d47a1">
+  <title>E-KTA Studio — Kartu Anggota Digital PB PII</title>
+  <link rel="icon" href="/assets/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/design.css">
+  <link rel="stylesheet" href="/aksen-pii.css?v=2026-12-02.2">
+  <style>
+    :root {
+      --primary: #0d47a1;
+      --primary-dark: #0a3d8f;
+      --primary-light: #1565c0;
+      --ink: #1a1a2e;
+      --muted: #6b7280;
+      --line: #e5e7eb;
+      --soft: #f8fafc;
+      --card: #ffffff;
+      --success: #059669;
+      --warning: #d97706;
+      --error: #dc2626;
+      --focus: #3b82f6;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--soft); color: var(--ink); font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; font-size: 14px; line-height: 1.55; }
+
+    .topbar {
+      height: 64px;
+      background: rgba(255,255,255,0.96);
+      border-bottom: 1px solid var(--line);
+      box-shadow: 0 2px 12px rgba(13,71,161,0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      backdrop-filter: blur(12px);
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; color: var(--primary); }
+    .brand img { width: 36px; height: 36px; object-fit: contain; }
+    .brand small { display: block; color: var(--muted); font-size: 10px; letter-spacing: 0.6px; font-weight: 600; }
+
+    .top-actions { display: flex; align-items: center; gap: 8px; }
+
+    .ekta-layout {
+      display: grid;
+      grid-template-columns: 300px minmax(0, 1fr) 320px;
+      min-height: calc(100vh - 64px);
+      gap: 0;
+    }
+
+    /* Left panel - Templates */
+    .ekta-templates {
+      position: sticky;
+      top: 64px;
+      align-self: start;
+      height: calc(100vh - 64px);
+      overflow-y: auto;
+      background: linear-gradient(180deg, #fff 0%, #f8fafc 100%);
+      border-right: 1px solid var(--line);
+      padding: 20px 16px;
+    }
+
+    .side-label {
+      font-size: 10px;
+      color: var(--muted);
+      font-weight: 800;
+      letter-spacing: 1.2px;
+      padding: 0 12px;
+      margin-bottom: 12px;
+      text-transform: uppercase;
+    }
+
+    .ekta-tpl-item {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      gap: 10px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--card);
+      text-align: left;
+      font-weight: 700;
+      color: var(--ink);
+      cursor: pointer;
+      margin-bottom: 8px;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .ekta-tpl-item:hover {
+      background: #eef4fb;
+      border-color: var(--primary-light);
+    }
+
+    .ekta-tpl-item.active {
+      background: linear-gradient(90deg, #e8f0fe 0%, #f5f8ff 100%);
+      color: var(--primary);
+      border-color: var(--primary);
+    }
+
+    .ekta-tpl-item.active::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 8px;
+      bottom: 8px;
+      width: 3px;
+      border-radius: 99px;
+      background: var(--primary);
+    }
+
+    .ekta-tpl-item[data-approved]::after {
+      content: '✓';
+      color: var(--success);
+      font-size: 12px;
+      margin-left: 6px;
+    }
+
+    .ekta-tpl-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+    }
+
+    .ekta-tpl-actions .btn { width: 100%; justify-content: center; }
+
+    /* Center panel - Canvas */
+    .ekta-canvas-area {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background: var(--soft);
+    }
+
+    .canvas-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 24px;
+      background: var(--card);
+      border-bottom: 1px solid var(--line);
+      flex-wrap: wrap;
+    }
+
+    .canvas-toolbar h2 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .canvas-toolbar .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    #canvasContainer {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      overflow: auto;
+      background: 
+        radial-gradient(circle at 25% 25%, rgba(13,71,161,0.03) 0%, transparent 50%),
+        radial-gradient(circle at 75% 75%, rgba(13,71,161,0.03) 0%, transparent 50%),
+        var(--soft);
+    }
+
+    #ektaCanvas {
+      box-shadow: 0 12px 40px rgba(13,71,161,0.15), 0 4px 16px rgba(13,71,161,0.1);
+      border-radius: 8px;
+      background: var(--card);
+      touch-action: none;
+    }
+
+    .canvas-hint {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 12px;
+      color: var(--muted);
+      background: rgba(255,255,255,0.9);
+      padding: 8px 16px;
+      border-radius: 99px;
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--line);
+      pointer-events: none;
+    }
+
+    /* Right panel - Properties & Tools */
+    .ekta-tools {
+      position: sticky;
+      top: 64px;
+      align-self: start;
+      height: calc(100vh - 64px);
+      overflow-y: auto;
+      background: linear-gradient(180deg, #fff 0%, #f8fafc 100%);
+      border-left: 1px solid var(--line);
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .tool-section {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .tool-section h3 {
+      margin: 0 0 16px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--ink);
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    .tool-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .tool-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 12px 8px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--card);
+      color: var(--ink);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tool-btn:hover {
+      background: #eef4fb;
+      border-color: var(--primary-light);
+      color: var(--primary);
+    }
+
+    .tool-btn.active {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .tool-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+
+    .tool-btn span { text-align: center; }
+
+    /* Properties */
+    .prop-group { margin-bottom: 16px; }
+    .prop-group:last-child { margin-bottom: 0; }
+    .prop-group label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+    .prop-group input,
+    .prop-group select,
+    .prop-group textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: var(--card);
+      color: var(--ink);
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .prop-group input:focus,
+    .prop-group select:focus,
+    .prop-group textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(13,71,161,0.15);
+    }
+    .prop-group input[type="color"] { height: 38px; padding: 4px; cursor: pointer; }
+    .prop-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .prop-actions { display: flex; gap: 8px; margin-top: 8px; }
+    .prop-actions .btn { flex: 1; }
+
+    .empty-props {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      padding: 24px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-dark); border-color: var(--primary-dark); }
+    .btn-secondary { background: var(--card); border-color: var(--line); color: var(--ink); }
+    .btn-secondary:hover:not(:disabled) { background: #f1f5f9; border-color: #d1d5db; }
+    .btn-success { background: var(--success); color: #fff; border-color: var(--success); }
+    .btn-success:hover:not(:disabled) { background: #047857; border-color: #047857; }
+    .btn-warning { background: var(--warning); color: #fff; border-color: var(--warning); }
+    .btn-warning:hover:not(:disabled) { background: #b45309; border-color: #b45309; }
+    .btn-danger { background: #fef2f2; border-color: #fecaca; color: var(--error); }
+    .btn-danger:hover:not(:disabled) { background: #fee2e2; border-color: #fca5a5; }
+    .btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
+    .btn-ghost:hover:not(:disabled) { background: #f1f5f9; color: var(--ink); }
+    .btn-sm { padding: 7px 12px; font-size: 11px; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 100;
+      opacity: 0;
+      transition: transform 0.3s ease, opacity 0.3s ease;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    .toast.ok { background: var(--success); color: #fff; }
+    .toast.error { background: var(--error); color: #fff; }
+    .toast.warning { background: var(--warning); color: #fff; }
+
+    /* Responsive */
+    @media (max-width: 1200px) {
+      .ekta-layout { grid-template-columns: 280px minmax(0, 1fr) 300px; }
+    }
+    @media (max-width: 1024px) {
+      .ekta-layout { grid-template-columns: 1fr; }
+      .ekta-templates, .ekta-tools {
+        position: static;
+        height: auto;
+        border: 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .ekta-templates { padding-bottom: 12px; }
+      .ekta-tools { padding-top: 12px; }
+      .tool-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+    @media (max-width: 640px) {
+      .topbar { height: auto; min-height: 56px; padding: 12px 16px; flex-wrap: wrap; }
+      .canvas-toolbar { flex-direction: column; align-items: stretch; padding: 12px 16px; }
+      .canvas-toolbar .actions { width: 100%; justify-content: space-between; }
+      .canvas-toolbar .btn { flex: 1; }
+      .tool-grid { grid-template-columns: repeat(2, 1fr); }
+      #canvasContainer { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/assets/logo-pii.webp" alt="Logo PII" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/logo-pii.png'">
+      <span>E-KTA Studio<small>Kartu Anggota Digital CR80</small></span>
+    </div>
+    <div class="top-actions">
+      <a href="/admin.html" class="btn btn-secondary btn-sm">← Dasbor Admin</a>
+    </div>
+  </header>
+
+  <div class="ekta-layout">
+    <!-- Left: Template List -->
+    <aside class="ekta-templates" aria-label="Daftar Template">
+      <div class="side-label">Template</div>
+      <div id="ektaTemplateList" role="listbox" aria-label="Template kartu anggota">
+        <!-- Templates loaded dynamically -->
+      </div>
+      <div class="ekta-tpl-actions">
+        <button class="btn btn-primary" id="ektaNewTemplate">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          Template Baru
+        </button>
+        <button class="btn btn-secondary" id="ektaDuplicateTemplate">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><rect x="3" y="3" width="12" height="12" rx="2"/><rect x="12" y="12" width="12" height="12" rx="2"/></svg>
+          Duplikat
+        </button>
+      </div>
+    </aside>
+
+    <!-- Center: Canvas -->
+    <main class="ekta-canvas-area" role="main">
+      <div class="canvas-toolbar">
+        <h2 id="canvasTitle">Kanvas Editor</h2>
+        <div class="actions">
+          <button class="btn btn-secondary" id="ektaUndo" title="Undo (Ctrl+Z)" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M3 10h10a5 5 0 0 1 5 5v2M3 10l5 5M3 10l5-5"/></svg>
+            Undo
+          </button>
+          <button class="btn btn-secondary" id="ektaRedo" title="Redo (Ctrl+Shift+Z)" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M21 10H11a5 5 0 0 0-5 5v2M21 10l-5 5M21 10l-5-5"/></svg>
+            Redo
+          </button>
+          <button class="btn btn-secondary" id="ektaPreview" data-tool="preview">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            Pratinjau
+          </button>
+        </div>
+      </div>
+      <div id="canvasContainer">
+        <canvas id="ektaCanvas" width="1011" height="638" aria-label="Kanvas desain kartu anggota CR80"></canvas>
+      </div>
+      <p class="canvas-hint" id="canvasHint">Klik elemen untuk memilih • Seret untuk memindahkan • Delete untuk menghapus</p>
+    </main>
+
+    <!-- Right: Properties & Tools -->
+    <aside class="ekta-tools" aria-label="Alat dan Properti">
+      <!-- Tools -->
+      <section class="tool-section" aria-labelledby="toolsTitle">
+        <h3 id="toolsTitle">Alat</h3>
+        <div class="tool-grid" role="radiogroup" aria-label="Pilih alat">
+          <button class="tool-btn active" data-tool="select" role="radio" aria-checked="true" title="Pilih (V)">
+            <svg viewBox="0 0 24 24"><path d="M3 3l18 18M14 3l-4 4 6 6"/><path d="M3 21l7-7 4 4"/></svg>
+            <span>Pilih</span>
+          </button>
+          <button class="tool-btn" data-tool="text" role="radio" aria-checked="false" title="Teks (T)">
+            <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h12M4 17h8"/><path d="M18 7v10"/></svg>
+            <span>Teks</span>
+          </button>
+          <button class="tool-btn" data-tool="image" role="radio" aria-checked="false" title="Gambar (I)">
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+            <span>Gambar</span>
+          </button>
+          <button class="tool-btn" data-tool="line" role="radio" aria-checked="false" title="Garis (L)">
+            <svg viewBox="0 0 24 24"><path d="M5 19h14M5 12h14M5 5h14"/></svg>
+            <span>Garis</span>
+          </button>
+          <button class="tool-btn" data-tool="rect" role="radio" aria-checked="false" title="Persegi (R)">
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
+            <span>Kotak</span>
+          </button>
+          <button class="tool-btn" data-tool="circle" role="radio" aria-checked="false" title="Lingkaran (C)">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg>
+            <span>Lingkaran</span>
+          </button>
+          <button class="tool-btn" data-tool="qr" role="radio" aria-checked="false" title="QR Code (Q)">
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="6" height="6"/><rect x="15" y="3" width="6" height="6"/><rect x="3" y="15" width="6" height="6"/><rect x="8" y="8" width="2" height="2"/><rect x="14" y="8" width="2" height="2"/><rect x="8" y="14" width="2" height="2"/></svg>
+            <span>QR Code</span>
+          </button>
+          <button class="tool-btn" data-tool="photo" role="radio" aria-checked="false" title="Foto Kader (P)">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c4-3 8-5 16-5"/></svg>
+            <span>Foto</span>
+          </button>
+          <button class="tool-btn" data-tool="bg" role="radio" aria-checked="false" title="Background (B)">
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="1"/></svg>
+            <span>BG</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Properties -->
+      <section class="tool-section" aria-labelledby="propsTitle">
+        <h3 id="propsTitle">Properti</h3>
+        <div id="ektaProperties" class="empty-props">Pilih elemen untuk mengubah properti</div>
+      </section>
+
+      <!-- Actions -->
+      <section class="tool-section" aria-labelledby="actionsTitle">
+        <h3 id="actionsTitle">Aksi</h3>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <button class="btn btn-primary" id="ektaSave">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/></svg>
+            Simpan Template
+          </button>
+          <button class="btn btn-success" id="ektaExport">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Ekspor PDF (300 DPI)
+          </button>
+          <button class="btn btn-warning" id="ektaApprove" style="display:none;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+            Setujui &amp; Publikasikan
+          </button>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <div id="toastContainer"></div>
+
+  <!-- Scripts -->
+  <script src="/ekta-studio.js"></script>
+  <script>
+    // E-KTA Studio initialization and custom handlers
+    document.addEventListener('DOMContentLoaded', () => {
+      // Wait for EKTAStudio to be ready
+      if (window.EKTAStudio) {
+        window.EKTAStudio.init();
+        
+        // Wire up additional buttons
+        const newBtn = document.getElementById('ektaNewTemplate');
+        const dupBtn = document.getElementById('ektaDuplicateTemplate');
+        
+        if (newBtn) {
+          newBtn.addEventListener('click', () => {
+            if (window.EKTAStudio.getTemplate()) {
+              window.EKTAStudio.setTemplate(null);
+            }
+          });
+        }
+        
+        if (dupBtn) {
+          dupBtn.addEventListener('click', () => {
+            const tpl = window.EKTAStudio.getTemplate();
+            if (tpl) {
+              const copy = JSON.parse(JSON.stringify(tpl));
+              copy.id = 'template_' + Date.now();
+              copy.nama = tpl.nama + ' (Salinan)';
+              copy.approved = false;
+              window.EKTAStudio.setTemplate(copy);
+            }
+          });
+        }
+      }
+    });
+  </script>
+  <script src="site.js" defer></script>
+  <script src="/design.js" defer></script>
+</body>
+</html>

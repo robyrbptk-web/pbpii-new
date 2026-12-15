@@ -43,6 +43,7 @@ const APP = {
   SHEET_MODERASI: 'Moderasi',
   SHEET_TONTONAN: 'CeritaTonton',
   SHEET_AUDIT: 'Audit',
+  SHEET_EKTA_TEMPLATES: 'EktTemplates',
   /** Sesi 30 hari: kader tidak boleh disuruh masuk ulang setiap hari hanya
       untuk membaca komentar atau memakai Tanya PII. */
   TOKEN_TTL_SECONDS: 2592000,
@@ -511,13 +512,19 @@ const AUDIT_HEADERS = [
   'id', 'createdAt', 'action', 'actor', 'role', 'target', 'result', 'ip', 'detail'
 ];
 
+/** E-KTA Template: id, nama, versi, elemen (JSON), approved, approvedAt, createdAt, updatedAt */
+const EKTA_TEMPLATE_HEADERS = [
+  'id', 'nama', 'versi', 'elemen', 'approved', 'approvedAt', 'createdAt', 'updatedAt'
+];
+
 const AUDIT_ACTIONS = new Set([
   'login', 'orgLogin', 'kaderLogin', 'kaderEmailLogin', 'ssoLogin', 'logout',
   'adminAccountVerify', 'adminAccountBlock', 'adminAccountDelete',
   'adminAccountToOrg', 'adminVerifyOrg', 'adminSavePbAccount',
   'saveSettings', 'deleteArticle', 'deleteActivity',
   'orgVerify', 'orgSetStandard', 'orgConvertKader', 'orgSendLetter',
-  'orgDeleteParticipant', 'orgSetParticipantStatus', 'orgSetFormStatus'
+  'orgDeleteParticipant', 'orgSetParticipantStatus', 'orgSetFormStatus',
+  'ektaTemplateSave', 'ektaTemplateApprove'
 ]);
 
 // Satu daftar skema dipakai setup() dan health_() supaya tidak pernah berbeda.
@@ -549,7 +556,8 @@ const SHEET_SCHEMA = [
   [APP.SHEET_NOTIFIKASI, NOTIF_HEADERS],
   [APP.SHEET_MODERASI, MODERASI_HEADERS],
   [APP.SHEET_TONTONAN, TONTONAN_HEADERS],
-  [APP.SHEET_AUDIT, AUDIT_HEADERS]
+  [APP.SHEET_AUDIT, AUDIT_HEADERS],
+  [APP.SHEET_EKTA_TEMPLATES, EKTA_TEMPLATE_HEADERS]
 ];
 
 const DEFAULT_SETTINGS = [
@@ -1238,6 +1246,14 @@ function adminAction_(action, body) {
       return deleteRowById_(APP.SHEET_FACTA, body.id);
     case 'faktaSinkron':
       return faktaSinkron(true);
+    case 'ektaTemplateList':
+      return ektaTemplateList_();
+    case 'ektaTemplateGet':
+      return ektaTemplateGet_(body.templateId);
+    case 'ektaTemplateSave':
+      return ektaTemplateSave_(body.template);
+    case 'ektaTemplateApprove':
+      return ektaTemplateApprove_(body.templateId);
     default:
       throw new Error('Aksi tidak dikenal.');
   }
@@ -9786,5 +9802,107 @@ function notifAksi_(action, body) {
 /** Kabar untuk pengurus penerima serta kotak admin, dipakai beberapa aliran. */
 function notifLembaga_(orgId, kabar, id) {
   return notifKirim_('o:' + String(orgId || ''), kabar, id);
+}
+
+/* ==================================================== E-KTA Template */
+
+function ektaTemplateList_() {
+  const rows = rows_(APP.SHEET_EKTA_TEMPLATES);
+  return { templates: rows.map(function (row) {
+    return {
+      id: String(row.id || ''),
+      nama: String(row.nama || ''),
+      versi: Number(row.versi || 1),
+      approved: String(row.approved || '').toLowerCase() === 'true',
+      approvedAt: String(row.approvedAt || ''),
+      createdAt: String(row.createdAt || ''),
+      updatedAt: String(row.updatedAt || '')
+    };
+  })};
+}
+
+function ektaTemplateGet_(templateId) {
+  if (!templateId) throw new Error('Template ID diperlukan.');
+  const row = findRow_(APP.SHEET_EKTA_TEMPLATES, templateId);
+  if (!row) throw new Error('Template tidak ditemukan.');
+  let elemen = [];
+  try {
+    elemen = JSON.parse(String(row.elemen || '[]'));
+  } catch (e) {
+    elemen = [];
+  }
+  return {
+    template: {
+      id: String(row.id || ''),
+      nama: String(row.nama || ''),
+      versi: Number(row.versi || 1),
+      elemen: elemen,
+      approved: String(row.approved || '').toLowerCase() === 'true',
+      approvedAt: String(row.approvedAt || ''),
+      createdAt: String(row.createdAt || ''),
+      updatedAt: String(row.updatedAt || '')
+    }
+  };
+}
+
+function ektaTemplateSave_(template) {
+  requireAuth_(template.token || '');
+  if (!template || !template.elemen) throw new Error('Data template tidak lengkap.');
+  
+  const now = new Date().toISOString();
+  const isNew = !template.id || String(template.id).startsWith('template_');
+  const id = isNew ? 'ekt_' + Utilities.getUuid() : String(template.id);
+  const versi = isNew ? 1 : Number(template.versi || 1) + 1;
+  
+  const elemenJson = JSON.stringify(template.elemen || []);
+  
+  if (isNew) {
+    sheet_(APP.SHEET_EKTA_TEMPLATES).appendRow([
+      id,
+      String(template.nama || 'Template Baru'),
+      versi,
+      elemenJson,
+      'false',
+      '',
+      now,
+      now
+    ]);
+  } else {
+    const row = findRow_(APP.SHEET_EKTA_TEMPLATES, id);
+    if (!row) throw new Error('Template tidak ditemukan.');
+    const sheet = sheet_(APP.SHEET_EKTA_TEMPLATES);
+    const headers = sheet.getRange(1, 1, 1, EKTA_TEMPLATE_HEADERS.length).getValues()[0];
+    const colNama = headers.indexOf('nama') + 1;
+    const colVersi = headers.indexOf('versi') + 1;
+    const colElemen = headers.indexOf('elemen') + 1;
+    const colUpdatedAt = headers.indexOf('updatedAt') + 1;
+    sheet.getRange(row._row, colNama).setValue(String(template.nama || 'Template Baru'));
+    sheet.getRange(row._row, colVersi).setValue(versi);
+    sheet.getRange(row._row, colElemen).setValue(elemenJson);
+    sheet.getRange(row._row, colUpdatedAt).setValue(now);
+  }
+  
+  return { templateId: id, versi: versi };
+}
+
+function ektaTemplateApprove_(templateId) {
+  requireAuth_(templateId || ''); // Only admin can approve
+  if (!templateId) throw new Error('Template ID diperlukan.');
+  
+  const row = findRow_(APP.SHEET_EKTA_TEMPLATES, templateId);
+  if (!row) throw new Error('Template tidak ditemukan.');
+  
+  const sheet = sheet_(APP.SHEET_EKTA_TEMPLATES);
+  const headers = sheet.getRange(1, 1, 1, EKTA_TEMPLATE_HEADERS.length).getValues()[0];
+  const colApproved = headers.indexOf('approved') + 1;
+  const colApprovedAt = headers.indexOf('approvedAt') + 1;
+  const colUpdatedAt = headers.indexOf('updatedAt') + 1;
+  
+  const now = new Date().toISOString();
+  sheet.getRange(row._row, colApproved).setValue('true');
+  sheet.getRange(row._row, colApprovedAt).setValue(now);
+  sheet.getRange(row._row, colUpdatedAt).setValue(now);
+  
+  return { ok: true, approvedAt: now };
 }
 

@@ -44,7 +44,8 @@ const HEADERS = {
   Fakta: ['id', 'topik', 'pernyataan', 'sumber', 'tautan', 'terbit',
     'berlakuSejak', 'berlakuSampai', 'status', 'diperbarui', 'peran'],
   PustakaBerkas: ['id', 'judul', 'kategori', 'ringkas', 'halaman', 'potong', 'byte', 'berkas', 'versi', 'tanggal', 'visibel'],
-  PustakaPotongan: ['doc', 'halaman', 'teks', 'halamanAkhir', 'bab']
+  PustakaPotongan: ['doc', 'halaman', 'teks', 'halamanAkhir', 'bab'],
+  EktTemplates: ['id', 'nama', 'versi', 'elemen', 'approved', 'approvedAt', 'createdAt', 'updatedAt']
 };
 
 const SHEETS = {};
