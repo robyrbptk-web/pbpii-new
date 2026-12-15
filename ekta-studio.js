@@ -23,7 +23,7 @@
   const DEFAULT_TEMPLATE = {
     id: 'default',
     nama: 'Standar PB PII',
-    versie: 1,
+    versi: 1,
     elemen: [
       // Background
       { tipe: 'bg', id: 'bg', x: 0, y: 0, w: 100, h: 100, fill: '#0d47a1', z: 0 },
@@ -71,6 +71,7 @@
     setupHistory();
     loadTemplates();
     setupKeyboard();
+    setupCanvasInteraction();
   }
 
   // Canvas setup
@@ -212,53 +213,55 @@
     return teks.replace(/\{\{(\w+)\}\}/g, (_, key) => data[key] || '');
   }
 
-  // Draw QR code (simple pattern for demo - use real QR library in production)
-  function drawQR(ctx, data, x, y, size) {
-    // In production, use a proper QR library like qrcode.js
-    // This is a visual placeholder
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(x, y, size, size);
-
-    const modules = 25;
-    const moduleSize = size / modules;
-    const hash = simpleHash(data);
-
-    ctx.fillStyle = '#000';
-    for (let row = 0; row < modules; row++) {
-      for (let col = 0; col < modules; col++) {
-        // Deterministic pattern based on data
-        const bit = (hash >> ((row * modules + col) % 32)) & 1;
-        if (bit) {
-          ctx.fillRect(x + col * moduleSize, y + row * moduleSize, moduleSize, moduleSize);
-        }
-      }
+  // Draw real QR code using QRCode library
+  async function drawQR(ctx, data, x, y, size) {
+    // Load QRCode library dynamically
+    if (!window.QRCode) {
+      await loadQRCodeLibrary();
     }
 
-    // Finder patterns (corners)
-    drawFinder(ctx, x, y, moduleSize);
-    drawFinder(ctx, x + (modules - 7) * moduleSize, y, moduleSize);
-    drawFinder(ctx, x, y + (modules - 7) * moduleSize, moduleSize);
-  }
+    // Create offscreen canvas for QR
+    const qrCanvas = document.createElement('canvas');
+    const qrSize = 256; // High resolution for QR
+    qrCanvas.width = qrSize;
+    qrCanvas.height = qrSize;
+    const qrCtx = qrCanvas.getContext('2d');
 
-  function drawFinder(ctx, x, y, ms) {
-    ctx.fillStyle = '#000';
-    // 7x7 outer
-    ctx.fillRect(x, y, 7 * ms, 7 * ms);
-    // 5x5 inner white
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(x + ms, y + ms, 5 * ms, 5 * ms);
-    // 3x3 center black
-    ctx.fillStyle = '#000';
-    ctx.fillRect(x + 2 * ms, y + 2 * ms, 3 * ms, 3 * ms);
-  }
-
-  function simpleHash(str) {
-    let hash = 0;
-    for (let i = 0; i < str.length; i++) {
-      hash = ((hash << 5) - hash) + str.charCodeAt(i);
-      hash |= 0;
+    // Generate QR code
+    try {
+      window.QRCode.toCanvas(qrCanvas, data, {
+        width: qrSize,
+        margin: 1,
+        color: {
+          dark: '#000000',
+          light: '#ffffff'
+        },
+        errorCorrectionLevel: 'M'
+      });
+      // Draw to main canvas
+      ctx.drawImage(qrCanvas, x, y, size, size);
+    } catch (e) {
+      console.error('QR generation failed:', e);
+      // Fallback placeholder
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(x, y, size, size);
+      ctx.fillStyle = '#000';
+      ctx.font = `${10 * (size/180)}px monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('QR CODE', x + size / 2, y + size / 2);
     }
-    return hash;
+  }
+
+  function loadQRCodeLibrary() {
+    return new Promise((resolve, reject) => {
+      if (window.QRCode) return resolve();
+      const script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js';
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error('Failed to load QRCode library'));
+      document.head.appendChild(script);
+    });
   }
 
   function roundRect(ctx, x, y, w, h, r) {
@@ -294,6 +297,7 @@
     const approveBtn = document.getElementById('ektaApprove');
     const undoBtn = document.getElementById('ektaUndo');
     const redoBtn = document.getElementById('ektaRedo');
+    const batchExportBtn = document.getElementById('ektaBatchExport');
 
     if (saveBtn) saveBtn.addEventListener('click', saveTemplate);
     if (previewBtn) previewBtn.addEventListener('click', togglePreview);
@@ -301,6 +305,7 @@
     if (approveBtn) approveBtn.addEventListener('click', approveTemplate);
     if (undoBtn) undoBtn.addEventListener('click', undo);
     if (redoBtn) redoBtn.addEventListener('click', redo);
+    if (batchExportBtn) batchExportBtn.addEventListener('click', batchExport);
   }
 
   function setTool(tool) {
@@ -340,6 +345,9 @@
       case 'circle':
         el.fill = 'rgba(0,0,0,0.1)';
         el.stroke = '#000';
+        break;
+      case 'bg':
+        el.fill = '#0d47a1';
         break;
     }
 
@@ -595,6 +603,88 @@
     pdf.save(`ekt_${state.template.id}_${Date.now()}.pdf`);
   }
 
+  // Batch export - generate PDF for multiple kader
+  async function batchExport() {
+    if (!state.template || !state.template.approved) {
+      showToast('Template harus disetujui sebelum batch export', 'warning');
+      return;
+    }
+
+    try {
+      showToast('Mengambil data kader...', 'ok');
+      
+      // Fetch approved kader list
+      const res = await fetch(API(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'ektaKaderList' }),
+        credentials: 'include'
+      });
+      const data = await res.json();
+      
+      if (!data.ok || !data.kaders || data.kaders.length === 0) {
+        showToast('Tidak ada data kader', 'error');
+        return;
+      }
+
+      const kaders = data.kaders;
+      showToast(`Menghasilkan ${kaders.length} kartu...`, 'ok');
+
+      const { jsPDF } = window.jspdf || await import('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');
+      const pdf = new jsPDF({
+        orientation: 'landscape',
+        unit: 'mm',
+        format: [CR80.mm.w, CR80.mm.h]
+      });
+
+      const offCanvas = document.createElement('canvas');
+      offCanvas.width = CR80.px300.w;
+      offCanvas.height = CR80.px300.h;
+      const offCtx = offCanvas.getContext('2d');
+
+      for (let i = 0; i < kaders.length; i++) {
+        const kader = kaders[i];
+        const sample = {
+          nama: kader.nama || 'Kader PII',
+          username: kader.username || '',
+          jenjang: kader.jenjang || '',
+          lembaga: kader.lembaga || '',
+          bergabung: kader.bergabung || '',
+          id: kader.id || '',
+          qrData: `https://pbpii.or.id/kader/${kader.username || kader.id}`,
+          avatar: kader.avatar || null
+        };
+
+        // Render to offscreen canvas
+        const origCanvas = window.ektaCanvas;
+        const origCtx = window.ektaCtx;
+        window.ektaCanvas = offCanvas;
+        window.ektaCtx = offCtx;
+
+        await preloadImages(state.template);
+        render(sample);
+
+        window.ektaCanvas = origCanvas;
+        window.ektaCtx = origCtx;
+
+        if (i > 0) pdf.addPage();
+        const imgData = offCanvas.toDataURL('image/png', 1.0);
+        pdf.addImage(imgData, 'PNG', 0, 0, CR80.mm.w, CR80.mm.h);
+        
+        // Update progress
+        if (i % 10 === 0) {
+          showToast(`Progress: ${i + 1}/${kaders.length}`, 'ok');
+        }
+      }
+
+      pdf.save(`ekt_batch_${state.template.id}_${Date.now()}.pdf`);
+      showToast(`Selesai: ${kaders.length} kartu diekspor`, 'ok');
+    } catch (e) {
+      console.error('Batch export failed:', e);
+      showToast('Batch export gagal: ' + e.message, 'error');
+    }
+  }
+
   async function preloadImages(template) {
     window.ektaImages = {};
     const images = template.elemen.filter(e => e.tipe === 'image' && e.src);
@@ -659,6 +749,12 @@
         renderSampleData();
         updateProperties();
         state.isDirty = false;
+        
+        // Show approve button if template is not approved
+        const approveBtn = document.getElementById('ektaApprove');
+        if (approveBtn) {
+          approveBtn.style.display = state.template.approved ? 'none' : 'flex';
+        }
       }
     } catch (e) {
       console.error('Load template:', e);
@@ -708,6 +804,9 @@
       if (data.ok) {
         state.template.approved = true;
         state.template.approvedAt = new Date().toISOString();
+        const approveBtn = document.getElementById('ektaApprove');
+        if (approveBtn) approveBtn.style.display = 'none';
+        loadTemplates();
         showToast('Template disetujui & siap pakai');
       }
     } catch (e) {
