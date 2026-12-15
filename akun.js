@@ -15,8 +15,12 @@
   const GIS_SRC = 'https://accounts.google.com/gsi/client';
   const listeners = new Set();
 
-  /** Read CSRF double-submit cookie. */
-  function readCsrfCookie() {
+  // Bootstrap CSRF cookie on module load
+  const csrfBootstrap = fetch(API + '?csrf=1', { credentials: 'include' }).catch(() => {});
+
+  /** Read CSRF double-submit cookie (awaits bootstrap). */
+  async function readCsrfCookie() {
+    await csrfBootstrap;
     const cookies = (document.cookie || '').split(';');
     for (const part of cookies) {
       const [k, ...v] = part.trim().split('=');
@@ -31,14 +35,14 @@
    */
   (function patchFetch() {
     const nativeFetch = window.fetch.bind(window);
-    window.fetch = function (input, init) {
+    window.fetch = async function (input, init) {
       const url = typeof input === 'string' ? input : (input && input.url) || '';
       const method = String((init && init.method) ||
         (typeof input !== 'string' && input && input.method) || 'GET').toUpperCase();
       if (url.includes('/api/pii') && method === 'POST') {
         init = init || {};
         const headers = new Headers(init.headers || {});
-        const csrf = readCsrfCookie();
+        const csrf = await readCsrfCookie();
         if (csrf && !headers.has('X-CSRF-Token')) headers.set('X-CSRF-Token', csrf);
         init.headers = headers;
         init.credentials = 'include';
@@ -115,7 +119,7 @@
 
   async function api(body) {
     const headers = { 'Content-Type': 'application/json' };
-    const csrf = getCsrfToken();
+    const csrf = await getCsrfToken();
     if (csrf) headers['X-CSRF-Token'] = csrf;
     const response = await fetch(API, {
       method: 'POST',

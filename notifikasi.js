@@ -104,7 +104,11 @@
     return akun && akun.role && akun.role !== 'tamu' ? 'akun' : '';
   }
 
-  function cookie(nama) {
+  // Bootstrap CSRF cookie
+  const csrfBootstrap = fetch(API() + '?csrf=1', { credentials: 'include' }).catch(() => {});
+
+  async function cookie(nama) {
+    await csrfBootstrap;
     const cocok = String(document.cookie || '').match(
       new RegExp('(?:^|;\\s*)' + nama.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '=([^;]*)')
     );
@@ -118,7 +122,7 @@
       throw error;
     }
     const headers = { 'Content-Type': 'application/json' };
-    const csrf = cookie('__Host-csrf');
+    const csrf = await cookie('__Host-csrf');
     if (csrf) headers['X-CSRF-Token'] = csrf;
     const respons = await fetch(API(), {
       method: 'POST',
@@ -992,8 +996,6 @@
   function mulai() {
     pasang();
     segarkanIzin();
-    // Pastikan cookie CSRF ada sebelum notifRead (tulis) dipanggil.
-    fetch(API() + '?csrf=1', { credentials: 'include' }).catch(() => {});
     void muat();
     jadwalkan();
     document.addEventListener('visibilitychange', () => {

@@ -92,7 +92,10 @@
   }
 
   /** Cookie CSRF double-submit; dibaca skrip supaya aksi tulis tidak ditolak. */
-  function csrfSekarang() {
+  const csrfBootstrap = fetch(API() + '?csrf=1', { credentials: 'include' }).catch(() => {});
+
+  async function csrfSekarang() {
+    await csrfBootstrap;
     const cocok = String(document.cookie || '').match(/(?:^|;\s*)__Host-csrf=([^;]*)/);
     return cocok ? decodeURIComponent(cocok[1]) : '';
   }
@@ -125,7 +128,7 @@
 
   async function json(badan) {
     const headers = { 'Content-Type': 'application/json' };
-    const csrf = csrfSekarang();
+    const csrf = await csrfSekarang();
     if (csrf) headers['X-CSRF-Token'] = csrf;
     const respons = await fetch(API(), {
       method: 'POST',

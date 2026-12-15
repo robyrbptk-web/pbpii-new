@@ -813,7 +813,7 @@
   <script src="/form-builder.js"></script>
   <script>
     // Bootstrap CSRF cookie before any state-changing request.
-    fetch('/api/pii?csrf=1', { credentials: 'include' }).catch(() => {});
+    const csrfBootstrap = fetch('/api/pii?csrf=1', { credentials: 'include' }).catch(() => {});
 
     const API_ENDPOINT = '/api/pii';
     let state = {settings:{}, articles:[], gallery:[], orgs:[], activities:[]};
@@ -906,6 +906,9 @@
     }
 
     async function api(action, extra={}) {
+      // Ensure CSRF cookie is bootstrapped before first request
+      await csrfBootstrap;
+
       const headers = {'Content-Type':'application/json'};
       const csrf = getCsrfToken();
       if (csrf) headers['X-CSRF-Token'] = csrf;

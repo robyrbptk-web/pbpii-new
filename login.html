@@ -75,9 +75,6 @@
 
   <script src="/captcha.js"></script>
   <script>
-    // Bootstrap CSRF cookie before any state-changing request.
-    fetch('/api/pii?csrf=1', { credentials: 'include' }).catch(() => {});
-
     const API_ENDPOINT = '/api/pii';
 
     /* Verifikasi manusia memakai Cloudflare Turnstile. Wadah ini menyembunyikan
@@ -117,6 +114,9 @@
       return cookies['__Host-csrf'] || '';
     }
 
+    // Ensure CSRF cookie is bootstrapped before first submit
+    let csrfBootstrap = fetch('/api/pii?csrf=1', { credentials: 'include' }).catch(() => {});
+
     form.addEventListener('submit', async function (event) {
       event.preventDefault();
       submitButton.disabled = true;
@@ -124,6 +124,9 @@
       message.className = 'message';
 
       try {
+        // Wait for CSRF bootstrap to complete (ensures cookie is set)
+        await csrfBootstrap;
+
         const headers = {'Content-Type': 'application/json'};
         const csrf = getCsrfToken();
         if (csrf) headers['X-CSRF-Token'] = csrf;
