@@ -1,0 +1,87 @@
+/* ==========================================================================
+   PII SATU DATA — Beranda publik
+   Black & White Institutional Futurism × #PIILevelUp
+   Seluruh aturan hanya berlaku di beranda publik (body.pii-home) dan tidak
+   menyentuh /app maupun halaman internal lain.
+   ========================================================================== */
+
+:root {
+  --pii-black: #050505;
+  --pii-black-2: #0b0b0c;
+  --pii-charcoal: #161617;
+  --pii-white: #ffffff;
+  --pii-paper: #f4f3ef;
+  --pii-paper-2: #eae9e4;
+  --pii-ink: #0a0a0b;
+  --pii-ink-soft: #555a61;
+  --pii-line-dark: rgb(255 255 255 / 14%);
+  --pii-line-light: rgb(5 5 5 / 14%);
+  --pii-blue: #176da8;
+  --pii-blue-light: #5da9df;
+  --pii-blue-soft: rgb(23 109 168 / 12%);
+}
+
+/* ---------- Root body-scoped ---------- */
+body.pii-home:not(.aplikasi) {
+  --pii-black: #050505;
+  --pii-black-2: #0b0b0c;
+  --pii-charcoal: #161617;
+  --pii-white: #ffffff;
+  --pii-paper: #f4f3ef;
+  --pii-paper-2: #eae9e4;
+  --pii-ink: #0a0a0b;
+  --pii-ink-soft: #555a61;
+  --pii-line-dark: rgb(255 255 255 / 14%);
+  --pii-line-light: rgb(5 5 5 / 14%);
+  --pii-blue: #176da8;
+  --pii-blue-light: #5da9df;
+  --pii-blue-soft: rgb(23 109 168 / 12%);
+  position: relative;
+  min-width: 0;
+  overflow-x: clip;
+  background: var(--pii-black);
+  color: var(--pii-ink);
+  font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Make sure main stays block-level and boxy */
+body.pii-home:not(.aplikasi) main {
+  display: block;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  animation: none;
+}
+
+/* hidden elisions */
+body.pii-home:not(.aplikasi) [hidden] {
+  display: none !important;
+}
+
+/* ---------- Neutralize design.js/reveal double-animation ---------- */
+body.pii-home:not(.aplikasi) .reveal,
+body.pii-home:not(.aplikasi) [data-reveal] {
+  opacity: 1 !important;
+  transform: none !important;
+  transition: none !important;
+  animation: none !important;
+}
+
+/* Our own progressive-reveal with smaller delay */
+body.pii-home:not(.aplikasi) [data-pii-reveal] {
+  opacity: 1;
+  transform: none;
+  transition: opacity 780ms cubic-bezier(.2, .72, .25, 1), transform 780ms cubic-bezier(.2, .72, .25, 1);
+  transition-delay: var(--d, 0ms);
+}
+
+/* ---------- Favicon/preload unchanged ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

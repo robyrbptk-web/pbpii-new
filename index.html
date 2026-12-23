@@ -21,13 +21,14 @@
   <link rel="stylesheet" href="/redesign.css">
   <link rel="stylesheet" href="/theme-unified.css?v=2026-11-28.6">
   <link rel="stylesheet" href="/aksen-pii.css?v=2026-12-02.2">
-  </head>
-<body>
+  <link rel="stylesheet" href="/home.css">
+</head>
+<body class="pii-home">
 
   <header class="site-header">
     <a class="brand" href="./" aria-label="PB PII — Pengurus Besar Pelajar Islam Indonesia">
       <img src="/assets/logo-pii.webp" alt="Logo Pelajar Islam Indonesia" onerror="this.onerror=null;this.src='assets/logo-pii.png'">
-      <span class="brand-copy"><b id="siteName">PB PII</b><small id="siteTagline">Pelajar Islam Indonesia</small></span>
+      <span class="brand-copy"><b id="siteName">PB PII</b></span>
       <b class="brand-short" aria-hidden="true">PB PII</b>
     </a>
     <nav id="nav" aria-label="Navigasi utama">
@@ -73,7 +74,7 @@
           <h2 id="chairmanName">Kevin Prayoga, S.H.</h2>
           <span class="chair-rule"></span>
           <p class="role" id="chairmanRole">Periode 2026 – 2028</p>
-          <div id="chairmanGreeting" class="greeting-text">Assalamu’alaikum warahmatullahi wabarakatuh. PII harus terus berbenah tanpa kehilangan jati dirinya — naik kelas dalam karakter, intelektualitas, dan kepemimpinan.</div>
+          <div id="chairmanGreeting" class="greeting-text">Assalamu'alaikum warahmatullahi wabarakatuh. PII harus terus berbenah tanpa kehilangan jati dirinya — naik kelas dalam karakter, intelektualitas, dan kepemimpinan.</div>
           <button type="button" id="greetingMore" class="greeting-more" aria-controls="chairmanGreeting" aria-expanded="false" hidden>
             <span class="greeting-more-label">Baca selengkapnya</span>
             <span class="greeting-more-icon" aria-hidden="true">
@@ -142,11 +143,11 @@
     <section class="hero">
       <div class="hero-copy">
         <p class="eyebrow">PELAJAR ISLAM INDONESIA · BERDIRI 4 MEI 1947</p>
-        <h1 id="heroTitle">MEMBENTUK PELAJAR, MENYIAPKAN PEMIMPIN MASA DEPAN.</h1>
-        <p id="heroText">Pelajar Islam Indonesia berdiri pada 4 Mei 1947. Tujuan PII ialah kesempurnaan pendidikan dan kebudayaan yang sesuai dengan Islam bagi seluruh rakyat Indonesia dan umat manusia.</p>
+        <h1 id="heroTitle">PII SATU DATA</h1>
+        <p>Membangun ekosistem digital yang terintegrasi untuk memperkuat kaderisasi, kolaborasi, dan masa depan Pelajar Islam Indonesia.</p>
         <div class="hero-actions">
-          <a class="button button-primary" href="#berita">Ikuti kabar PII</a>
-          <a class="button button-ghost" href="/situasi.html" data-requires="kader">PII Situation Room</a>
+          <a class="button button-primary" href="#berita">Jelajahi Ekosistem PII</a>
+          <a class="button button-ghost" href="#berita">Tentang Transformasi Digital</a>
         </div>
       </div>
       <div class="hero-image">
@@ -154,44 +155,38 @@
       </div>
     </section>
 
-    <section class="stats" aria-label="Informasi PII">
-      <div><strong>4 Mei 1947</strong><span>Berdiri di Yogyakarta</span></div>
-      <div><strong>Pendidikan</strong><span>Tujuan gerakan PII</span></div>
-      <div><strong>Kaderisasi</strong><span>Pembinaan pelajar yang sistemik</span></div>
-    </section>
-
-    <section id="gerakan" class="section">
+    <section id="PIILevelUp" class="section pb-levelup" aria-labelledby="PIILevelUpHeading">
       <div class="section-heading">
         <div>
-          <p class="eyebrow">ARAH GERAKAN</p>
-          <h2>Ikhtiar Kolektif PB PII</h2>
-          <p>Bukan meninggalkan nilai, melainkan memperkuatnya. Bukan menghapus sejarah, tetapi melanjutkannya dengan cara yang lebih adaptif dan progresif.</p>
+          <p class="eyebrow">NAIK KELAS. TERHUBUNG. BERTUMBUH.</p>
+          <h2 id="PIILevelUpHeading">#PIILevelUp</h2>
         </div>
-        <a class="text-link" href="lembaga.html" data-requires="pengurus">Lihat kelembagaan PII ↗</a>
       </div>
-      <div class="identity-band" aria-label="Visi, misi, dan nilai PII">
-        <div><small>01 / VISI</small><b>Pendidikan & kebudayaan yang sesuai Islam</b></div>
-        <div><small>02 / MISI</small><b>Kaderisasi sistemik, komprehensif, dan teruji</b></div>
-        <div><small>03 / NILAI</small><b>Karakter, intelektualitas, dan kepemimpinan</b></div>
-      </div>
-      <div class="pillar-grid">
-        <article class="pillar-card">
-          <b>Falsafah Gerakan PII</b>
-          <p>Landasan nilai dan cara pandang yang menjadi sumber inspirasi serta motivasi dalam gerak perjuangan PII.</p>
-          <small class="source-note">Rujukan: Buku Panduan Kelembagaan (PII), hlm. 3–5.</small>
-          <a class="text-link" href="pustaka.html" data-requires="kader">Baca di Pustaka ↗</a>
+      <div class="levelup-grid">
+        <article class="levelup-pillar">
+          <b>1</b>
+          <h3>Digital Transformation</h3>
+          <p>Mengintegrasikan teknologi digital ke seluruh aspek organisasi untuk efisiensi dan inovasi.</p>
         </article>
-        <article class="pillar-card">
-          <b>Khittah Perjuangan</b>
-          <p>Koridor aktualisasi perjuangan yang menjadi pedoman dalam merancang kebijakan, program kerja, dan sikap organisasi.</p>
-          <small class="source-note">Rujukan: Buku Panduan Kelembagaan (PII), hlm. 3–5.</small>
-          <a class="text-link" href="pustaka.html" data-requires="kader">Baca di Pustaka ↗</a>
+        <article class="levelup-pillar">
+          <b>2</b>
+          <h3>Organizational Integration</h3>
+          <p>Menyelaraskan struktur, proses, dan kebijakan antar jenjang PB, PW, PD, PK.</p>
         </article>
-        <article class="pillar-card">
-          <b>Kaderisasi PII</b>
-          <p>PII mengembangkan pola kaderisasi yang sistemik, komprehensif, dan teruji untuk mewujudkan tujuan pendidikan dan kebudayaannya.</p>
-          <small class="source-note">Rujukan: Ebook Ta’dib PII, hlm. 6–9.</small>
-          <a class="text-link" href="pustaka.html" data-requires="kader">Baca di Pustaka ↗</a>
+        <article class="levelup-pillar">
+          <b>3</b>
+          <h3>Data Integration</h3>
+          <p>Menyatuankan data kader, kegiatan, dan akun di satu platform terpercaya.</p>
+        </article>
+        <article class="levelup-pillar">
+          <b>4</b>
+          <h3>Cadre Development</h3>
+          <p>Membangun kompetensi dan kepemimpinan kader melalui pelatihan terstruktur.</p>
+        </article>
+        <article class="levelup-pillar">
+          <b>5</b>
+          <h3>Digital Innovation</h3>
+          <p>Menciptakan solusi digital baru untuk memperkuat misi dan visi PII.</p>
         </article>
       </div>
     </section>
@@ -203,7 +198,6 @@
           <h2>Satu PII, banyak pintu layanan.</h2>
           <p>Dari kabar kader sampai keputusan pengurus: satu identitas digital yang menyambungkan organisasi, ilmu, dan pergerakan di satu tempat.</p>
         </div>
-        <a class="text-link" href="/app/feed" data-requires="kader">Masuk ke aplikasi kader ↗</a>
       </div>
       <div class="ecosystem-board">
         <div class="ecosystem-core">
@@ -257,7 +251,6 @@
           <h2>Jadwal Sholat Hari Ini</h2>
           <p><span data-teaser-city>Kota Jakarta</span> · waktu setempat menurut Kementerian Agama RI.</p>
         </div>
-        <a class="text-link" href="ibadah.html">Al-Qur'an, kiblat & adzan ↗</a>
       </div>
       <div class="teaser-card" data-ibadah-widget>
         <div class="teaser-next">
@@ -279,7 +272,6 @@
           <h2>Agenda Pengurus PII</h2>
           <p>Leadership Basic Training (LBT), LIT, LAT, ta'lim, kajian, dan aksi sosial yang diterbitkan pengurus PB, PW, PD, dan PK — pendaftarannya tersambung langsung ke formulir panitia.</p>
         </div>
-        <a class="text-link" href="acara.html">Semua agenda & cara daftar ↗</a>
       </div>
       <div id="events" class="acara-list"><p class="muted">Memuat agenda…</p></div>
     </section>
@@ -291,7 +283,6 @@
           <h2>Aktivitas Terbaru</h2>
           <p>Kabar organisasi, opini, dan pernyataan sikap Pelajar Islam Indonesia untuk dunia pelajar dan kebangsaan.</p>
         </div>
-        <a class="text-link" href="lembaga.html" data-requires="pengurus">Keaktifan PW / PD / PK ↗</a>
       </div>
       <div id="articles" class="article-grid"><p class="muted">Memuat artikel…</p></div>
     </section>
@@ -328,7 +319,7 @@
   <footer>
     <a class="brand footer-brand" href="./">
       <img src="/assets/logo-pii.webp" alt="Logo PII" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/logo-pii.png'">
-      <span><b id="footerSiteName">PB PII</b><small id="footerTagline">Pelajar Islam Indonesia · #PIILevelUp</small></span>
+      <span><b id="footerSiteName">PB PII</b></span>
     </a>
     <p>Pengurus Besar — Pelajar Islam Indonesia · Jl. Menteng Raya No. 58, Jakarta Pusat</p>
     <div class="footer-links" id="footerLinks"></div>
@@ -346,5 +337,6 @@
   <script src="/notifikasi.js?v=8" data-sesi="kader" defer></script>
   <script src="/site.js" defer></script>
   <script src="/design.js" defer></script>
-  </body>
+  <script src="/home.js" defer></script>
+</body>
 </html>
